@@ -28,10 +28,10 @@ pipeline/run-all.sh petclinic
 
 ### dash 사이트(사용 중단)
 
-2026-11-29부터 파이프라인(S13, `publish-index.sh`)은 Lightsail 서버의 `https://dash.<domain>/`에 게시하지 않는다. 서버에 접속하지도 않는다(S11 SonarQube는 같은 서버에서 계속 돈다).
+2026-11-29부터 파이프라인(S13, `publish-index.sh`)은 Lightsail 서버의 `https://dash.<domain>/`에 게시하지 않고, dash 사이트를 정리하러 서버에 접속하지도 않는다. 같은 서버의 SonarQube는 계속 쓴다: S11과, 게시 중 과제 수집(Sonar 토큰 발급·회수)은 지금처럼 SSH로 서버에 접속한다. 그래서 `TD_LIGHTSAIL_IP`와 `TD_SSH_KEY_PATH`는 계속 필요하다.
 
 - dash 사이트, Caddy 설정, 서버의 `/srv/dashboard`, Route53 `dash` 레코드는 지우지 않고 그대로 두었다. dash 사이트는 마지막 게시 상태로 고정돼 더 갱신되지 않는다.
-- 그래서 dash 사이트에는 마지막 게시 때 있던 내용이 그대로 남는다. 그 뒤 `dashboard.yaml`에서 빼거나 비공개가 된 과제도 dash에서는 계속 보인다(reports 사이트에서는 지워진다). 이전에는 게시기가 dash에서도 그 과제 디렉터리를 지웠지만, 지금은 서버에 접속하지 않으므로 지우지 않는다.
+- 그래서 dash 사이트에는 마지막 게시 때 있던 내용이 그대로 남는다. 그 뒤 `dashboard.yaml`에서 빼거나 비공개가 된 과제도 dash에서는 계속 보인다(reports 사이트에서는 지워진다). 이전에는 게시기가 dash에서도 그 과제 디렉터리를 지웠지만, 지금은 dash 정리를 하지 않는다.
 - dash 사이트를 없애려면 `infra/lightsail/teardown.sh`를 실행한다. Caddyfile과 compose를 dash 추가 전 백업으로 되돌리고 Caddy만 다시 만든 뒤(SonarQube 앞단이 몇 초 끊긴다) Route53 `dash` 레코드를 지운다. 서버의 `/srv/dashboard` 디렉터리는 남긴다. `infra/lightsail/apply.sh`(dash 사이트를 만드는 도구)도 저장소에 남아 있지만 파이프라인은 쓰지 않는다.
 
 운영 사이트에 올리지 않고 확인하려면 `TD_SITE_PREFIX`를 준다. 이때도 게시는 한다. 다만 S3 `_test/<prefix>` 아래에 올리고, 운영 첫 화면의 과제 목록에는 넣지 않는다. 접두를 준 실행은 `dashboard.yaml`을 읽지 않는다. 등록된 과제가 없는 것으로 보고, run이 있는 SUT를 SUT 이름의 과제로 그린다(`TD_DASHBOARD_CONFIG`로 설정 파일을 넘기면 그 파일을 쓴다. 그 파일의 `sut`가 가리키는 `sut.yaml`은 `TD_DASHBOARD_SUTS_DIR`에서 찾고, 지정하지 않으면 저장소의 `suts/`에서 찾는다). `/`처럼 구간이 없는 접두는 운영 루트로 보고 `dashboard.yaml`을 읽는다. 아예 게시하지 않으려면 `--only`로 S13을 뺀다.

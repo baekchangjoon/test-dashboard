@@ -419,7 +419,9 @@
 #### REQ-070 — (폐기 2026-11-29) Lightsail 따라잡기
 - 폐기 사유: REQ-048과 같다(`S13:lightsail` 주입 지점과 Lightsail 쪽 따라잡기가 없어졌다). 번호는 다시 쓰지 않는다.
 
-#### REQ-320 — Lightsail 미접촉과 결과의 호스트
+#### REQ-320 — Lightsail 게시 경로 미접촉과 결과의 호스트
+
+> 범위: "미접촉"은 dash 게시·정리 경로(`/srv/dashboard`로의 ssh·rsync, 서버 사전 점검)에 한정한다. 과제 수집의 Sonar 토큰 관리(`pipeline/lib/sonar-token.sh`의 SSH)는 이 요구의 대상이 아니며 그대로 동작해야 한다.
 - 유형: Functional / 우선순위: Must
 - 수용기준:
   - Given `ssh`·`rsync`·`scp` 자리에 부르면 기록하고 실패하는 덫을 둔 PATH와 `TD_LIGHTSAIL_IP`·`TD_SSH_KEY_PATH`가 채워진 환경(S11용 값), When S13(`td.publish run`)과 인덱스 전용 게시(`td.publish index-only`)를 실행하면, Then 덫 호출이 0건이고 게시는 `passed` 또는 `degraded`로 끝난다.
@@ -605,7 +607,7 @@
 | REQ-054 | 식별자 비공개 | test_infra.py::test_req054_local_env_is_gitignored<br>test_infra.py::test_req054_all_keys_classified<br>test_infra.py::test_req054_identifiers_private<br>test_infra.py::test_req054_secrets_private | Int | 🟢 passed |
 | REQ-055 | arc 레포 동기화 | test_infra.py::test_req055_arc_repo_synced | Int | 🟢 passed |
 | REQ-074 | Lightsail 안전 적용 | test_infra.py::test_req074_caddy_apply_success<br>test_infra.py::test_req074_caddy_backups_pruned_to_five<br>test_infra.py::test_req074_caddy_apply_invalid_block_restores_bytes<br>test_infra.py::test_req074_caddy_apply_failure_after_mutation_rolls_back<br>test_infra.py::test_req074_caddy_apply_sigterm_after_mutation_restores<br>test_infra.py::test_req074_apply_rolls_back_created_dns_record<br>test_infra.py::test_req074_apply_sigterm_dns_rollback_only_after_server_restore | Int | 🟢 passed |
-| REQ-320 | Lightsail 미접촉·결과 호스트 | test_unit_publish.py::test_req320_timings_have_no_lightsail_fields<br>test_unit_publish.py::test_req320_s13_never_contacts_lightsail_and_has_no_lightsail_host<br>test_unit_publish.py::test_req320_index_only_never_contacts_lightsail<br>test_unit_publish.py::test_req320_publish_module_has_no_lightsail_code<br>test_unit_hosting.py::test_req320_legacy_hosting_document_still_readable<br>test_publish.py::test_req320_published_runs_have_no_lightsail_host | E2E-inj | 🟢 passed |
+| REQ-320 | Lightsail 미접촉·결과 호스트 | test_unit_publish.py::test_req320_timings_have_no_lightsail_fields<br>test_unit_publish.py::test_req320_s13_never_contacts_lightsail_and_has_no_lightsail_host<br>test_unit_publish.py::test_req320_index_only_never_contacts_lightsail<br>test_unit_publish.py::test_req320_publish_module_has_no_lightsail_code<br>test_unit_hosting.py::test_req320_legacy_hosting_document_still_readable<br>test_publish.py::test_req320_published_runs_have_no_lightsail_host<br>test_site.py, test_dashboard_nav.py(lightsail 호스트가 든 옛 publish-log fixture 읽기) | E2E-inj | 🟢 passed |
 | REQ-321 | 미러 동기화 범위 | test_unit_publish.py::test_req321_production_sync_excludes_test_tree_but_keeps_test_listing<br>test_unit_publish.py::test_req321_test_prefix_sync_is_limited_to_that_prefix<br>test_unit_publish.py::test_req321_other_prefix_sync_lists_prefix_and_test_listing<br>test_unit_publish.py::test_req321_prune_stays_inside_scope_and_never_deletes_in_s3<br>test_unit_publish.py::test_req321_index_rebuild_reads_only_the_synced_scope<br>test_publish.py::test_req321_mirror_holds_only_publish_scope | Int/E2E-inj | 🟢 passed |
 | REQ-322 | 게시 진행 표시 | test_unit_publish.py::test_req322_s13_emits_progress_lines_to_stderr<br>test_unit_publish.py::test_req322_long_upload_reports_intermediate_progress<br>test_publish.py::test_req322_s13_progress_lines | Int/E2E-inj | 🟢 passed |
 | REQ-056 | CI 자동 실행 | – | – | 🔵 out-of-scope (Won't) |

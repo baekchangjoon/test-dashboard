@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # S13 publish: run 사이트를 S3(원본)에 올리고 인덱스를 재생성한 뒤 CloudFront를 무효화한다.
 #   S13-publish.sh <sut> <runId> [--force-unlock <attemptId>]
-# 게시 대상은 S3 + CloudFront(reports 호스트) 하나다. Lightsail(dash 호스트) 게시는 2026-11-29에 중단했다(서버에 접속하지 않는다).
+# 게시 대상은 S3 + CloudFront(reports 호스트) 하나다. Lightsail(dash 호스트) 게시는 2026-11-29에 중단했다(dash 게시·정리 목적으로는 서버에 접속하지 않는다. 게시 중 과제 수집이 Sonar 토큰을 발급·회수할 때의 SSH 접속은 그대로다).
 # 접두: TD_SITE_PREFIX(운영은 비움, 테스트는 _test/<sessionId>/). 잠금·업로드·인덱스·무효화가 모두 이 접두로 한정된다.
 # 미러: work/site-mirror는 접두 범위만 S3와 맞춘다(운영 루트는 _test/ 제외, 그리고 _test/*/suts.json). 진행 상황은 표준 오류에 낸다.
 # 수집: 인덱스 단계가 collect.sh로 과제를 수집하고 빠진·비공개 과제를 지운 뒤 재생성한다(publish-index.sh와 같음, 수집 문제는 degraded).
