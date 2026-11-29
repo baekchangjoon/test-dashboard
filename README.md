@@ -28,7 +28,7 @@ infra/lightsail/apply.sh
 pipeline/run-all.sh petclinic
 ```
 
-마지막 줄이 runId다. 결과는 로컬 `work/runs/<runId>/`와 다음 두 사이트에서 볼 수 있다(`<domain>`은 `infra/local.env`의 `TD_DOMAIN`).
+시작할 때 `run-all: runId=<runId> sut=petclinic commit=<7자리>`, 끝날 때 `run-all: finished runId=<runId> exit=<종료 코드>`가 표준 오류로 나온다. 결과는 로컬 `work/runs/<runId>/`(단계별 산출물은 아래 "단계" 표의 경로)와 다음 두 사이트에서 볼 수 있다(`<domain>`은 `infra/local.env`의 `TD_DOMAIN`).
 
 - `https://reports.<domain>/` (S3 + CloudFront)
 - `https://dash.<domain>/` (Lightsail 서버의 Caddy)
@@ -40,12 +40,27 @@ TD_SITE_PREFIX=_test/my-try/ pipeline/run-all.sh petclinic          # _test/my-t
 pipeline/run-all.sh petclinic --only S00,S01,S08                      # 지정한 단계만 실행(나머지는 skipped, 게시 없음)
 ```
 
+### 걸리는 시간
+
+다음은 2026-11-29에 petclinic을 `--arms base,jqa,owl,det`, 스냅샷 재사용으로 새 작업 디렉터리에서 돌린 실측이다.
+
+| 구간 | 실측 | 비고 |
+|---|---|---|
+| S00~S12 | 약 11분 | 가장 긴 단계는 S07(E2E 실행, 5분)과 S10(TIA, 3분) |
+| S13 게시 | 약 86분 | 새 작업 디렉터리라 `work/site-mirror`가 비어 있어 버킷 전체(약 1GB, 운영과 `_test/` 모두)를 먼저 받았다 |
+
+- S13은 접두와 무관하게 S3 버킷 전체를 `work/site-mirror`로 맞춘 뒤 Lightsail에 rsync한다. 그래서 미러가 비어 있는 첫 게시는 누적된 게시량에 비례해 오래 걸리고, 디스크도 그만큼(지금 약 1GB) 쓴다. 미러가 채워진 뒤의 게시는 바뀐 파일만 받는다.
+- S13은 진행 중에 로그를 내지 않는다. 멈춘 것인지 확인하려면 `du -sh work/site-mirror`가 늘어나는지, `work/runs/<runId>/stages/S13.json`의 `status`가 `running`인지 본다.
+- 이미 미러가 있는 다른 checkout이 있으면 새 작업 디렉터리에서 심볼릭 링크로 같이 쓸 수 있다: `mkdir -p work && ln -s <기존 checkout>/work/site-mirror work/site-mirror`. 게시 잠금은 링크를 따라간 실제 위치 옆에 두므로 두 checkout의 게시가 서로를 기다린다.
+- 게시 없이 결과만 보려면 S13을 뺀다: `pipeline/run-all.sh petclinic --arms base,jqa,owl,det --only S00,S01,S02,S03,S04,S05,S06,S07,S08,S09,S10,S11,S12`. det 화면은 `work/runs/<runId>/S12/compare/det.html`을 브라우저로 연다.
+- 저장소에 스냅샷이 없는 SUT를 처음 돌리거나 `--regenerate`를 주면 S05·S06이 `claude`를 부른다. 기본 설정(arm 3개 × 반복 3)에서 S06 호출이 9회이고, petclinic에서 약 1M 토큰을 썼다. 시간도 그만큼 늘어난다.
+
 `--style`은 생성 테스트의 형식이다. 지금은 `cucumber`(기본값)만 지원한다. `--style junit`은 REQ-030이 연기돼 바로 오류로 끝난다.
 
 ### 실행 멈추기
 
 - 앞에서 실행 중이면 Ctrl-C를 한 번 누른다. 현재 단계의 자식 프로세스를 끝내고 컨테이너 정리(`docker compose down -v`)와 Sonar 토큰 폐기를 마친 뒤 종료한다. 정리 중에 다시 누른 Ctrl-C는 무시된다.
-- 백그라운드로 띄웠다면 프로세스 그룹 전체에 TERM을 보낸다: `kill -TERM -- -<pgid>`. `<pgid>`는 `ps -o pgid= -p <run-all의 pid>`로 찾는다. run-all의 pid 하나에만 TERM을 보내면 bash가 현재 단계 명령이 끝날 때까지 기다린 뒤에야 정리를 시작한다.
+- 백그라운드로 띄웠다면 프로세스 그룹 전체에 TERM을 보낸다: `kill -TERM -- -<pgid>`. `<pgid>`는 `ps -o pgid= -p <run-all의 pid>`로 찾는다. 백그라운드로 띄울 때 `pipeline/run-all.sh petclinic > run.log 2>&1 & echo $!`처럼 pid를 바로 적어 두면 편하다. `pgrep -f pipeline/run-all.sh`로 찾으면 그 명령을 감싼 셸 자신도 걸려 완료 대기가 끝나지 않을 수 있다. run-all의 pid 하나에만 TERM을 보내면 bash가 현재 단계 명령이 끝날 때까지 기다린 뒤에야 정리를 시작한다.
 
 한 번에 하나의 run만 실행한다고 가정한다(게시 잠금은 있지만 컨테이너 포트와 `work/` 아래 공유 파일은 동시 실행을 고려하지 않았다). 실행이 끝난 뒤 남은 컨테이너가 없는지 확인하려면 다음을 실행한다. 출력이 헤더 한 줄뿐이면 정상이다.
 
@@ -78,7 +93,39 @@ TD_SITE_PREFIX=_test/det-try3/ pipeline/run-all.sh petclinic --arms base,jqa,owl
 | 모델 밖 케이스 | 인증, 없는 id, 빈 본문, 필터 결과 없음처럼 필드 클래스로 나타낼 수 없는 케이스 | 격자·히트맵 집계에는 들어가지 않는다 |
 | 생성 불가 목록 | 만들 수 없었던 슬롯과 사유(상태 전이 미상, 피연산자 미해결 등) | 다음에 보강할 입력이 무엇인지 알려 준다 |
 
-원본 데이터는 같은 디렉터리의 `det-viz.json`이다.
+클래스 종류:
+
+- **유효**: 어떤 조건식도 위반하지 않는 값. 필드마다 1개다.
+- **위반**: 조건식 하나를 어기는 값(예: `roomNumber < 100`). 오류 응답을 기대한다.
+- **분기**: 오류는 아니지만 코드 경로를 바꾸는 값(예: `body.promoCode == "WELCOME10"`).
+- **count**: 값 자체가 아니라 먼저 저장된 레코드 수에 걸린 조건이다. 예를 들어 petclinic의 `POST /api/reservations`에는 `countByRoomNumberAndStatus(roomNumber, CONFIRMED) >= ROOM_CAPACITY`(방 정원 초과면 409)가 있다. 이 클래스를 덮으려면 같은 방 예약을 정원만큼 미리 만들어야 한다. det가 그 선행 데이터를 만들 수 없으면 count 클래스는 비어 있다.
+
+히트맵의 0을 읽는 법:
+
+- 두 클래스가 모두 위반(또는 count)인 칸의 0은 설계상 비운 칸이다. 한 요청에 위반을 둘 넣으면 첫 위반에서 거부돼 둘째를 시험할 수 없다.
+- 한쪽이 "유효"인 칸의 0은 실제로 시험하지 않은 조합이다. 2026-11-29 실측에서 `POST /api/reservations`의 0인 칸 182개 중 173개가 앞의 경우였고, 나머지 9개는 모두 "다른 필드 유효 × `roomNumber` count"였다. 즉 count 클래스를 덮는 케이스가 없다는 한 가지 원인이다.
+- 히트맵은 접힌 `<details>` 안에 있다. 펼쳐야 칸 값이 보인다.
+
+#### `det-viz.json`에서 숫자 꺼내기
+
+원본 데이터는 같은 디렉터리의 `det-viz.json`이다. 화면 대신 숫자만 필요하면 다음 키를 본다.
+
+| 키 | 내용 |
+|---|---|
+| `aggregates.summary` | 요약 띠의 숫자(엔드포인트·필드·클래스 수, `classesCovered`, `pairsCovered`/`pairsTotal`, 모델 밖 사유별 수) |
+| `factors.cases.<caseId>.rule` | 케이스를 만든 규칙(`pairwise`, `violation`, `valid-boundary`, `auth` 등) |
+| `caseResults.<caseId>.status` | 실행 결과(`passed`, `failed` 등)와 `observed`(관측 상태 코드) |
+| `factors.unresolved[].reason` | 생성 불가 슬롯의 사유 |
+| `factors.sources.<sourceId>.condition` | 클래스가 나온 조건식 원문 |
+
+```bash
+J=work/runs/<runId>/S12/compare/det-viz.json
+jq '. as $d | [$d.factors.cases | to_entries[] | select(.value.rule == "pairwise") | .key]
+    | {pairwise: length, passed: (map(select($d.caseResults[.].status == "passed")) | length)}' "$J"   # pairwise 케이스 수와 통과 수
+jq '.factors.unresolved | group_by(.reason) | map({reason: .[0].reason, n: length}) | sort_by(-.n)' "$J"   # 생성 불가 사유 빈도
+```
+
+pairwise 케이스 수는 `det.html` 요약 띠에는 없다. 비교 화면(`compare.html`)의 det 결과 표는 케이스가 아니라 상호작용 단위(`덮인 상호작용 / 실현 가능 상호작용`)로 보여 준다.
 
 ### pairwise 결과를 읽을 때
 
@@ -182,6 +229,20 @@ S13과 `publish-index.sh`는 같은 접두에서 같은 게시 잠금을 잡는�
 | Lightsail 서버 SSH 키(`TD_SSH_KEY_PATH`) | dash 사이트 게시, Sonar 토큰 관리(S11, 게시할 때의 수집) |
 
 `aws` CLI는 쓰지 않는다. 모든 AWS 호출은 boto3로 한다.
+
+### `infra/local.env` 키
+
+`infra/local.env.example`을 복사해 채운다. 값은 커밋하지 않는다.
+
+| 키 | 쓰는 곳 | 없으면 |
+|---|---|---|
+| `TD_DOMAIN` | 정적 호스팅·Caddy 설정, S11 Sonar 주소, S13 게시 주소 | `infra/*/apply.sh`와 S13이 실패하고, S11은 Sonar에 접속하지 못한다 |
+| `TD_LIGHTSAIL_IP`, `TD_SSH_KEY_PATH` | Lightsail 접속(S11 Sonar 토큰, S13 rsync, `infra/lightsail/apply.sh`) | S11은 Sonar 토큰을 받지 못하고, S13은 S3 게시만 하고 Lightsail 게시를 건너뛴 채 `degraded`로 끝난다 |
+| `TD_AWS_ACCOUNT_ID` | `infra/static/apply.sh`(Terraform) | 정적 호스팅을 만들 수 없다 |
+| `TD_SUT_USER`, `TD_SUT_PASS` | SUT 로그인 계정. `suts/petclinic/sut.yaml`의 `auth.user_env`/`pass_env`가 이 이름을 가리키고, S07이 생성 테스트에 넘긴다(`claude` 호출 환경에서는 지운다) | 인증이 필요한 시나리오가 로그인하지 못해 실패한다 |
+| `TD_IAM_USER` | 게시물에서 이 값을 가리는 데만 쓴다 | 가림 대상에서 빠진다 |
+
+`TD_AWS_ACCOUNT_ID`, `TD_IAM_USER`, `TD_LIGHTSAIL_IP`, `TD_SSH_KEY_PATH` 값은 게시 전에 산출물에서 `<redacted>`로 바뀐다. `TD_DOMAIN`은 공개 주소라 가리지 않는다.
 
 ### 외부 도구 고정
 
