@@ -28,7 +28,7 @@ infra/lightsail/apply.sh
 pipeline/run-all.sh petclinic
 ```
 
-시작할 때 `run-all: runId=<runId> sut=petclinic commit=<7자리>`, 끝날 때 `run-all: finished runId=<runId> exit=<종료 코드>`가 표준 오류로 나온다. 결과는 로컬 `work/runs/<runId>/`(단계별 산출물은 아래 "단계" 표의 경로)와 다음 두 사이트에서 볼 수 있다(`<domain>`은 `infra/local.env`의 `TD_DOMAIN`).
+시작할 때 `run-all: runId=<runId> sut=petclinic commit=<7자리>`, 끝날 때 `run-all: finished runId=<runId> exit=<종료 코드>`가 표준 오류로 나온다. 표준 출력에는 마지막에 runId 한 줄만 나오므로 스크립트에서는 `RUN_ID=$(pipeline/run-all.sh petclinic | tail -1)`처럼 받는다. 결과는 로컬 `work/runs/<runId>/`(단계별 산출물은 아래 "단계" 표의 경로)와 다음 두 사이트에서 볼 수 있다(`<domain>`은 `infra/local.env`의 `TD_DOMAIN`).
 
 - `https://reports.<domain>/` (S3 + CloudFront)
 - `https://dash.<domain>/` (Lightsail 서버의 Caddy)
@@ -90,20 +90,21 @@ TD_SITE_PREFIX=_test/det-try3/ pipeline/run-all.sh petclinic --arms base,jqa,owl
 | 추적 그래프 | 출처(bbtg가 코드에서 뽑은 조건식, 그래프 노드) → 필드 클래스 → 케이스 | 엔드포인트를 고르고 노드를 누르면 오른쪽에 조건식 원문, 기대 상태, 관측 상태가 나온다. 점선 노드는 생성 불가 슬롯이다 |
 | 클래스 격자 | 필드(행) × 클래스(칸). 클래스는 "유효" 1개와 조건식에서 나온 위반·분기·count 클래스다 | 기호: ✓ 통과 케이스가 덮음, ✗ 실패 케이스만 덮음, ○ 실행 안 된 케이스만 덮음, ⊘ 생성 불가 슬롯만 있음(사유 표시), · 비어 있음 |
 | 2-way 히트맵 | 필드 쌍마다 클래스 조합을 동시에 가진 케이스 수 | 0인 칸이 아직 시험하지 않은 조합이다. 위반×위반 칸은 마스킹(첫 위반에서 거부) 때문에 일부러 만들지 않는다 |
-| 모델 밖 케이스 | 인증, 없는 id, 빈 본문, 필터 결과 없음처럼 필드 클래스로 나타낼 수 없는 케이스 | 격자·히트맵 집계에는 들어가지 않는다 |
-| 생성 불가 목록 | 만들 수 없었던 슬롯과 사유(상태 전이 미상, 피연산자 미해결 등) | 다음에 보강할 입력이 무엇인지 알려 준다 |
+| 모델 밖 케이스 | 인증, 없는 id, 빈 본문, 필터 결과 없음처럼 필드 클래스 조합(모델)으로 나타낼 수 없는 케이스 | 격자·히트맵 집계에는 들어가지 않는다 |
+| 생성 불가 목록 | 조건식은 찾았지만 요청 값으로 만들 수 없었던 케이스 자리(슬롯)와 사유(상태 전이 미상, 피연산자 미해결 등) | 다음에 보강할 입력이 무엇인지 알려 준다 |
 
 클래스 종류:
 
 - **유효**: 어떤 조건식도 위반하지 않는 값. 필드마다 1개다.
 - **위반**: 조건식 하나를 어기는 값(예: `roomNumber < 100`). 오류 응답을 기대한다.
-- **분기**: 오류는 아니지만 코드 경로를 바꾸는 값(예: `body.promoCode == "WELCOME10"`).
-- **count**: 값 자체가 아니라 먼저 저장된 레코드 수에 걸린 조건이다. 예를 들어 petclinic의 `POST /api/reservations`에는 `countByRoomNumberAndStatus(roomNumber, CONFIRMED) >= ROOM_CAPACITY`(방 정원 초과면 409)가 있다. 이 클래스를 덮으려면 같은 방 예약을 정원만큼 미리 만들어야 한다. det가 그 선행 데이터를 만들 수 없으면 count 클래스는 비어 있다.
+- **분기**: 오류는 아니지만 코드 경로를 바꾸는 값(예: 조건식 `"WELCOME10".equals(req.promoCode())`에서 나온 `body.promoCode == "WELCOME10"`).
+- **count**: 값 자체가 아니라 먼저 저장된 레코드 수에 걸린 조건이다. 예를 들어 petclinic의 `POST /api/reservations`에는 `repository.countByRoomNumberAndStatus(req.roomNumber(), ReservationStatus.CONFIRMED) >= ROOM_CAPACITY`(같은 방의 확정 예약이 정원 2건 이상이면 409)가 있다. 이 클래스를 덮으려면 같은 방 예약을 정원만큼 미리 만들어야 한다. det가 그 선행 데이터를 만들 수 없으면 count 클래스는 비어 있다.
+- **raw**, **contradicted**: 조건식을 값으로 바꾸지 못한 클래스(raw)와, 조건식끼리 서로 모순돼 만들 수 없는 클래스(contradicted)다. 격자에는 나오지만 케이스로는 덮이지 않는다.
 
 히트맵의 0을 읽는 법:
 
-- 두 클래스가 모두 위반(또는 count)인 칸의 0은 설계상 비운 칸이다. 한 요청에 위반을 둘 넣으면 첫 위반에서 거부돼 둘째를 시험할 수 없다.
-- 한쪽이 "유효"인 칸의 0은 실제로 시험하지 않은 조합이다. 2026-11-29 실측에서 `POST /api/reservations`의 0인 칸 182개 중 173개가 앞의 경우였고, 나머지 9개는 모두 "다른 필드 유효 × `roomNumber` count"였다. 즉 count 클래스를 덮는 케이스가 없다는 한 가지 원인이다.
+- 한쪽이 위반 클래스인 칸의 0은 설계상 비운 칸이다. 위반 케이스는 위반을 하나만 넣고 나머지 필드는 유효 값으로 둔다. 위반을 둘 넣으면 첫 위반에서 거부돼 둘째를 시험할 수 없기 때문이다(마스킹).
+- 그 밖의 0은 실제로 실행하지 않은 조합이다. 2026-11-29 실측에서 `POST /api/reservations`의 0인 칸 182개는 위반×위반 126, 위반×count 15, 위반×분기 30으로 171개가 설계상 빈칸이었다. 나머지 11개(유효×count 9, 분기×count 2)는 모두 `roomNumber` count 클래스를 덮는 케이스가 없다는 한 가지 원인이었다.
 - 히트맵은 접힌 `<details>` 안에 있다. 펼쳐야 칸 값이 보인다.
 
 #### `det-viz.json`에서 숫자 꺼내기
@@ -125,13 +126,13 @@ jq '. as $d | [$d.factors.cases | to_entries[] | select(.value.rule == "pairwise
 jq '.factors.unresolved | group_by(.reason) | map({reason: .[0].reason, n: length}) | sort_by(-.n)' "$J"   # 생성 불가 사유 빈도
 ```
 
-pairwise 케이스 수는 `det.html` 요약 띠에는 없다. 비교 화면(`compare.html`)의 det 결과 표는 케이스가 아니라 상호작용 단위(`덮인 상호작용 / 실현 가능 상호작용`)로 보여 준다.
+pairwise 케이스 수는 `det.html` 요약 띠에는 없다. 비교 화면(`compare.html`)의 det 결과 표는 케이스가 아니라 상호작용 단위("실현 가능 상호작용 X개 중 Y개 커버")로 보여 준다.
 
 ### pairwise 결과를 읽을 때
 
 - pairwise 케이스(규칙 `pairwise`)는 유효한 후보 값끼리만 조합한다. 위반 클래스는 기존처럼 한 케이스에 하나만 넣는다.
-- 비교 화면의 det 결과 표에 "pairwise"와 `덮인 상호작용 / 실현 가능 상호작용`이 나온다. 실현 가능 상호작용은 오류 조건을 피하면서 실제로 만들 수 있는 값 조합만 센 것이다.
-- 분기가 필드별 단일 조건으로 이루어진 SUT에서는 pairwise를 더해도 라인·브랜치 커버리지가 그대로일 수 있다(petclinic에서 0.00%p). 이때 pairwise가 주는 것은 커버리지가 아니라 "모든 유효 조합 쌍이 한 번은 실행된다"는 보장이다. 자세한 해석은 백서 9.7절에 있다.
+- 비교 화면의 det 결과 표에 "pairwise N-way 상호작용 커버(covered/feasible)" 행과 "실현 가능 상호작용 X개 중 Y개 커버" 문장이 나온다. 실현 가능 상호작용은 오류 조건을 피하면서 실제로 만들 수 있는 값 조합만 센 것이다.
+- 분기가 필드별 단일 조건으로 이루어진 SUT에서는 pairwise를 더해도 라인·브랜치 커버리지가 그대로일 수 있다(petclinic에서 0.00%p). 이때 pairwise가 주는 것은 커버리지가 아니라 "모든 유효 조합 쌍이 한 번은 실행된다"는 보장이다. 자세한 해석은 백서(`docs/whitepaper/2026-11-21-test-dashboard-poc-whitepaper.md`) 9.7절에 있다.
 
 ### 같은 작업 디렉터리에서 동시에 돌리지 않는다
 
@@ -236,10 +237,10 @@ S13과 `publish-index.sh`는 같은 접두에서 같은 게시 잠금을 잡는�
 
 | 키 | 쓰는 곳 | 없으면 |
 |---|---|---|
-| `TD_DOMAIN` | 정적 호스팅·Caddy 설정, S11 Sonar 주소, S13 게시 주소 | `infra/*/apply.sh`와 S13이 실패하고, S11은 Sonar에 접속하지 못한다 |
+| `TD_DOMAIN` | 정적 호스팅·Caddy 설정, S11 Sonar 주소, S13 호스팅 측정 | `infra/*/apply.sh`가 실패하고, S11은 사전 점검에서 실패한다. S13은 게시는 하지만 호스팅 측정이 실패해 `degraded`로 끝난다 |
 | `TD_LIGHTSAIL_IP`, `TD_SSH_KEY_PATH` | Lightsail 접속(S11 Sonar 토큰, S13 rsync, `infra/lightsail/apply.sh`) | S11은 Sonar 토큰을 받지 못하고, S13은 S3 게시만 하고 Lightsail 게시를 건너뛴 채 `degraded`로 끝난다 |
 | `TD_AWS_ACCOUNT_ID` | `infra/static/apply.sh`(Terraform) | 정적 호스팅을 만들 수 없다 |
-| `TD_SUT_USER`, `TD_SUT_PASS` | SUT 로그인 계정. `suts/petclinic/sut.yaml`의 `auth.user_env`/`pass_env`가 이 이름을 가리키고, S07이 생성 테스트에 넘긴다(`claude` 호출 환경에서는 지운다) | 인증이 필요한 시나리오가 로그인하지 못해 실패한다 |
+| `TD_SUT_USER`, `TD_SUT_PASS` | SUT 로그인 계정. `suts/petclinic/sut.yaml`의 `auth.user_env`/`pass_env`가 이 이름을 가리키고, S07이 생성 테스트에 넘긴다(`claude` 호출 환경에서는 지운다) | S07이 시나리오를 실행하기 전에 "인증 정보를 읽지 못했다"로 실패한다 |
 | `TD_IAM_USER` | 게시물에서 이 값을 가리는 데만 쓴다 | 가림 대상에서 빠진다 |
 
 `TD_AWS_ACCOUNT_ID`, `TD_IAM_USER`, `TD_LIGHTSAIL_IP`, `TD_SSH_KEY_PATH` 값은 게시 전에 산출물에서 `<redacted>`로 바뀐다. `TD_DOMAIN`은 공개 주소라 가리지 않는다.
