@@ -55,7 +55,7 @@ E2E 테스트를 만들고 그 결과와 품질 지표를 한 화면에서 보�
 | pjacoco | `io.github.beltian.pjacoco:pjacoco-agent:2.0.0`. 제어 엔드포인트 기본 바인딩은 `127.0.0.1`(`address=` 옵션)이다. `destfile`은 출력 디렉터리이고, JVM 종료 시 `aggregate.exec`를 쓴다. testkit(`pjacoco-testkit`, `pjacoco-testkit-restassured`)이 있다. 내장 jacoco-core는 소스 기본값이 0.8.12다(S00에서 실제 값 확인). Gradle 빌드에는 JaCoCo 플러그인이 없다(0.8.14는 Maven pom에만 있음). |
 | Cucumber | `cucumber-junit-platform-engine` 8.1.0 (pom 이름 "JUnit 6 - JUnit Platform Engine") |
 | jQAssistant | CLI 2.9.1. Spring 플러그인은 별도 아티팩트라 버전을 고정한다. 로컬에 미설치. |
-| bbtg | 비공개 레포(사용자 소유). 7개 분석 스킬은 모두 `skills/<name>/cli.py` 진입점이 있다. 대부분 파일·메서드 단위 인자를 받고(`--file`, `--method`, `--src-root`), 산출물을 SUT 루트의 `.bbtg/artifacts/`에 쓰며 서로 그 경로를 참조한다. Python 3.12와 tree-sitter가 필요하다. |
+| bbtg | 공개 레포(사용자 소유, 2026-11-29 공개 전환, 그 전에는 비공개). 7개 분석 스킬은 모두 `skills/<name>/cli.py` 진입점이 있다. 대부분 파일·메서드 단위 인자를 받고(`--file`, `--method`, `--src-root`), 산출물을 SUT 루트의 `.bbtg/artifacts/`에 쓰며 서로 그 경로를 참조한다. Python 3.12와 tree-sitter가 필요하다. |
 | hotspot-analysis | 실행에 JDK 21이 필요하다. 설정 키는 `analysis.*` 아래에 있고, 상대 경로는 실행 cwd 기준이다. |
 | TIA | `convert --exec-dir --classes --out` → `index --report --repo --commit [--db]` → `impact --commit --db --diff-file --format json` → `report --testwise --scenarios --commit --out`. 한 인덱스 안에서는 testId 형식이 하나여야 한다(`ClassName#method`). `--db` 기본값은 git-common-dir 아래라 반드시 지정한다. |
 | 로컬 도구 | JDK 17·21, Docker 29.8, Python 3.12, uv, Terraform(arm64), `claude` CLI. `aws` CLI는 실행되지 않으므로 boto3를 쓴다. |
@@ -142,7 +142,7 @@ sonar: { projectKey: spring-petclinic-td, cmd_build: "./gradlew --no-daemon buil
   - hotspot-analysis(고정 커밋 clone 후 JDK 21로 `./gradlew bootJar`, 빌드한 jar를 `hotspot.jar`로 복사. `tools.lock`에는 커밋과 jar의 sha256)
   - TIA(고정 커밋 clone 후 `:tia-cli:installDist`)
   - bbtg(고정 커밋 clone, 전용 venv에 `requirements.txt` 설치)
-- S00은 도구 버전과 jQA 플러그인 목록을 출력해 검증한다. bbtg는 비공개라서 공개 레포만으로는 재현할 수 없다. 이 한계는 README에 적는다.
+- S00은 도구 버전과 jQA 플러그인 목록을 출력해 검증한다. bbtg는 2026-11-29에 공개로 바뀌어 공개 레포만으로 재현할 수 있다(그 전에는 비공개라 재현 한계로 README에 적었다).
 
 ### 6.2 SUT 실행 환경 (S01, S07, S10 공용)
 - `env/docker-compose.sut.yml`: `eclipse-temurin:17-jre`에 SUT jar와 agent를 읽기 전용으로 마운트한다.

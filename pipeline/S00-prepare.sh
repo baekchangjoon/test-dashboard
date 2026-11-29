@@ -99,8 +99,8 @@ fi
 s00_py pin-get bbtg.commit; BBTG_PIN="$S00_OUT"
 s00_py pin-get bbtg.repo; BBTG_REPO="$S00_OUT"
 BBTG_DIR="$TOOLS_DIR/bbtg"
-BBTG_COMMIT="$(fetch_git_tool "$BBTG_DIR" gh "$BBTG_REPO" "$BBTG_PIN")" \
-  || s00_fail "bbtg 소스 확보 실패($BBTG_REPO@$BBTG_PIN): 비공개 레포라 gh 인증이 필요하다"
+BBTG_COMMIT="$(fetch_git_tool "$BBTG_DIR" https "$BBTG_REPO" "$BBTG_PIN")" \
+  || s00_fail "bbtg 소스 확보 실패($BBTG_REPO@$BBTG_PIN): github.com 접근과 고정 커밋 존재를 확인한다"
 [[ "$BBTG_COMMIT" == "$BBTG_PIN" ]] || s00_fail "bbtg 체크아웃 커밋 ${BBTG_COMMIT}이 pin ${BBTG_PIN}과 다르다"
 s00_py pin-get bbtg.python; PY_VERSION="$S00_OUT"
 PYTHON_BIN="$(command -v "python$PY_VERSION")" || s00_fail "python${PY_VERSION}이 없다(bbtg 전용 venv에 필요)"

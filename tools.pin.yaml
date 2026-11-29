@@ -42,7 +42,7 @@ tia:
   jdk: 17
   gradleTask: ':tia-cli:installDist'
 bbtg:
-  repo: baekchangjoon/bbtg   # 비공개: gh 인증이 필요하다
+  repo: baekchangjoon/bbtg   # 공개 저장소(https로 받는다)
   commit: 83ea6fdb51934a6202084aeb660d92de8e0e9b56
   python: '3.12'
 # PICT(pairwise 조합 생성기): det가 요청된 run에서만 S00이 고정 커밋을 소스에서 빌드한다(make, clang++). brew·PATH의 pict는 쓰지 않는다.
