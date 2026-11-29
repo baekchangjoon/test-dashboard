@@ -2,6 +2,7 @@
 
 - 작성일: 2026-11-18 (v2: 3-벤더 리뷰와 빌더 점검 반영, v3: 요구사항명세 2-벤더 리뷰의 역전파. §13이 앞 절과 충돌하면 §13이 우선한다)
 - 상태: 승인됨 (2026-11-18)
+- 개정(2026-11-29, Lightsail 게시 중단): 사용자 결정 "S3 + CloudFront 방식만 사용하고 lightsail 방식은 사용중단"에 따라 파이프라인(S13, `publish-index.sh`)은 Lightsail(`dash.<domain>`)에 게시하지 않는다. 서버 사전 점검·rsync·원격 과제 정리가 없어졌고, 게시 결과에는 Lightsail 호스트가 없으며, 호스팅 측정은 S3 + CloudFront 하나만 잰다. 로컬 미러는 게시 접두 범위만 동기화한다. 기존 dash 사이트, Caddy 설정, `/srv/dashboard`, Route53 `dash` 레코드는 그대로 두었다(마지막 게시 상태로 고정, 철거는 `infra/lightsail/teardown.sh`). S11 SonarQube는 같은 서버에서 계속 돈다. 아래 본문의 Lightsail 게시 서술은 이 날짜 전의 설계 기록이며, 바뀐 곳에는 "개정(2026-11-29)"를 달았다(요구사항명세 v2.2: REQ-048·070 폐기, REQ-320~322 추가).
 - 저장소: `baekchangjoon/test-dashboard` (공개)
 - 첫 대상 SUT: `baekchangjoon/spring-petclinic` (`ref: main`. 각 run이 실제로 쓴 커밋은 `run.json`의 `commit`이 기준이다. 작성 시점 HEAD는 `b6f9393`)
 
@@ -302,13 +303,13 @@ sonar: { projectKey: spring-petclinic-td, cmd_build: "./gradlew --no-daemon buil
 > 화면 재설계(`docs/superpowers/specs/2026-11-22-dashboard-ui-design.md`)가 이 절을 고쳤다: 사이트 구조, 인덱스 재생성의 입력(설정, 수집 스냅숏), run 없이 인덱스만 게시하는 경로(재설계 §6.4, §6.6).
 - run 디렉터리는 **불변**이다. `run.json`을 포함해 한 번 올린 run 파일은 다시 쓰지 않는다.
   - `run.json` 필드: `{runId, sut, commit, branch, trigger, pr, startedAt, finishedAt, tz, stages, kpis:{<suite>:{…}}, arms, tools, inputs}`
-- **원본은 S3**다. Lightsail은 미러다.
+- **원본은 S3**다. Lightsail은 미러다. 개정(2026-11-29): Lightsail 미러 게시를 중단했다. 아래 5단계의 rsync와 6단계의 Lightsail 따라잡기는 없어졌다.
 - 게시 절차(`pipeline/S13-publish.sh`):
   1. 잠금: §13.1로 대체(자동 만료 없음).
   2. 새 run 디렉터리를 S3에 업로드한다. 객체마다 `If-None-Match: *`로 올린다. 이미 있으면 실패다.
   3. 인덱스 단계: 미러를 S3와 맞춘 뒤 수집기(`pipeline/collect.sh`)가 `projects/<name>/` 아래에 스냅숏을 쓰고, `dashboard.yaml`과 미러(완료된 run, 스냅숏)에서 `runs.json`, `suts.json`, `projects.json`, 홈, 과제 페이지, SUT 안내 페이지를 다시 만든다(덧붙이기가 아니라 재생성이므로 멱등). 설정에 없거나 공개가 아닌 과제의 `projects/<name>/`는 지운다. 같은 인덱스 단계를 run 없이 도는 인덱스 전용 게시(`pipeline/publish-index.sh`)가 있다.
   4. 인덱스를 업로드한다. `Cache-Control`은 인덱스와 JSON이 `no-cache`, run 디렉터리가 `max-age=31536000, immutable`이다. CloudFront는 인덱스 경로만 무효화한다.
-  5. 로컬 미러 `work/site-mirror/`를 S3와 동기화한 뒤 Lightsail로 `rsync -az`한다. run 디렉터리는 `--ignore-existing`으로 올린다.
+  5. (2026-11-29 삭제) 로컬 미러 `work/site-mirror/`를 S3와 동기화한 뒤 Lightsail로 `rsync -az`한다. run 디렉터리는 `--ignore-existing`으로 올린다.
   6. 호스트별 결과를 `suts/<sut>/publish-log.json`에 기록한다(인덱스 파일이므로 갱신 가능). Lightsail이 실패해도 다음 게시의 5단계가 전체를 다시 동기화해 따라잡는다.
   7. 잠금을 해제한다(`trap`).
 - 사이트 구조:
@@ -322,7 +323,7 @@ sonar: { projectKey: spring-petclinic-td, cmd_build: "./gradlew --no-daemon buil
 - 크기: run 크기를 KPI로 기록하고, 200MB를 넘으면 경고한다. 보존 정책은 이번에는 전부 보존한다.
 - 과제 페이지 '한눈에'와 홈 과제 데이터의 run 값 원천(`run.json.kpis`): 테스트 통과율은 S08이 쓰는 `kpis.tests`(기존 블랙박스 IT의 TC 결과 중 skipped를 뺀 passed 비율. 생성 E2E 스위트는 실험 데이터라 넣지 않고 arm별 통과율은 `compare.json`에 있다), 귀속 라인 커버리지는 `kpis.blackbox.line`, Sonar 게이트는 `kpis.sonar.gate`, hotspot 1위는 `stages/S09.json.top10[0]`이다(Task 25에서 `kpis.tests` 누락을 발견해 추가).
 - **정적 호스팅**(`infra/static/`, Terraform): 비공개 S3 버킷(퍼블릭 차단, OAC), CloudFront, ACM(us-east-1) `reports.<domain>`, Route53 alias
-- **Lightsail**(짧은 중단 허용, 사용자 승인 2026-11-18):
+- **Lightsail**(짧은 중단 허용, 사용자 승인 2026-11-18. 개정 2026-11-29: 파이프라인은 더 게시하지 않는다. 아래 적용·철거 도구는 저장소에 독립 도구로 남는다):
   - 기존 compose의 `caddy` 서비스에 `/srv/dashboard:/srv/dashboard:ro` 볼륨을 추가한다. Caddyfile에는 `dash.<domain> { root * /srv/dashboard; encode gzip; file_server }` 블록을 추가한다.
   - `caddy validate`를 통과하면 `docker compose up -d --no-deps --force-recreate caddy`로 Caddy만 재생성한다. 이때 Sonar 앞단이 몇 초 끊기며, 이는 허용됐다.
   - 적용 순서: Route53 A 레코드 → `/srv/dashboard` 생성과 소유권(ubuntu) → Caddyfile과 compose 백업 → 변경 → validate → Caddy 재생성 → `api/system/status`와 `dash` 응답 확인
@@ -330,7 +331,7 @@ sonar: { projectKey: spring-petclinic-td, cmd_build: "./gradlew --no-daemon buil
   - 철거 절차를 `infra/lightsail/teardown.sh`로 둔다.
   - 같은 변경을 `~/aws-resource-controller/sonarqube/`에 반영하고 그 레포의 main에 커밋·push한다(사용자 승인).
 - **Route53 안전장치**: 변경 전에 전체 RRSet을 정규화해 스냅샷한다. 변경 후 `reports`, `dash` 외에는 이름·타입·값·TTL이 같은지 비교한다. 대상 이름이 이미 다른 값으로 있으면 중단한다.
-- **호스팅 비교**(`hosting.html`, `pipeline/lib/measure-hosting.sh`):
+- **호스팅 비교**(`hosting.html`, `pipeline/lib/measure-hosting.sh`. 개정 2026-11-29: S3 + CloudFront 하나만 재며 서버 메모리 항목은 없다. 화면 제목은 "호스팅 측정"):
   - 배포 소요 시간, TTFB(로컬에서 10회 중앙값), 전체 페이지 전송 시간
   - 월 비용 추정, 운영 부담, 장애 영향 범위(Lightsail은 Sonar와 같은 장애 영역), 게시 전후 서버 메모리(`free -m`)
 
@@ -366,7 +367,7 @@ E2E는 `pipeline/run-all.sh petclinic`을 실제로 실행한 뒤 산출물과 �
 | AT-07 | 성공한 단계의 리포트(hotspot, tia, sonar, compare)가 run 디렉터리에 있고 run 페이지에서 링크된다. TIA 리포트의 base 커밋이 사전 검사에서 해석한 base와 같다. |
 | AT-08 | S11이 끝나면 자기 토큰 `td-<runId>` 행이 0개다. 만료된 `td-%` 행은 사전 청소가 지운다(§13.3). |
 | AT-09 | run이 끝나면 라벨이 붙은 컨테이너, 네트워크, 볼륨이 0개다. 기록한 PID(jQA server 등)가 모두 종료됐다. TIA worktree도 남아 있지 않다. 중간 단계에 SIGINT를 보내도 같다. |
-| AT-10 | `https://reports.<domain>/`과 `https://dash.<domain>/`이 200을 반환하고, 새 run 페이지와 그 안의 모든 내부 링크가 깨지지 않는다. CloudFront를 거쳐서도 최신 run이 보인다. |
+| AT-10 | `https://reports.<domain>/`이 200을 반환하고(2026-11-29 개정: `dash.<domain>`은 게시 중단), 새 run 페이지와 그 안의 모든 내부 링크가 깨지지 않는다. CloudFront를 거쳐서도 최신 run이 보인다. |
 | AT-11 | 두 번째 run을 게시해도 첫 run의 객체가 바이트 단위로 그대로이고(S3 ETag 비교), 이력 표에 두 run이 모두 있다. 같은 run을 다시 올리면 거부된다. |
 | AT-12 | 두 번째 최소 SUT fixture(`tests/fixtures/mini-sut`, 작은 Spring Boot 앱)로 S00, S01, S08, S13을 실행하면 `index.html`에 SUT 2개가 나온다. 파이프라인 코드에 `petclinic` 문자열이 없다. |
 | AT-13 | `compare.html`에 세 arm의 §6.12 지표와 판정 결과가 모두 있고, 반복 횟수가 표기된다. |
@@ -438,8 +439,8 @@ E2E는 `pipeline/run-all.sh petclinic`을 실제로 실행한 뒤 산출물과 �
 
 ### 13.2 수용 테스트 격리
 > 화면 재설계(`docs/superpowers/specs/2026-11-22-dashboard-ui-design.md`)가 이 절을 고쳤다: `_test` 목록 링크 위치(재설계 §5.1 각주).
-- `TD_SITE_PREFIX`가 있으면 S3 `<prefix>`와 Lightsail `/srv/dashboard/<prefix>` 아래에만 게시한다. 운영 인덱스의 과제 목록과 값은 `_test/`를 집계하지 않는다. 주입 실행과 mini-sut은 `_test/<sessionId>/`에 게시하고 **지우지 않는다**(과정 확인용 보존, 사용자 결정). 홈의 판정 규칙 각주 아래에 "테스트 실행 기록"(`_test/index.html`, 세션 목록) 링크를 둔다.
-- 장애 주입 훅: `TD_FAIL_STAGE=<ID>[:<point>]`(예: `S11:scan`, `S13:upload-mid`, `S13:lightsail`). 운영 경로에서는 쓰지 않는다.
+- `TD_SITE_PREFIX`가 있으면 S3 `<prefix>` 아래에만 게시한다(2026-11-29 전에는 Lightsail `/srv/dashboard/<prefix>`에도 게시했다). 운영 인덱스의 과제 목록과 값은 `_test/`를 집계하지 않는다. 주입 실행과 mini-sut은 `_test/<sessionId>/`에 게시하고 **지우지 않는다**(과정 확인용 보존, 사용자 결정). 홈의 판정 규칙 각주 아래에 "테스트 실행 기록"(`_test/index.html`, 세션 목록) 링크를 둔다.
+- 장애 주입 훅: `TD_FAIL_STAGE=<ID>[:<point>]`(예: `S11:scan`, `S13:upload-mid`. `S13:lightsail`은 2026-11-29에 없어졌다). 운영 경로에서는 쓰지 않는다.
 - mini-sut: `tests/fixtures/mini-sut`. 테스트 시점에 `work/fixtures/`로 복사해 `git init` 후 `--sut-file`로 지정한다.
 
 ### 13.3 Sonar 토큰 (§6.13 보정)
@@ -478,7 +479,7 @@ E2E는 `pipeline/run-all.sh petclinic`을 실제로 실행한 뒤 산출물과 �
 
 ### 13.8 호스팅 비교 데이터
 - `hosting.json`(스키마 고정)에 정량값과 정성값을 나눠 담는다.
-  - 정량: 배포 초, TTFB 중앙값 ms(표본 10, 실패 수, URL, warm), 홈 전송 ms, 메모리 MB
+  - 정량: 배포 초, TTFB 중앙값 ms(표본 10, 실패 수, URL, warm), 홈 전송 ms, 메모리 MB(2026-11-29부터 없음: 호스트는 reports 하나. 그 전 문서를 읽도록 스키마는 `dash`와 `memory`를 선택 항목으로 둔다)
   - 정성: 비용 추정 근거(가격표 출처, 리전, 기준일, 가정, 식), 운영 부담, 장애 영향 범위
 
 ### 13.9 v3.1 보정 (요구사항 재리뷰 역전파)
@@ -486,10 +487,10 @@ E2E는 `pipeline/run-all.sh petclinic`을 실제로 실행한 뒤 산출물과 �
 - **귀속 지표 해석(task 22b 측정)**: pjacoco 사이드카의 `recordedProbes`는 store에 켜진 **서로 다른** 프로브 수이고, `droppedProbes`는 테스트 컨텍스트 없이 실행된 프로브를 **`recordCoverage` 이벤트 단위**로 센 값이다(같은 프로브도 이벤트마다 다시 센다). 드롭은 active 테스트가 정확히 1개일 때만 그 테스트에 붙고, 2개 이상이면 전역 `ambiguousDrops`로만 집계된다(`DropAttributor`). 따라서 두 값을 더하거나 비율로 비교하면 안 된다. petclinic에서 인증된 요청 1회는 `HttpServlet#service` 바깥의 `JwtAuthenticationFilter`, `JwtUtil`, `UserDetailsService` 실행으로 약 33회의 드롭을 낸다. 직렬인 E2E는 이 드롭이 시나리오마다 붙어 인증 요청을 보낸 모든 TC가 `incompleteAttribution:true`가 되고, 병렬인 S01은 대부분 `ambiguousDrops`로 빠져 사이드카에 나타나지 않는다. 손실 자체는 두 스위트가 같다(필터 코드는 `aggregate.exec`에만 있다). 같은 요청의 per-test 커버리지는 하네스 경로와 블랙박스식 직접 HTTP 경로가 프로브 단위로 같다(`test_e2e_coverage_attribution_matches_direct_path`). `recordedProbes`가 0인 TC는 앱 코드가 서블릿 안에서 돌지 않은 경우다: 필터 체인 거부, 그리고 Spring MVC가 핸들러 전에 거부한 요청(예: Jackson 3의 `FAIL_ON_NULL_FOR_PRIMITIVES` 때문에 원시 필드가 빠진 본문의 역직렬화 실패가 `BasicErrorController` 400이 된다). `@Cacheable("vets")`처럼 SUT 상태에 따라 같은 요청의 프로브 수가 달라질 수 있다(첫 호출만 엔티티 적재 코드가 돈다). 하네스의 로그인 요청(baggage 없음)은 커버리지 경계를 열기 전에 보낸다: 시나리오 안에서 보내면 그 처리 코드가 첫 시나리오의 드롭으로 잡힌다. `incompleteAttributionThreshold`로 표기를 숨기지 않는다. S10의 `incompleteAttribution` 목록에 E2E TC가 들어가는 것은 이 구조의 기록이다.
 - **시나리오 단위**: pickle(Scenario Outline은 Examples 행 단위). testId의 `L<line>`은 pickle 위치다. featureSlug가 겹치면 상대 경로 순서로 `_2`, `_3`을 붙인다. 결과 기준 파일은 generation별 `scenario-results.json`이다.
 - **재게시**: `_COMPLETE`가 있고 manifest 체크섬이 모두 같으면 업로드를 건너뛰고 인덱스만 재생성한다. 하나라도 다르면 실패한다.
-- **게시 결과**: Lightsail만 실패하면 S13은 `degraded`, S3나 인덱스가 실패하면 `failed`다. 최종 결과는 `suts/<sut>/publish-log/<runId>.json`(run별, 갱신 가능)에 둔다. 게시된 `run.json`은 로컬과 바이트 단위로 같고 S13은 `publishing`이다.
+- **게시 결과**: CloudFront만 실패하면 S13은 `degraded`, S3나 인덱스가 실패하면 `failed`다(2026-11-29 전에는 Lightsail 실패도 `degraded`였다). 결과의 `hosts`는 `s3`, `cloudfront`(그리고 해당하면 `render`, `collect`, `hosting`)이고 `timings`는 `uploadSeconds` 하나다. 최종 결과는 `suts/<sut>/publish-log/<runId>.json`(run별, 갱신 가능)에 둔다. 게시된 `run.json`은 로컬과 바이트 단위로 같고 S13은 `publishing`이다.
 - **잠금 위치**: `<prefix>locks/publish`. 해제는 조회한 ETag로 조건부 삭제한다. S3가 조건부 삭제를 지원하지 않는 버킷이면 재조회 후 삭제하고, 수동 실행이라 남는 경합은 수용한다.
 - **게시물의 로컬 경로·식별자 가림**: 게시되는 모든 텍스트(사이트 사본, `run.json`, publish-log, `hosting.json`/`hosting.html`, 단계 사유)는 공통 가림기 `td.redact`를 거친다. run 디렉터리 → `<run>`, `TD_WORK_DIR` → `<work>`, 저장소 루트 → `<repo>`, 임시 디렉터리(`tempfile.gettempdir()`와 그 실제 경로, macOS `/private/var/folders/...`) → `<tmp>`, 홈 → `~`, 인프라 식별자(`TD_AWS_ACCOUNT_ID`, `TD_IAM_USER`, `TD_LIGHTSAIL_IP`, `TD_SSH_KEY_PATH` 값) → `<redacted>`, `arn:aws:...` → `<arn>`. 업로드 전 게이트는 치환 뒤에도 홈 경로, 로컬 절대 경로 접두(`/Users/`, `/home/`, `/private/var/`, `/var/folders/`), 식별자, ARN이 남으면 게시하지 않는다(사유에는 값 없이 종류만 쓴다).
-- **접두와 미러**: 로컬 미러 `work/site-mirror/`는 버킷 전체(`_test/` 포함)를 미러링하고 Lightsail로 그대로 동기화한다(과정 보존). CloudFront 무효화는 게시한 접두의 인덱스 경로만 한다.
+- **접두와 미러**(개정 2026-11-29): 로컬 미러 `work/site-mirror/`는 게시 접두 범위만 S3와 맞춘다. 범위는 접두 아래 전체(운영 루트 `""`는 `_test/` 아래를 뺀 전체)와 모든 `_test/<접두>/suts.json`이다. 인덱스 재생성(`td.site.index.rebuild`)이 접두 밖에서 읽는 것은 `_test/index.html`(테스트 접두 목록)을 그릴 때 보는 `_test/*/suts.json`뿐이기 때문이다. prune은 범위 안에서만 하고 S3에서는 아무것도 지우지 않는다. 미러 flock은 접두가 달라도 함께 쓰는 `_test/index.html`·`_test/static/`·목록 파일 때문에 유지한다. 게시기는 진행 상황(업로드·미러 동기화 개수, 무효화 경로 수)을 표준 오류에 `[td] 게시: ` 줄로 낸다. (2026-11-29 전: 버킷 전체를 미러링하고 Lightsail로 동기화했다.) CloudFront 무효화는 게시한 접두의 인덱스 경로만 한다.
 - **arm 상태**: `stages/S06.json.arms.<arm>`, `stages/S07.json.generations.<genId>`에 `status`와 `reason`을 둔다. 일부만 skip되면 단계는 `degraded`다.
 - **입력 해시 안정성**: bbtg 정제에서 타임스탬프, 소요 시간, 절대 경로를 제거하거나 상대화한다. S05 LLM 산출물도 입력 해시 키로 스냅샷해 재사용한다. 번들은 `S05/bundle/`, `S06/bundles/<arm>/`에 항상 조립해 보존한다.
 - **`claude` 호출 기록**: `llm.sh`는 PATH의 shim을 거쳐 실제 CLI를 부르고, shim이 호출 기록을 `work/runs/<runId>/llm-calls.jsonl`에 남긴다(토큰 수 등 메타만 기록, 프롬프트 원문은 번들에 이미 있음).
@@ -502,7 +503,7 @@ E2E는 `pipeline/run-all.sh petclinic`을 실제로 실행한 뒤 산출물과 �
 | `S11:scan` | 토큰 발급 후 스캔 단계를 실패시킨다. |
 | `S11:cleanup-ssh` | 정리용 SSH 호출을 실패시킨다(토큰은 만료로 정리). |
 | `S13:upload-first`, `S13:upload-mid`, `S13:complete`, `S13:index` | 게시의 각 지점에서 실패시킨다. |
-| `S13:lightsail` | Lightsail rsync를 실패시킨다. |
+| `S13:lightsail` | (2026-11-29 삭제) Lightsail rsync를 실패시켰다. |
 | 설정 주입(훅 아님) | 제어 URL 오류는 `TD_CONTROL_URL_OVERRIDE`, Sonar URL 오류는 `TD_SONAR_URL_OVERRIDE`, 번들 오염은 `TD_BUNDLE_EXTRA=<파일>`, 단계 중단은 테스트가 SIGINT를 보내 재현한다. |
 | `TD_SONAR_TOKEN_OBSERVE=<파일>` | 주입 실행에서만 동작한다. 토큰을 0600 파일에 1회 쓴다. |
 | `TD_STAGE_DIR=<dir>` | 단계 스크립트 디렉터리를 바꾼다(스텁 단계 테스트용). |
