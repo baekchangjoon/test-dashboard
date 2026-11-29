@@ -1,9 +1,9 @@
-"""td.publish 단위 테스트(FakeS3, 외부 접근 없음): manifest, 조건부 업로드, 잠금, 미러, rsync, 상태 규칙(REQ-043/046/070 보조)."""
+"""td.publish 단위 테스트(FakeS3, 외부 접근 없음): manifest, 조건부 업로드, 잠금, 미러(접두 범위), 상태 규칙, 진행 줄
+(REQ-043/046 보조, REQ-320~322). ssh·rsync 자리에는 부르면 기록하고 실패하는 덫을 둔다(게시기는 원격 서버에 닿지 않는다)."""
 import hashlib
 import json
 import os
-import stat
-import sys
+import re
 import time
 from pathlib import Path
 
@@ -246,50 +246,88 @@ def test_disk_check_fails_below_minimum():
         publish.check_free_space("local", 1 * 1024**3, 2 * 1024**3)
 
 
-# --- rsync(가짜 실행 파일) ---------------------------------------------------------------------
-def fake_rsync(tmp_path: Path, body: str) -> dict:
-    bin_dir = tmp_path / "fakebin"
-    bin_dir.mkdir(exist_ok=True)
-    script = bin_dir / "rsync"
-    script.write_text(f"#!/usr/bin/env bash\n{body}\n")
-    script.chmod(script.stat().st_mode | stat.S_IEXEC)
-    return {"PATH": f"{bin_dir}:{os.environ['PATH']}"}
+# --- REQ-321: 미러 동기화는 게시 접두 범위만 ----------------------------------------------------------
+def _scoped_s3() -> FakeS3:
+    s3 = FakeS3()
+    for key in ("index.html", "suts.json", "suts/s/runs/r1/index.html", "projects/a/latest.json", "locks/publish",
+                "_test/index.html", "_test/static/site.css",
+                "_test/u/suts.json", "_test/u/suts/s/runs/r2/index.html", "_test/u/projects/b/latest.json", "_test/u/locks/publish",
+                "_test/other/suts.json", "_test/other/suts/s/runs/r3/index.html", "_test/other/projects/c/latest.json",
+                "_test/nolist/index.html"):
+        s3.put_object(Bucket=BUCKET, Key=key, Body=key.encode())
+    return s3
 
 
-def test_rsync_runs_new_runs_first_then_overwrites_index_files(tmp_path, monkeypatch):
-    log = tmp_path / "rsync.log"
-    monkeypatch.setenv("PATH", fake_rsync(tmp_path, f'echo "$@" >> {log}')["PATH"])
-    publish.rsync_lightsail(tmp_path / "mirror", "ubuntu@203.0.113.1", "/key", timeout=30)
-    first, second = log.read_text().splitlines()
-    assert "--ignore-existing" in first and "--exclude=runs/" not in first
-    assert "--ignore-existing" not in second and "--exclude=runs/" in second
-    assert all("--delete" not in line and "locks/" in line and "ubuntu@203.0.113.1:/srv/dashboard/" in line for line in (first, second))
-    assert "BatchMode=yes" in first and "-i /key" in first
+def _files(root: Path) -> set[str]:
+    return {p.relative_to(root).as_posix() for p in root.rglob("*") if p.is_file() and p.name != publish.MIRROR_MARKER}
 
 
-def test_rsync_hang_times_out_and_kills_group(tmp_path, monkeypatch):
-    pid_file = tmp_path / "child.pid"
-    monkeypatch.setenv("PATH", fake_rsync(tmp_path, f"sleep 300 & echo $! > {pid_file}; wait")["PATH"])
-    monkeypatch.setenv("TD_KILL_GRACE", "1")
-    started = time.time()
-    with pytest.raises(publish.PublishError, match="timeout"):
-        publish.rsync_lightsail(tmp_path / "mirror", "ubuntu@203.0.113.1", "/key", timeout=1)
-    assert time.time() - started < 20
-    child = int(pid_file.read_text())
-    for _ in range(40):
-        try:
-            os.kill(child, 0)
-        except ProcessLookupError:
-            break
-        time.sleep(0.25)
-    else:
-        pytest.fail("rsync 자식(sleep)이 시간 초과 뒤에도 남아 있다")
+def test_req321_production_sync_excludes_test_tree_but_keeps_test_listing(tmp_path):
+    mirror = tmp_path / "mirror"
+    s3 = _scoped_s3()
+    stats = publish.sync_mirror(s3, BUCKET, mirror, "")
+    assert _files(mirror) == {"index.html", "suts.json", "suts/s/runs/r1/index.html", "projects/a/latest.json",
+                              "_test/u/suts.json", "_test/other/suts.json"}
+    assert stats.downloaded == 6, "운영 루트 동기화는 `_test/` 아래에서 목록 파일(suts.json)만 받는다"
 
 
-def test_rsync_failure_exit_code_is_reported(tmp_path, monkeypatch):
-    monkeypatch.setenv("PATH", fake_rsync(tmp_path, "exit 23")["PATH"])
-    with pytest.raises(publish.PublishError, match="23"):
-        publish.rsync_lightsail(tmp_path / "mirror", "ubuntu@203.0.113.1", "/key", timeout=30)
+def test_req321_test_prefix_sync_is_limited_to_that_prefix(tmp_path):
+    mirror = tmp_path / "mirror"
+    publish.sync_mirror(_scoped_s3(), BUCKET, mirror, "_test/u/")
+    assert _files(mirror) == {"_test/u/suts.json", "_test/u/suts/s/runs/r2/index.html", "_test/u/projects/b/latest.json",
+                              "_test/other/suts.json"}
+
+
+def test_req321_other_prefix_sync_lists_prefix_and_test_listing(tmp_path):
+    s3 = _scoped_s3()
+    s3.put_object(Bucket=BUCKET, Key="team/suts.json", Body=b"t")
+    mirror = tmp_path / "mirror"
+    publish.sync_mirror(s3, BUCKET, mirror, "team/")
+    assert _files(mirror) == {"team/suts.json", "_test/u/suts.json", "_test/other/suts.json"}
+    assert publish.mirror_listing_prefixes("team/") == ["team/", "_test/"]
+    assert publish.mirror_listing_prefixes("_test/u/") == ["_test/"] and publish.mirror_listing_prefixes("") == [""]
+
+
+def test_req321_prune_stays_inside_scope_and_never_deletes_in_s3(tmp_path):
+    mirror = tmp_path / "mirror"
+    s3 = _scoped_s3()
+    publish.sync_mirror(s3, BUCKET, mirror, "_test/u/")
+    # 범위 밖의 로컬 파일(다른 접두, 운영 루트, 재생성 파일)과 범위 안의 S3에 없는 파일을 둔다
+    outside = ["_test/other/projects/c/latest.json", "index.html", "_test/index.html", "_test/static/site.css"]
+    for rel in outside + ["_test/u/stray.json", "_test/gone/suts.json"]:
+        (mirror / rel).parent.mkdir(parents=True, exist_ok=True)
+        (mirror / rel).write_text("local")
+    before = dict(s3.objects)
+    stats = publish.sync_mirror(s3, BUCKET, mirror, "_test/u/")
+    assert stats.pruned == 2 and not (mirror / "_test/u/stray.json").exists() and not (mirror / "_test/gone/suts.json").exists()
+    assert all((mirror / rel).read_text() == "local" for rel in outside), "범위 밖 로컬 파일은 지우지 않는다"
+    assert s3.objects == before and not [c for c in s3.calls if c[0] in ("delete", "delete_objects")]
+    # 운영 루트 동기화는 `_test/` 아래 로컬 파일(목록 파일 제외)을 지우지 않는다
+    stats = publish.sync_mirror(s3, BUCKET, mirror, "")
+    assert (mirror / "_test/other/projects/c/latest.json").exists() and (mirror / "_test/u/suts/s/runs/r2/index.html").exists()
+    assert (mirror / "index.html").read_bytes() == b"index.html", "운영 루트 범위의 바뀐 파일은 다시 받는다"
+
+
+def test_req321_index_rebuild_reads_only_the_synced_scope(tmp_path, monkeypatch):
+    """범위를 좁혀도 인덱스 재생성 결과가 버킷 전체를 받은 미러와 같다(재생성이 범위 밖을 읽지 않는다는 오라클)."""
+    from td.site import index
+    full, scoped = tmp_path / "full", tmp_path / "scoped"
+    s3 = _scoped_s3()
+    for key, run_id in (("_test/u/suts/s/runs/r2/", "r2"), ("_test/other/suts/s/runs/r3/", "r3")):
+        s3.put_object(Bucket=BUCKET, Key=key + "run.json", Body=json.dumps({"runId": run_id, "sut": "s"}).encode())
+        s3.put_object(Bucket=BUCKET, Key=key + "_COMPLETE", Body=b"{}")
+    for page in s3.get_paginator("list_objects_v2").paginate(Bucket=BUCKET, Prefix=""):  # 버킷 전체 사본
+        for obj in page["Contents"]:
+            target = full / obj["Key"]
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_bytes(s3.objects[obj["Key"]]["data"])
+    publish.sync_mirror(s3, BUCKET, scoped, "_test/u/")
+    from td import dashboard_config
+    cfg = dashboard_config.empty()
+    written_full = index.rebuild(full, "_test/u/", cfg)
+    written_scoped = index.rebuild(scoped, "_test/u/", cfg)
+    rel = lambda paths, root: {p.relative_to(root).as_posix(): p.read_bytes() for p in paths}  # noqa: E731
+    assert rel(written_scoped, scoped) == rel(written_full, full)
 
 
 # --- 상태 규칙(설계 §13.9) -----------------------------------------------------------------------
@@ -297,32 +335,30 @@ def host(status, reason=None):
     return {"status": status, **({"reason": reason} if reason else {})}
 
 
-@pytest.mark.parametrize("s3,cf,ls,expected", [
-    ("passed", "passed", "passed", "passed"),
-    ("passed", "passed", "failed", "degraded"),
-    ("passed", "failed", "passed", "degraded"),
-    ("failed", "passed", "passed", "failed"),
-    ("failed", "skipped", "failed", "failed"),
+@pytest.mark.parametrize("s3,cf,expected", [
+    ("passed", "passed", "passed"),
+    ("passed", "failed", "degraded"),
+    ("failed", "passed", "failed"),
+    ("failed", "skipped", "failed"),
 ])
-def test_overall_status_rules(s3, cf, ls, expected):
-    status, reason = publish.overall_status({"s3": host(s3, "s3 down"), "cloudfront": host(cf, "cf down"),
-                                             "lightsail": host(ls, "ls down")})
+def test_overall_status_rules(s3, cf, expected):
+    status, reason = publish.overall_status({"s3": host(s3, "s3 down"), "cloudfront": host(cf, "cf down")})
     assert status == expected
     assert (reason is None) == (expected == "passed")
     if expected == "failed":
         assert "s3 down" in reason
     if expected == "degraded":
-        assert ("ls down" in reason) or ("cf down" in reason)
+        assert "cf down" in reason
 
 
-def test_timings_default_shape():
-    assert set(publish.timings()) == {"uploadSeconds", "rsyncSeconds", "memBeforeMb", "memAfterMb"}
+def test_req320_timings_have_no_lightsail_fields():
+    assert set(publish.timings()) == {"uploadSeconds"}
 
 
 def test_log_payload_has_shared_fields():
-    result = publish.build_result("failed", "x", {"s3": host("failed", "x")}, {"uploadSeconds": 1.5, "rsyncSeconds": None, "memBeforeMb": None, "memAfterMb": None}, 123)
+    result = publish.build_result("failed", "x", {"s3": host("failed", "x")}, {"uploadSeconds": 1.5}, 123)
     assert result == {"status": "failed", "reason": "x", "hosts": {"s3": {"status": "failed", "reason": "x"}},
-                      "timings": {"uploadSeconds": 1.5, "rsyncSeconds": None, "memBeforeMb": None, "memAfterMb": None}, "sizeBytes": 123}
+                      "timings": {"uploadSeconds": 1.5}, "sizeBytes": 123}
 
 
 # --- 경로 순회 방어(보안 리뷰) ------------------------------------------------------------------
@@ -351,7 +387,7 @@ def test_sync_mirror_skips_malicious_keys_and_logs(tmp_path, capsys):
     assert "../escape.txt" in err and "/abs.txt" in err
 
 
-# --- Publication.execute 상태(CloudFront 실패, Lightsail 사전 점검 실패, 잠금 해제 실패) ---------------------
+# --- Publication.execute 상태(CloudFront 실패, 잠금 해제 실패, 원격 서버 미접촉) ---------------------------
 import signal as _signal
 
 from helpers import make_local_run
@@ -372,6 +408,19 @@ class OkCloudFront:
         return {"Invalidation": {"Id": f"I{len(self.paths)}"}}
 
 
+def install_tripwires(bin_dir: Path, log: Path) -> None:
+    """ssh·rsync 자리에 부르면 인자를 log에 적고 99로 실패하는 덫을 둔다(REQ-320 오라클: 게시기는 원격 서버에 닿지 않는다)."""
+    bin_dir.mkdir(parents=True, exist_ok=True)
+    for name in ("ssh", "rsync", "scp"):
+        (bin_dir / name).write_text(f'#!/usr/bin/env bash\necho "{name} $*" >> "{log}"\nexit 99\n')
+        (bin_dir / name).chmod(0o755)
+
+
+def tripwire_calls(tmp_path: Path) -> list[str]:
+    log = tmp_path / "remote-calls.log"
+    return log.read_text().splitlines() if log.exists() else []
+
+
 @pytest.fixture
 def exec_env(tmp_path, monkeypatch):
     saved = {sig: _signal.getsignal(sig) for sig in (_signal.SIGINT, _signal.SIGTERM)}
@@ -383,11 +432,9 @@ def exec_env(tmp_path, monkeypatch):
     run_dir = make_local_run(tmp_path / "runs", "sutx", run_id)
     state.begin(run_dir, "S13")
     bin_dir = tmp_path / "bin"
-    bin_dir.mkdir()
-    for name, body in (("ssh", 'case "${@: -1}" in *find*) exit 0;; esac\necho 99999999999'), ("rsync", "exit 0")):
-        (bin_dir / name).write_text(f"#!/usr/bin/env bash\n{body}\n")
-        (bin_dir / name).chmod(0o755)
+    install_tripwires(bin_dir, tmp_path / "remote-calls.log")
     monkeypatch.setenv("PATH", f"{bin_dir}:{os.environ['PATH']}")
+    # S11(Sonar)용 키가 local.env에 있어도 게시기는 쓰지 않는다(REQ-320)
     env = {"TD_WORK_DIR": str(work), "TD_ROOT": str(tmp_path), "TD_SITE_PREFIX": "_test/u/",
            "TD_LIGHTSAIL_IP": "203.0.113.9", "TD_SSH_KEY_PATH": "/key", "PATH": os.environ["PATH"]}
     yield run_id, run_dir, env, tmp_path
@@ -420,13 +467,61 @@ def test_execute_cloudfront_failure_is_degraded(exec_env):
     assert log["status"] == "degraded" and log["hosts"]["cloudfront"]["status"] == "failed"
 
 
-def test_execute_lightsail_unreachable_preflight_is_degraded(exec_env):
+def test_req320_s13_never_contacts_lightsail_and_has_no_lightsail_host(exec_env):
     run_id, run_dir, env, tmp_path = exec_env
-    (tmp_path / "bin" / "ssh").write_text("#!/usr/bin/env bash\necho 'no route' >&2\nexit 255\n")
-    result = execute(run_id, run_dir, env, FakeS3(), OkCloudFront())
-    assert result["status"] == "degraded", result
-    assert result["hosts"]["lightsail"]["status"] == "failed" and "사전 점검" in result["hosts"]["lightsail"]["reason"]
-    assert result["hosts"]["s3"]["status"] == "passed"
+    s3 = FakeS3()
+    code = publish.run_publish("sutx", run_id, run_dir, {**env, "TD_DOMAIN": ""}, s3, OkCloudFront())
+    assert code == 0
+    assert tripwire_calls(tmp_path) == [], "S13이 ssh/rsync/scp를 불렀다"
+    stage = json.loads((run_dir / "stages" / "S13.json").read_text())
+    log = json.loads(s3.objects[f"_test/u/suts/sutx/publish-log/{run_id}.json"]["data"])
+    for doc in (stage, log):
+        assert "lightsail" not in doc["hosts"] and set(doc["timings"]) == {"uploadSeconds"}, doc
+        assert "lightsail" not in json.dumps(doc).lower() and "/srv/dashboard" not in json.dumps(doc)
+    assert {"s3", "cloudfront"} <= set(stage["hosts"]) and stage["status"] in ("passed", "degraded")
+
+
+def test_req320_index_only_never_contacts_lightsail(tmp_path, monkeypatch, restore_signals):
+    s3 = FakeS3()
+    s3.put(f"{INDEX_PREFIX}projects/gone/latest.json")         # 지울 과제가 있어도 원격 정리는 없다
+    env = index_env(tmp_path, monkeypatch)
+    assert publish.run_index_only(env, s3, OkCloudFront()) == 0
+    assert tripwire_calls(tmp_path) == []
+    log = json.loads(s3.objects[INDEX_LOG_KEY]["data"])
+    assert set(log["hosts"]) == {"s3", "cloudfront"} and set(log["timings"]) == {"uploadSeconds"}
+
+
+def test_req320_publish_module_has_no_lightsail_code():
+    for name in ("rsync_lightsail", "ssh_output", "server_free_bytes", "server_mem_available_mb", "lightsail_list_command",
+                 "lightsail_remove_command", "DASH_DIR", "RSYNC_TIMEOUT"):
+        assert not hasattr(publish, name), name
+    assert not hasattr(publish.Publication, "lightsail_phase")
+
+
+def test_req322_s13_emits_progress_lines_to_stderr(exec_env, capsys):
+    run_id, run_dir, env, _ = exec_env
+    s3 = FakeS3()
+    assert publish.run_publish("sutx", run_id, run_dir, {**env, "TD_DOMAIN": ""}, s3, OkCloudFront()) == 0
+    err = capsys.readouterr().err
+    lines = [line for line in err.splitlines() if line.startswith("[td] 게시: ")]
+    def first(fragment):
+        found = [i for i, line in enumerate(lines) if fragment in line]
+        assert found, (fragment, lines)
+        return found[0]
+    assert first("run 업로드 시작: 객체") < first("run 업로드 끝: 올림") < first("미러 동기화 시작: 접두 '_test/u/'") \
+        < first("미러 동기화 끝: 받음 ") < first("인덱스 업로드 끝: 파일") < first("CloudFront 무효화 요청: 경로")
+    upload_end = lines[first("run 업로드 끝")]
+    assert re.search(r"올림 \d+, 이미 있음 0, [\d.]+초", upload_end), upload_end
+    assert BUCKET not in err, "진행 줄에 버킷 이름을 쓰지 않는다"
+
+
+def test_req322_long_upload_reports_intermediate_progress(tmp_path, capsys):
+    files = {f"f{index:04d}.html": str(index) for index in range(publish.PROGRESS_EVERY * 2 + 5)}
+    manifest = publish.build_manifest(make_site(tmp_path, files), KEY_PREFIX)
+    publish.upload_run(FakeS3(), BUCKET, manifest)
+    err = capsys.readouterr().err
+    assert f"run 업로드 중: {publish.PROGRESS_EVERY}/{len(files)}" in err
+    assert f"run 업로드 중: {publish.PROGRESS_EVERY * 2}/{len(files)}" in err
 
 
 def test_execute_lock_release_failure_is_recorded_in_log(exec_env):
@@ -502,10 +597,8 @@ def test_release_returns_false_when_lock_object_is_gone():
     assert publish.release(s3, lock) is False
 
 
-def test_release_false_is_recorded_and_log_resynced_and_reinvalidated(exec_env):
+def test_release_false_is_recorded_and_log_rewritten_and_reinvalidated(exec_env):
     run_id, run_dir, env, tmp_path = exec_env
-    rsync_log = tmp_path / "rsync.calls"
-    (tmp_path / "bin" / "rsync").write_text(f'#!/usr/bin/env bash\necho x >> {rsync_log}\nexit 0\n')
 
     class LockStolen(FakeS3):
         def delete_object(self, Bucket, Key, IfMatch=None):
@@ -520,7 +613,7 @@ def test_release_false_is_recorded_and_log_resynced_and_reinvalidated(exec_env):
     result = execute(run_id, run_dir, env, s3, cf)
     assert result["status"] == "passed" and "잠금이 이미" in result["reason"]
     assert cf.paths[-1] == [f"/_test/u/suts/sutx/publish-log/{run_id}.json"] and len(cf.paths) == 3
-    assert len(rsync_log.read_text().splitlines()) == 2 + 1 + 1 + 1 - 1  # A, B, 로그 B, 재기록 B
+    assert tripwire_calls(tmp_path) == []
     mirror_log = json.loads((tmp_path / "work/site-mirror/_test/u/suts/sutx/publish-log" / f"{run_id}.json").read_text())
     assert "warning" in mirror_log["hosts"]["s3"]
 
@@ -641,19 +734,6 @@ def test_req100_delete_prefix_batches_and_reports_errors_without_names():
     assert "hush" not in str(raised.value) and "AccessDenied" in str(raised.value)
 
 
-def test_req100_lightsail_remove_command_guard():
-    assert publish.lightsail_remove_command("_test/u/", "alpha") == "rm -rf -- '/srv/dashboard/_test/u/projects/alpha'"
-    assert publish.lightsail_remove_command("", "spring-petclinic.v2_x") == \
-        "rm -rf -- '/srv/dashboard/projects/spring-petclinic.v2_x'"
-    for prefix, name in (("_test/u/", ""), ("_test/u/", ".."), ("_test/u/", "../x"), ("_test/u/", "a/b"),
-                         ("_test/u/", "a b"), ("_test/u/", "-rf"), ("_test/u/", "a'b"), ("_test/u/", "a;rm"),
-                         ("_test/u/", "*"), ("../", "a"), ("_test/../", "a"), ("_test//u/", "a"), ("/_test/u/", "a"),
-                         ("_test/u", "a"), ("_test/u x/", "a"), ("_test/u'/", "a"), ("_test/$(id)/", "a"),
-                         ("_test/./", "a")):
-        with pytest.raises(publish.PublishError):
-            publish.lightsail_remove_command(prefix, name)
-
-
 # --- 무효화 경로 묶기 ------------------------------------------------------------------------
 def test_req101_projects_invalidation_wildcard(tmp_path):
     written = [tmp_path / "p" / f"projects/n{i}/{f}" for i in range(20) for f in ("index.html", "series.json", "latest.json")]
@@ -666,14 +746,14 @@ def test_req101_projects_invalidation_wildcard(tmp_path):
 
 
 def test_overall_status_counts_collect_as_degraded():
-    hosts = {"s3": {"status": "passed"}, "cloudfront": {"status": "passed"}, "lightsail": {"status": "passed"},
+    hosts = {"s3": {"status": "passed"}, "cloudfront": {"status": "passed"},
              "collect": {"status": "failed", "reason": "수집 실행 실패"}}
     assert publish.overall_status(hosts) == ("degraded", "collect: 수집 실행 실패")
     hosts["s3"] = {"status": "failed", "reason": "x"}
     assert publish.overall_status(hosts)[0] == "failed"
 
 
-# --- 인덱스 단계의 수집(run_collect)과 인덱스 전용 게시(가짜 collect.sh·ssh·rsync, FakeS3) --------------------------
+# --- 인덱스 단계의 수집(run_collect)과 인덱스 전용 게시(가짜 collect.sh, ssh·rsync 덫, FakeS3) -----------------------
 import textwrap
 
 from dashboard_fixtures import cfg_with, write_snapshot
@@ -681,8 +761,6 @@ from td import dashboard_config
 
 INDEX_PREFIX = "_test/u/"
 INDEX_LOG_KEY = f"{INDEX_PREFIX}publish-log/index.json"
-# 기본 가짜 ssh: 과제 목록 조회(find)는 빈 목록, 그 밖(서버 사전 점검의 df·free)은 큰 수
-EMPTY_REMOTE_SSH = 'case "${@: -1}" in *find*) exit 0;; esac\necho 99999999999'
 
 
 def write_fake_collect(root: Path, body: str) -> Path:
@@ -702,20 +780,15 @@ def write_dashboard_cfg(root: Path, data: dict) -> Path:
     return path
 
 
-def index_env(tmp_path: Path, monkeypatch, *, ssh_body: str = EMPTY_REMOTE_SSH, rsync_body: str = "exit 0", **extra) -> dict:
-    """인덱스 전용 게시를 가짜 실행 파일로 돌리는 환경. ssh의 인자는 ssh.log에 줄마다(마지막 인자 = 원격 명령).
-    게시기는 ssh·rsync를 프로세스 PATH에서 찾으므로 monkeypatch로 PATH 앞에 가짜를 둔다(실제 서버에 닿지 않게)."""
+def index_env(tmp_path: Path, monkeypatch, **extra) -> dict:
+    """인덱스 전용 게시를 가짜 실행 파일로 돌리는 환경. ssh·rsync 자리에는 덫(install_tripwires)을 둔다:
+    게시기가 부르면 remote-calls.log에 남고 실패한다."""
     work = tmp_path / "work"
     (work / "infra").mkdir(parents=True, exist_ok=True)
     (work / "infra" / "terraform.tfstate").write_text(json.dumps(
         {"outputs": {"bucket": {"value": BUCKET}, "distribution_id": {"value": "DIST"}}}))
     bin_dir = tmp_path / "bin"
-    bin_dir.mkdir(exist_ok=True)
-    ssh_log = tmp_path / "ssh.log"
-    (bin_dir / "ssh").write_text(f'#!/usr/bin/env bash\nprintf "%s\\n" "${{@: -1}}" >> "{ssh_log}"\n{ssh_body}\n')
-    (bin_dir / "rsync").write_text(f"#!/usr/bin/env bash\n{rsync_body}\n")
-    for name in ("ssh", "rsync"):
-        (bin_dir / name).chmod(0o755)
+    install_tripwires(bin_dir, tmp_path / "remote-calls.log")
     monkeypatch.setenv("PATH", f"{bin_dir}:{os.environ['PATH']}")
     return {"TD_WORK_DIR": str(work), "TD_ROOT": str(tmp_path), "TD_SITE_PREFIX": INDEX_PREFIX,
             "TD_LIGHTSAIL_IP": "203.0.113.9", "TD_SSH_KEY_PATH": "/key",
@@ -731,107 +804,29 @@ def restore_signals():
         _signal.signal(sig, handler)
 
 
-_FAKE_REMOTE_SSH = r'''
-import json, re, sys
-from pathlib import Path
-STATE = Path(__file__).resolve().parent.parent
-command = sys.argv[-1]
-with open(STATE / "ssh.log", "a") as log:
-    log.write(command.replace("\n", " ") + "\n")
-state = json.loads((STATE / "remote.json").read_text())
-if state.get("unreachable"):
-    print("ssh: connect to host port 22: Operation timed out", file=sys.stderr)
-    sys.exit(255)
-removal = re.fullmatch(r"rm -rf -- '/srv/dashboard/(.*)projects/([^']*)'", command)
-if removal:
-    name = removal.group(2)
-    if name in state.get("fail_rm", []):
-        print(f"rm: cannot remove '/srv/dashboard/{removal.group(1)}projects/{name}': Permission denied", file=sys.stderr)
-        sys.exit(1)
-    state["names"] = [item for item in state["names"] if item != name]
-    (STATE / "remote.json").write_text(json.dumps(state))
-    sys.exit(0)
-if "find " in command:
-    if state.get("fail_list"):
-        print("find: Permission denied", file=sys.stderr)
-        sys.exit(1)
-    directory = re.search(r"d='([^']*)'", command).group(1)
-    if state.get("exists", True):
-        sys.stdout.write("".join(f"{directory}/{name}\0" for name in state["names"]))
-    sys.exit(0)
-print(99999999999)
-'''
-
-
-class FakeRemote:
-    """Lightsail 쪽 `/srv/dashboard/<접두>projects/` 아래 디렉터리 이름을 상태 파일로 흉내 내는 가짜 ssh."""
-
-    def __init__(self, tmp_path: Path):
-        self.state_file = tmp_path / "remote.json"
-        self.log_file = tmp_path / "ssh.log"
-
-    def set(self, **fields) -> None:
-        state = json.loads(self.state_file.read_text()) if self.state_file.exists() else {}
-        state.update(fields)
-        self.state_file.write_text(json.dumps(state))
-
-    @property
-    def names(self) -> list[str]:
-        return json.loads(self.state_file.read_text())["names"]
-
-    def commands(self) -> list[str]:
-        return self.log_file.read_text().splitlines() if self.log_file.exists() else []
-
-    def removals(self) -> list[str]:
-        return [command for command in self.commands() if command.startswith("rm ")]
-
-    def listings(self) -> list[str]:
-        return [command for command in self.commands() if "find " in command]
-
-    def clear_log(self) -> None:
-        self.log_file.unlink(missing_ok=True)
-
-
-def fake_remote(tmp_path: Path, monkeypatch, names=(), **fields) -> FakeRemote:
-    """index_env의 bin/ssh를 상태를 가진 가짜로 바꾼다(index_env를 먼저 부른다)."""
-    script = tmp_path / "bin" / "ssh"
-    script.write_text(f"#!{sys.executable}\n{_FAKE_REMOTE_SSH}")
-    script.chmod(0o755)
-    remote = FakeRemote(tmp_path)
-    remote.set(**{"names": list(names), "fail_rm": [], "exists": True, "fail_list": False, "unreachable": False, **fields})
-    return remote
-
-
-def run_fake_index_publication(tmp_path: Path, monkeypatch, *, deleted=(), remote_names=None, s3=None, cf=None,
-                               remote_fields: dict | None = None, **extra) -> dict:
-    """미러에 `deleted`의 과제 디렉터리가 있는(설정에는 없는) 접두로 IndexPublication을 돌린다.
-    Lightsail 쪽은 FakeRemote(이름은 remote_names, 기본은 deleted와 같다)."""
+def run_fake_index_publication(tmp_path: Path, monkeypatch, *, deleted=(), s3=None, cf=None, **extra) -> dict:
+    """미러에 `deleted`의 과제 디렉터리가 있는(설정에는 없는) 접두로 IndexPublication을 돌린다."""
     s3 = s3 if s3 is not None else FakeS3()
     for name in deleted:
         s3.put(f"{INDEX_PREFIX}projects/{name}/latest.json", b"{}")
         s3.put(f"{INDEX_PREFIX}projects/{name}/index.html", b"<html></html>")
     env = index_env(tmp_path, monkeypatch, **extra)
-    fake_remote(tmp_path, monkeypatch, list(deleted) if remote_names is None else remote_names, **(remote_fields or {}))
     return publish.IndexPublication(env, s3, cf or OkCloudFront()).execute()
 
 
-def test_req100_delete_prefix_guard_and_lightsail_degraded(tmp_path, monkeypatch, restore_signals):
+def test_req100_delete_prefix_guard_in_index_publication(tmp_path, monkeypatch, restore_signals):
     s3 = FakeS3()
     s3.put(f"{INDEX_PREFIX}projects/ab/latest.json")    # 이름이 접두로 겹치는 다른 과제
     s3.put(f"{INDEX_PREFIX}suts/x/runs.json")
-    result = run_fake_index_publication(tmp_path, monkeypatch, deleted=["a"], remote_names=["a", "ab"], s3=s3,
-                                        remote_fields={"fail_rm": ["a", "ab"]})
-    assert result["status"] == "degraded" and result["hosts"]["s3"]["status"] == "passed", result
-    assert result["hosts"]["lightsail"]["status"] == "failed"
+    result = run_fake_index_publication(tmp_path, monkeypatch, deleted=["a"], s3=s3)
+    assert result["status"] == "passed" and result["hosts"]["s3"]["status"] == "passed", result
     assert not [key for key in s3.keys() if key.startswith(f"{INDEX_PREFIX}projects/a/")]
+    assert f"{INDEX_PREFIX}projects/ab/latest.json" not in s3.keys(), "설정에 없는 ab도 지운다"
     assert f"{INDEX_PREFIX}suts/x/runs.json" in s3.keys()
     assert not (tmp_path / "work/site-mirror" / INDEX_PREFIX / "projects/a").exists()
-    remote = FakeRemote(tmp_path).removals()
-    assert "rm -rf -- '/srv/dashboard/_test/u/projects/a'" in remote and "rm -rf -- '/srv/dashboard/_test/u/projects/ab'" in remote
+    assert tripwire_calls(tmp_path) == []
     log_text = s3.objects[INDEX_LOG_KEY]["data"].decode()
-    log = json.loads(log_text)
-    assert log["status"] == "degraded" and log["hosts"]["lightsail"]["status"] == "failed"
-    assert "projects/a" not in log_text and "cannot remove" not in log_text, "삭제한 과제 이름과 원격 오류 문구를 쓰지 않는다"
+    assert "projects/a" not in log_text, "삭제한 과제 이름을 쓰지 않는다"
     assert f"{INDEX_PREFIX}locks/publish" not in s3.objects
 
 
@@ -848,7 +843,7 @@ def test_index_publication_passes_invalidates_and_logs(tmp_path, monkeypatch, re
     cf = RecordingCloudFront()
     result = run_fake_index_publication(tmp_path, monkeypatch, s3=s3, cf=cf)
     assert result["status"] == "passed", result
-    assert set(result["hosts"]) == {"s3", "cloudfront", "lightsail"}
+    assert set(result["hosts"]) == {"s3", "cloudfront"}
     assert f"/{INDEX_PREFIX}projects/*" in cf.paths[0] and f"/{INDEX_PREFIX}index.html" in cf.paths[0]
     assert cf.paths[-1] == [f"/{INDEX_LOG_KEY}"]
     assert all(reference.startswith("index-") for reference in calls)
@@ -1011,103 +1006,11 @@ def test_publish_index_deletes_excluded_and_unconfigured_but_keeps_implicit(tmp_
         assert name not in s3.objects[f"{INDEX_PREFIX}projects.json"]["data"].decode()
 
 
-# --- 수정 1차: Lightsail 과제 정리는 매 게시 원격 목록에서 정한다 -----------------------------------------
 OK_COLLECT = json.dumps({"status": "ok", "reasons": [], "written": [], "excluded": [], "unverified": []})
-
-
-def test_req100_lightsail_list_command_guard():
-    assert publish.lightsail_list_command("_test/u/") == (
-        "d='/srv/dashboard/_test/u/projects'; if [ -d \"$d\" ]; then find \"$d\" -mindepth 1 -maxdepth 1 -type d -print0; fi")
-    assert publish.lightsail_list_command("").startswith("d='/srv/dashboard/projects';")
-    for bad in ("../", "_test/../", "_test//u/", "/_test/u/", "_test/u", "_test/u x/", "_test/u'/", "_test/$(id)/"):
-        with pytest.raises(publish.PublishError):
-            publish.lightsail_list_command(bad)
-
-
-def _alpha_env(tmp_path: Path, monkeypatch, collect_output: str = OK_COLLECT) -> dict:
-    write_fake_collect(tmp_path, f"echo '{collect_output}'\n")
-    return index_env(tmp_path, monkeypatch, TD_DASHBOARD_CONFIG=str(write_dashboard_cfg(tmp_path, cfg_with(plain="alpha"))))
 
 
 def _publish(env: dict, s3: FakeS3) -> dict:
     return publish.IndexPublication(env, s3, OkCloudFront()).execute()
-
-
-def test_req100_remote_prune_retries_failed_removal_on_next_publish(tmp_path, monkeypatch, restore_signals):
-    env, s3 = _alpha_env(tmp_path, monkeypatch), FakeS3()
-    remote = fake_remote(tmp_path, monkeypatch, ["alpha", "old"], fail_rm=["old"])
-    first = _publish(env, s3)
-    assert first["status"] == "degraded" and first["hosts"]["lightsail"]["status"] == "failed", first
-    assert remote.removals() == ["rm -rf -- '/srv/dashboard/_test/u/projects/old'"], "keep 집합의 alpha는 지우지 않는다"
-    assert "old" not in s3.objects[INDEX_LOG_KEY]["data"].decode()
-    remote.set(fail_rm=[])
-    remote.clear_log()
-    second = _publish(env, s3)                                   # 같은 설정, 다음 게시가 따라잡는다
-    assert second["status"] == "passed", second
-    assert remote.removals() == ["rm -rf -- '/srv/dashboard/_test/u/projects/old'"] and remote.names == ["alpha"]
-
-
-def test_req100_remote_prune_keeps_excluded_out_of_keep_set(tmp_path, monkeypatch, restore_signals):
-    excluded = json.dumps({"status": "degraded", "reasons": ["비공개 과제 1개 제외"], "written": [], "excluded": ["alpha"],
-                           "unverified": []})
-    env = _alpha_env(tmp_path, monkeypatch, excluded)
-    remote = fake_remote(tmp_path, monkeypatch, ["alpha"])
-    result = _publish(env, FakeS3())
-    assert remote.removals() == ["rm -rf -- '/srv/dashboard/_test/u/projects/alpha'"] and remote.names == []
-    assert result["status"] == "degraded" and result["hosts"]["lightsail"]["status"] == "passed"
-
-
-def test_req100_remote_prune_never_passes_unsafe_names_to_rm(tmp_path, monkeypatch, restore_signals):
-    env, s3 = _alpha_env(tmp_path, monkeypatch), FakeS3()
-    remote = fake_remote(tmp_path, monkeypatch, ["..", "a b", "-rf", ".hidden", "alpha", "old"])
-    result = _publish(env, s3)
-    assert remote.removals() == ["rm -rf -- '/srv/dashboard/_test/u/projects/old'"]
-    assert result["status"] == "passed" and "4개" in result["hosts"]["lightsail"]["warning"], result
-    log_text = s3.objects[INDEX_LOG_KEY]["data"].decode()
-    assert all(name not in log_text for name in ("a b", "-rf", ".hidden", "projects/old"))
-
-
-def test_req100_preflight_error_skips_prune_and_next_publish_catches_up(tmp_path, monkeypatch, restore_signals):
-    env, s3 = _alpha_env(tmp_path, monkeypatch), FakeS3()
-    remote = fake_remote(tmp_path, monkeypatch, ["alpha", "old"], unreachable=True)
-    first = _publish(env, s3)
-    assert first["status"] == "degraded" and first["hosts"]["lightsail"]["status"] == "failed"
-    assert remote.listings() == [] and remote.removals() == []
-    remote.set(unreachable=False)
-    second = _publish(env, s3)
-    assert second["status"] == "passed" and remote.names == ["alpha"]
-    assert remote.removals() == ["rm -rf -- '/srv/dashboard/_test/u/projects/old'"]
-
-
-def test_req100_missing_remote_projects_dir_is_not_an_error(tmp_path, monkeypatch, restore_signals):
-    env = _alpha_env(tmp_path, monkeypatch)
-    remote = fake_remote(tmp_path, monkeypatch, [], exists=False)
-    result = _publish(env, FakeS3())
-    assert result["status"] == "passed" and len(remote.listings()) == 1 and remote.removals() == []
-
-
-def test_req100_failed_listing_is_degraded_without_removals(tmp_path, monkeypatch, restore_signals):
-    env = _alpha_env(tmp_path, monkeypatch)
-    remote = fake_remote(tmp_path, monkeypatch, ["old"], fail_list=True)
-    result = _publish(env, FakeS3())
-    assert result["status"] == "degraded" and result["hosts"]["lightsail"]["status"] == "failed"
-    assert remote.removals() == [] and remote.names == ["old"]
-
-
-def test_req100_no_prune_when_keep_set_cannot_be_computed(tmp_path, monkeypatch, restore_signals):
-    env = index_env(tmp_path, monkeypatch, TD_DASHBOARD_CONFIG=str(tmp_path / "missing.yaml"))   # 설정 오류
-    remote = fake_remote(tmp_path, monkeypatch, ["old"])
-    result = _publish(env, FakeS3())
-    assert result["status"] == "failed"
-    assert remote.listings() == [] and remote.removals() == [] and remote.names == ["old"]
-
-
-def test_s13_publication_prunes_from_remote_listing_too(exec_env):
-    run_id, run_dir, env, tmp_path = exec_env
-    remote = fake_remote(tmp_path, None, ["old"])          # exec_env의 bin/ssh를 바꾼다(PATH는 이미 앞에 있다)
-    result = execute(run_id, run_dir, env, FakeS3(), OkCloudFront())
-    assert result["status"] == "passed", result
-    assert remote.removals() == ["rm -rf -- '/srv/dashboard/_test/u/projects/old'"]
 
 
 def test_write_index_log_refuses_local_absolute_path(tmp_path):
@@ -1134,12 +1037,11 @@ def test_slash_prefix_without_root_config_fails_without_deleting(tmp_path, monke
     seeded = _seed_root_projects(s3)
     write_fake_collect(tmp_path, f"echo '{OK_COLLECT}'\n")
     env = index_env(tmp_path, monkeypatch, TD_SITE_PREFIX=slash_prefix)     # TD_ROOT(tmp_path)에 dashboard.yaml 없음
-    remote = fake_remote(tmp_path, monkeypatch, ["alpha", "beta"])
     result = _publish(env, s3)
     assert result["status"] == "failed", result
     assert [call for call in s3.calls if call[0] == "delete_objects"] == [], "운영 과제 디렉터리를 지우지 않는다"
     assert all(key in s3.keys() for key in seeded)
-    assert remote.removals() == [] and remote.names == ["alpha", "beta"]
+    assert tripwire_calls(tmp_path) == []
     assert "locks/publish" not in s3.objects
 
 
@@ -1149,11 +1051,10 @@ def test_slash_prefix_reads_repo_root_config_and_keeps_its_projects(tmp_path, mo
     write_fake_collect(tmp_path, f"echo '{OK_COLLECT}'\n")
     write_dashboard_cfg(tmp_path, cfg_with(plain=["alpha", "beta"]))       # 저장소 루트(TD_ROOT)의 설정
     env = index_env(tmp_path, monkeypatch, TD_SITE_PREFIX="/")
-    remote = fake_remote(tmp_path, monkeypatch, ["alpha", "beta"])
     result = _publish(env, s3)
     assert result["status"] == "passed", result
     assert [call for call in s3.calls if call[0] == "delete_objects"] == []
-    assert all(key in s3.keys() for key in seeded) and remote.removals() == []
+    assert all(key in s3.keys() for key in seeded) and tripwire_calls(tmp_path) == []
     assert "publish-log/index.json" in s3.objects and "projects.json" in s3.objects, "운영 루트에 게시했다"
 
 
@@ -1199,7 +1100,6 @@ def _duplicate_repo_cfg(tmp_path: Path) -> Path:
 def test_config_error_text_stays_out_of_index_publish_log(tmp_path, monkeypatch, restore_signals, capsys):
     write_fake_collect(tmp_path, f"echo '{OK_COLLECT}'\n")
     env = index_env(tmp_path, monkeypatch, TD_DASHBOARD_CONFIG=str(_duplicate_repo_cfg(tmp_path)))
-    fake_remote(tmp_path, monkeypatch, [])
     s3 = FakeS3()
     result = _publish(env, s3)
     assert result["status"] == "failed" and result["reason"] == publish.CONFIG_ERROR_REASON, result

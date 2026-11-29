@@ -3,9 +3,9 @@
 REQ-079(접두 실행의 설정 격리), 098(인덱스 전용 게시), 099(수집 문제와 게시 상태), 100(빠진 과제의 삭제),
 107(암묵 과제), 125(공통 띠), 144(중단 시 수집 정리), 145(두 게시의 잠금 공유).
 
-실제 S3·CloudFront·Lightsail에 게시한다. 모든 게시는 세션 접두(`_test/<sessionId>/`) 아래에서만 한다. 테스트마다
-자기 하위 접두(`<세션 접두>dash-<테스트 이름>/`)를 써서 서로 섞이지 않는다. 수집은 가짜 gh·가짜 Sonar·가짜 ssh(`psql`만)로
-돌고, Lightsail rsync와 삭제는 실제 ssh로 돈다. 테스트가 만든 게시물은 기존 정책대로 지우지 않는다(잠금만 정리한다).
+실제 S3·CloudFront에 게시한다(Lightsail 게시는 2026-11-29에 중단). 모든 게시는 세션 접두(`_test/<sessionId>/`) 아래에서만
+한다. 테스트마다 자기 하위 접두(`<세션 접두>dash-<테스트 이름>/`)를 써서 서로 섞이지 않는다. 수집은 가짜 gh·가짜 Sonar·
+가짜 ssh(`psql`만)로 돈다. 테스트가 만든 게시물은 기존 정책대로 지우지 않는다(잠금만 정리한다).
 """
 from __future__ import annotations
 
@@ -105,7 +105,7 @@ def processes_matching(*patterns: str, marker: str) -> list[str]:
 
 
 class Site:
-    """한 하위 접두의 S3·미러·Lightsail 조회."""
+    """한 하위 접두의 S3·미러 조회."""
 
     def __init__(self, s3, bucket: str, prefix: str, local_env: dict):
         self.s3, self.bucket, self.prefix, self.local_env = s3, bucket, prefix, local_env
@@ -142,36 +142,9 @@ class Site:
     def project_names(self) -> list[str]:
         return [project["name"] for project in self.json("projects.json")["projects"]]
 
-    def dash(self, rel: str) -> tuple[int, bytes]:
-        domain = self.local_env["TD_DOMAIN"]
-        return helpers.https_get(f"dash.{domain}", domain, f"/{self.prefix}{rel}")
-
     def cdn(self, path: str) -> tuple[int, bytes]:
         domain = self.local_env["TD_DOMAIN"]
         return helpers.https_get(f"reports.{domain}", domain, path)
-
-    def _lightsail(self, remote: str) -> subprocess.CompletedProcess:
-        env = self.local_env
-        return subprocess.run(["ssh", "-i", env["TD_SSH_KEY_PATH"], "-o", "BatchMode=yes", "-o", "ConnectTimeout=20",
-                               "-o", "LogLevel=ERROR", f"ubuntu@{env['TD_LIGHTSAIL_IP']}", remote],
-                              capture_output=True, text=True, timeout=60)
-
-    def lightsail_make_dir(self, rel: str) -> None:
-        """이 테스트의 하위 접두 안에만 디렉터리를 만든다(앞선 게시가 지우지 못한 과제 디렉터리를 흉내 낸다)."""
-        assert self.prefix.startswith("_test/") and re.fullmatch(r"[A-Za-z0-9_./-]+", self.prefix + rel) and ".." not in rel
-        done = self._lightsail(f"mkdir -p '/srv/dashboard/{self.prefix}{rel}' && touch '/srv/dashboard/{self.prefix}{rel}/index.html'")
-        assert done.returncode == 0, done.stderr
-
-    def lightsail_exists(self, rel: str) -> bool:
-        """`/srv/dashboard/<접두><rel>`이 Lightsail에 있는가(읽기 전용 `test -e`)."""
-        assert re.fullmatch(r"[A-Za-z0-9_./-]+", self.prefix + rel) and ".." not in rel
-        env = self.local_env
-        done = subprocess.run(["ssh", "-i", env["TD_SSH_KEY_PATH"], "-o", "BatchMode=yes", "-o", "ConnectTimeout=20",
-                               "-o", "LogLevel=ERROR", f"ubuntu@{env['TD_LIGHTSAIL_IP']}",
-                               f"test -e '/srv/dashboard/{self.prefix}{rel}' && echo yes || echo no"],
-                              capture_output=True, text=True, timeout=60)
-        assert done.returncode == 0 and done.stdout.strip() in ("yes", "no"), done.stderr
-        return done.stdout.strip() == "yes"
 
 
 def _sub_prefix(site_prefix: str, request) -> str:
@@ -238,8 +211,9 @@ def test_req098_index_only_publish(seeded_prefix, site_of, tmp_path):
     assert mirrored.exists() and mirrored.read_bytes() == site.bytes("projects/alpha/latest.json")
     assert site.lock() is None
     log = site.json("publish-log/index.json")
-    assert log["status"] in ("passed", "degraded") and "reason" in log and {"s3", "cloudfront", "lightsail"} <= set(log["hosts"])
-    assert site.dash("projects.json") == (200, site.bytes("projects.json"))
+    assert log["status"] in ("passed", "degraded") and "reason" in log and {"s3", "cloudfront"} <= set(log["hosts"])
+    assert "lightsail" not in log["hosts"]
+    assert site.cdn(f"/{seeded_prefix}projects.json") == (200, site.bytes("projects.json"))
 
 
 # --- REQ-079 ---------------------------------------------------------------------------------
@@ -304,29 +278,23 @@ def test_req100_removed_or_private_project_deleted(seeded_prefix, site_of, tmp_p
     fakes = publish_fakes(tmp_path / "fakes", {"o/alpha": {"description": "alpha desc"}, "o/beta": {}})
     both = cfg_with(plain=["alpha", "beta"])
     index_publish(seeded_prefix, both, fakes, tmp_path)
-    assert site.count("projects/alpha/") > 0 and site.lightsail_exists("projects/alpha")
+    assert site.count("projects/alpha/") > 0
     counts = {rel: site.count(rel) for rel in ("projects/beta/", "suts/", "static/")}
 
     def gone() -> bool:
         blob = site.text("index.html") + site.text("projects.json")
         return (site.count("projects/alpha/") == 0 and not (MIRROR / seeded_prefix / "projects/alpha").exists()
-                and "alpha" not in blob and "alpha desc" not in blob and not site.lightsail_exists("projects/alpha"))
+                and "alpha" not in blob and "alpha desc" not in blob)
 
     index_publish(seeded_prefix, cfg_with(plain=["beta"]), fakes, tmp_path)          # (1) 설정에서 뺀다
     assert gone(), "설정에서 뺀 과제가 남았다"
     index_publish(seeded_prefix, both, fakes, tmp_path)                              # 되돌린다
-    assert site.count("projects/alpha/") > 0 and site.lightsail_exists("projects/alpha")
+    assert site.count("projects/alpha/") > 0
     fakes.gh.set("o/alpha", visibility="private")                                     # (2) 비공개가 된다
     index_publish(seeded_prefix, both, fakes, tmp_path)
     assert gone(), "비공개가 된 과제가 남았다"
     assert all(site.count(rel) >= count for rel, count in counts.items()), counts
     assert "alpha" not in json.dumps(site.json("publish-log/index.json"), ensure_ascii=False)
-    # 따라잡기: S3·미러에는 없고 Lightsail에만 남은 과제 디렉터리(앞선 게시의 원격 삭제 실패)를 다음 게시가 원격 목록에서 지운다
-    site.lightsail_make_dir("projects/stray")
-    assert site.lightsail_exists("projects/stray") and site.count("projects/stray/") == 0
-    index_publish(seeded_prefix, both, fakes, tmp_path)
-    assert not site.lightsail_exists("projects/stray") and site.lightsail_exists("projects/beta")
-    assert "stray" not in json.dumps(site.json("publish-log/index.json"), ensure_ascii=False)
 
 
 # --- REQ-107 ---------------------------------------------------------------------------------

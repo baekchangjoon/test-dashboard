@@ -1,11 +1,13 @@
 #!/usr/bin/env bash
-# S13 publish: run 사이트를 S3(원본)에 올리고 인덱스를 재생성한 뒤 CloudFront 무효화와 Lightsail 미러를 한다.
+# S13 publish: run 사이트를 S3(원본)에 올리고 인덱스를 재생성한 뒤 CloudFront를 무효화한다.
 #   S13-publish.sh <sut> <runId> [--force-unlock <attemptId>]
+# 게시 대상은 S3 + CloudFront(reports 호스트) 하나다. Lightsail(dash 호스트) 게시는 2026-11-29에 중단했다(서버에 접속하지 않는다).
 # 접두: TD_SITE_PREFIX(운영은 비움, 테스트는 _test/<sessionId>/). 잠금·업로드·인덱스·무효화가 모두 이 접두로 한정된다.
+# 미러: work/site-mirror는 접두 범위만 S3와 맞춘다(운영 루트는 _test/ 제외, 그리고 _test/*/suts.json). 진행 상황은 표준 오류에 낸다.
 # 수집: 인덱스 단계가 collect.sh로 과제를 수집하고 빠진·비공개 과제를 지운 뒤 재생성한다(publish-index.sh와 같음, 수집 문제는 degraded).
-# 상태: S3나 인덱스 실패 failed, CloudFront나 Lightsail만 실패하면 degraded. 최종 결과는 stages/S13.json과
+# 상태: S3나 인덱스 실패 failed, CloudFront만 실패하면 degraded. 최종 결과는 stages/S13.json과
 #       suts/<sut>/publish-log/<runId>.json(둘이 같다). 게시된 run.json은 로컬과 같고 S13은 publishing이다.
-# 시간 제한: S3 1800초, rsync 1800초, SSH 120초(td.publish 내부). SIGINT/SIGTERM은 잠금을 풀고 failed로 마감한다.
+# 시간 제한: S3 1800초(td.publish 내부). SIGINT/SIGTERM은 잠금을 풀고 failed로 마감한다.
 # 강제 종료(SIGKILL)로 남은 잠금은 다음 실행이 안내 문구와 비-0으로 알려 주며 --force-unlock으로 푼다.
 source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/lib/common.sh"
 

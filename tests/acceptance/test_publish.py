@@ -1,4 +1,5 @@
-"""REQ-043/044/046/070/071 + SIGINT/SIGKILL 잠금(Review Focus 5): 실제 S3(`_test/<sessionId>/`), CloudFront, Lightsail 게시 (E2E-inj).
+"""REQ-043/044/046/071/320/321/322 + SIGINT/SIGKILL 잠금(Review Focus 5): 실제 S3(`_test/<sessionId>/`), CloudFront 게시 (E2E-inj).
+Lightsail(dash 호스트) 게시는 2026-11-29에 중단했다(REQ-048, REQ-070 폐기).
 
 테스트가 만든 게시물은 지우지 않는다(과정 확인용 보존, 설계 §13.2). 잠금과 run 디렉터리는 SUT 이름으로 격리한다.
 """
@@ -238,8 +239,8 @@ def test_req071_publish_status_files(published_runs, s3_client, bucket, site_pre
         for field in ("status", "reason", "hosts", "timings", "sizeBytes"):
             assert log[field] == stage[field], field
         assert log["status"] in ("passed", "degraded") and log["sizeBytes"] > 0
-        assert set(log["hosts"]) == {"s3", "cloudfront", "lightsail", "hosting"}
-        assert set(log["timings"]) == {"uploadSeconds", "rsyncSeconds", "memBeforeMb", "memAfterMb"}
+        assert set(log["hosts"]) == {"s3", "cloudfront", "hosting"}
+        assert set(log["timings"]) == {"uploadSeconds"}
         page = get_bytes(s3_client, bucket, key_prefix + "index.html").decode()
         assert f'data-url="../../publish-log/{run_id}.json"' in page
         # CloudFront로도 같은 publish-log가 나온다(run 페이지가 fetch하는 경로).
@@ -248,28 +249,57 @@ def test_req071_publish_status_files(published_runs, s3_client, bucket, site_pre
         assert status == 200 and json.loads(body) == log
 
 
-def test_req070_lightsail_catch_up(publisher, s3_client, bucket, site_prefix, local_env, unlock_after):
-    sut = "td-t070"
-    domain = local_env["TD_DOMAIN"]
-    first_id, first_dir = publisher.new_run(sut)
-    degraded = publisher.s13(first_dir, TD_FAIL_STAGE="S13:lightsail")
-    assert degraded.returncode == 0, degraded.stderr[-1500:]
-    stage = publisher.stage13(first_dir)
-    assert stage["status"] == "degraded" and stage["hosts"]["lightsail"]["status"] == "failed"
-    assert stage["hosts"]["s3"]["status"] == "passed"
-    log = json.loads(get_bytes(s3_client, bucket, f"{site_prefix}suts/{sut}/publish-log/{first_id}.json"))
-    assert log["status"] == "degraded" and log["hosts"]["lightsail"]["status"] == "failed"
-    runs_path = f"/{site_prefix}suts/{sut}/runs.json"
-    assert helpers.https_get(f"dash.{domain}", domain, runs_path)[0] == 404, "주입한 실패라 Lightsail에는 아직 없어야 한다"
+def _not_served_by_dash(domain: str, path: str) -> bool:
+    """dash 호스트가 그 경로를 내주지 않는가(404 등, 또는 dash 사이트를 철거해 연결 자체가 안 되는 경우)."""
+    try:
+        return helpers.https_get(f"dash.{domain}", domain, path)[0] != 200
+    except Exception:  # noqa: BLE001 - 이름 풀이·연결 실패도 "내주지 않음"이다
+        return True
 
-    second_id, second_dir = publisher.new_run(sut)
-    done = publisher.s13(second_dir)
-    assert done.returncode == 0 and publisher.stage13(second_dir)["status"] == "passed", done.stderr[-1500:]
-    status, body = helpers.https_get(f"dash.{domain}", domain, runs_path)
-    assert status == 200
-    assert body == get_bytes(s3_client, bucket, runs_path.lstrip("/")), "Lightsail runs.json은 S3와 같아야 한다"
-    assert {first_id, second_id} == set(r["runId"] for r in json.loads(body))
-    assert helpers.https_get(f"dash.{domain}", domain, f"/{site_prefix}suts/{sut}/runs/{first_id}/index.html")[0] == 200
+
+def test_req320_published_runs_have_no_lightsail_host(published_runs, local_env, site_prefix):
+    """REQ-320: S13 결과(stages/S13.json, publish-log)에 Lightsail 호스트와 시간 항목이 없고, 이 세션 접두의 run은
+    dash 호스트에 없다(서버에 싣지 않았다는 바깥 관측)."""
+    domain, sut = local_env["TD_DOMAIN"], published_runs["sut"]
+    for run_id, run_dir, done in published_runs["runs"]:
+        stage = json.loads((run_dir / "stages" / "S13.json").read_text())
+        assert "lightsail" not in stage["hosts"] and set(stage["timings"]) == {"uploadSeconds"}, stage
+        assert "/srv/dashboard" not in done.stderr and "rsync" not in done.stderr
+        assert _not_served_by_dash(domain, f"/{site_prefix}suts/{sut}/runs/{run_id}/index.html")
+    assert _not_served_by_dash(domain, f"/{site_prefix}suts/{sut}/runs.json")
+
+
+def test_req322_s13_progress_lines(published_runs):
+    """REQ-322: S13이 미러 동기화 시작·끝(개수)과 업로드 끝(개수)을 표준 오류에 낸다."""
+    for _, _, done in published_runs["runs"]:
+        err = done.stderr
+        assert re.search(r"\[td\] 게시: 미러 동기화 시작: 접두 '_test/", err), err[-2000:]
+        assert re.search(r"\[td\] 게시: 미러 동기화 끝: 받음 \d+, 그대로 \d+, 지움 \d+, [\d.]+초", err), err[-2000:]
+        assert re.search(r"\[td\] 게시: run 업로드 끝: 올림 \d+, 이미 있음 \d+", err), err[-2000:]
+        assert re.search(r"\[td\] 게시: 인덱스 업로드 끝: 파일 \d+개", err), err[-2000:]
+
+
+def test_req321_mirror_holds_only_publish_scope(published_runs, site_prefix):
+    """REQ-321: 세션 접두로 게시한 뒤 미러의 `_test/` 아래에는 이 접두 전체와 다른 접두의 `suts.json`(목록 파일)만 있다.
+    다른 테스트 접두의 run 객체는 받지 않았다. (운영 루트 파일은 이전 게시가 남겼을 수 있어 보지 않는다.)"""
+    from td import publish as publish_mod
+    mirror = (publish_mod.REPO_ROOT / "work" / "site-mirror").resolve()
+    test_root = mirror / "_test"
+    own = site_prefix.split("/")[1]
+    assert (mirror / site_prefix / "suts.json").is_file()
+    regenerated = {"index.html"}
+    strays = []
+    for path in test_root.rglob("*"):
+        if not path.is_file():
+            continue
+        rel = path.relative_to(test_root).as_posix()
+        head = rel.split("/")[0]
+        if head == own or rel in regenerated or head == "static" or rel == f"{head}/suts.json":
+            continue
+        strays.append(rel)
+    # 범위를 좁히기 전에 만든 미러를 이어 쓰면 옛 파일이 남아 있을 수 있다: 새로 받은 것만 따진다
+    recent = [rel for rel in strays if (test_root / rel).stat().st_mtime > published_runs["started"]]
+    assert recent == [], recent[:20]
 
 
 def test_disk_space_preflight_fails_before_upload(publisher, s3_client, bucket, site_prefix, unlock_after):
