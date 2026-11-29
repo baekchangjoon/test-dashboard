@@ -21,6 +21,7 @@ INFRA_WORK = REPO_ROOT / "work" / "infra"
 
 
 def _allow(domain: str) -> list[tuple[str, str]]:
+    # dash A 레코드는 Lightsail 게시 중단(2026-11-29) 뒤에도 그대로 둔다(사용자 결정). 허용 목록에서 빼지 않는다.
     return [(f"reports.{domain}.", "A"), (f"reports.{domain}.", "AAAA"),
             (f"_*.reports.{domain}.", "CNAME"), (f"dash.{domain}.", "A")]
 
@@ -140,36 +141,20 @@ def test_req047_static_host_crawl(published_runs, local_env, site_prefix):
     assert status == 200 and f'data-run="{latest_id}"' in runs_table(project_body.decode()), "과제 페이지 실행 이력에 최신 runId가 보여야 한다"
 
 
-def test_req048_lightsail_crawl(published_runs, local_env, site_prefix, s3_client, bucket):
-    domain, sut = local_env["TD_DOMAIN"], published_runs["sut"]
-    seen = helpers.crawl(f"dash.{domain}", domain, f"/{site_prefix}index.html", _scope(site_prefix))
-    bad = {path: status for path, status in seen.items() if status != 200}
-    assert not bad, bad
-    for run_id, _, _ in published_runs["runs"]:
-        assert f"/{site_prefix}suts/{sut}/runs/{run_id}/index.html" in seen
-    runs_path = f"/{site_prefix}suts/{sut}/runs.json"
-    dash = helpers.https_fetch(f"dash.{domain}", domain, runs_path)
-    static = helpers.https_fetch(f"reports.{domain}", domain, runs_path)
-    assert dash[0] == static[0] == 200 and dash[2] == static[2], "runs.json은 두 호스트에서 바이트 단위로 같아야 한다"
-    assert dash[2] == s3_client.get_object(Bucket=bucket, Key=runs_path.lstrip("/"))["Body"].read()
-
-
-# --- 호스팅 비교(Task 11): 게시된 hosting.json/hosting.html을 두 호스트에서 읽어 검사한다(E2E) ---
-def _hosting_doc(local_env, site_prefix, host_name: str) -> dict:
+# --- 호스팅 측정(Task 11, 2026-11-29 개정): 게시된 hosting.json/hosting.html을 reports 호스트에서 읽어 검사한다(E2E) ---
+def _hosting_doc(local_env, site_prefix) -> dict:
     domain = local_env["TD_DOMAIN"]
-    status, headers, body = helpers.https_fetch(f"{host_name}.{domain}", domain, f"/{site_prefix}hosting.json")
-    assert status == 200, f"{host_name} hosting.json {status}"
-    if host_name == "reports":  # Lightsail Caddy는 캐시 헤더를 달지 않는다(REQ-068도 reports만 검사)
-        assert headers.get("cache-control") == "no-cache", headers.get("cache-control")
+    status, headers, body = helpers.https_fetch(f"reports.{domain}", domain, f"/{site_prefix}hosting.json")
+    assert status == 200, f"reports hosting.json {status}"
+    assert headers.get("cache-control") == "no-cache", headers.get("cache-control")
     return json.loads(body)
 
 
-def _hosting_html(local_env, site_prefix, host_name: str) -> str:
+def _hosting_html(local_env, site_prefix) -> str:
     domain = local_env["TD_DOMAIN"]
-    status, headers, body = helpers.https_fetch(f"{host_name}.{domain}", domain, f"/{site_prefix}hosting.html")
+    status, headers, body = helpers.https_fetch(f"reports.{domain}", domain, f"/{site_prefix}hosting.html")
     assert status == 200, status
-    if host_name == "reports":
-        assert headers.get("cache-control") == "no-cache", headers.get("cache-control")
+    assert headers.get("cache-control") == "no-cache", headers.get("cache-control")
     return body.decode()
 
 
@@ -177,12 +162,12 @@ def test_req051_quantitative(published_runs, local_env, site_prefix):
     import jsonschema
     from td import hosting
     last_log = json.loads((published_runs["runs"][-1][1] / "stages" / "S13.json").read_text())
-    doc = _hosting_doc(local_env, site_prefix, "reports")
-    assert doc == _hosting_doc(local_env, site_prefix, "dash"), "두 호스트의 hosting.json은 같아야 한다"
+    doc = _hosting_doc(local_env, site_prefix)
     jsonschema.validate(doc, hosting.load_schema())
-    html = _hosting_html(local_env, site_prefix, "reports")
-    assert "호스팅 방식 비교" in html
-    for name in ("reports", "dash"):
+    assert set(doc["hosts"]) == {"reports"}, "2026-11-29부터 S3 + CloudFront 하나만 잰다"
+    html = _hosting_html(local_env, site_prefix)
+    assert "호스팅 측정" in html
+    for name in ("reports",):
         quant = doc["hosts"][name]["quantitative"]
         assert quant["deploy"]["unit"] == "s" and quant["deploy"]["seconds"] is not None and quant["deploy"]["seconds"] >= 0
         ttfb = quant["ttfb"]
@@ -195,10 +180,7 @@ def test_req051_quantitative(published_runs, local_env, site_prefix):
             assert ttfb["medianMs"] > 0 and f"{ttfb['medianMs']:.1f}" in html
         else:
             assert ttfb["medianMs"] is None and last_log["status"] == "degraded"
-    memory = doc["hosts"]["dash"]["quantitative"]["memory"]
-    assert memory["unit"] == "MB" and memory["metric"] == "available" and memory["beforeMb"] > 0 and memory["afterMb"] > 0
-    assert doc["hosts"]["reports"]["quantitative"]["memory"] is None
-    assert str(memory["afterMb"]) in html
+    assert "memory" not in doc["hosts"]["reports"]["quantitative"] and 'data-field="memory"' not in html
 
 
 def _cards(html: str) -> dict[str, str]:
@@ -238,10 +220,10 @@ def _cards(html: str) -> dict[str, str]:
 
 
 def test_req073_qualitative(published_runs, local_env, site_prefix):
-    doc = _hosting_doc(local_env, site_prefix, "dash")
-    cards = _cards(_hosting_html(local_env, site_prefix, "dash"))
-    assert set(cards) == {"reports", "dash"}
-    for name in ("reports", "dash"):
+    doc = _hosting_doc(local_env, site_prefix)
+    cards = _cards(_hosting_html(local_env, site_prefix))
+    assert set(cards) == {"reports"}
+    for name in ("reports",):
         qual = doc["hosts"][name]["qualitative"]
         cost = qual["cost"]
         assert cost["source"] and all(item["url"].startswith("https://") for item in cost["source"])
@@ -255,4 +237,4 @@ def test_req073_qualitative(published_runs, local_env, site_prefix):
         for text in (cost["formula"], qual["operations"], qual["failureScope"], cost["region"], cost["asOf"], cost["priceBasis"],
                      *cost["assumptions"], *(item["url"] for item in cost["source"])):
             assert " ".join(text.split()) in card, (name, text[:40])
-    assert "Sonar" in doc["hosts"]["dash"]["qualitative"]["failureScope"]
+    assert "dash" not in doc["hosts"]

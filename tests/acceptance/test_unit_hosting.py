@@ -130,14 +130,14 @@ def _measures(ok=10, failed=0, median=42.0):
     ttfb = hosting.Ttfb(median_ms=median, ok=ok, failed=failed)
     home = hosting.HomeTransfer(ms=120.5, bytes=2048)
     return {name: {"url": f"https://{name}.example.com/p/index.html", "ttfb": ttfb, "home": home, "pinned": True}
-            for name in ("reports", "dash")}
+            for name in ("reports",)}
 
 
 def _build(measures=None, **kw):
     qualitative = hosting.load_qualitative(REPO_ROOT / "infra" / "hosting-qualitative.yaml")
     return hosting.build_document(
         sut="petclinic", run_id="20261119-000000Z-b6f9393-manual-deadbeef", generated_at="2026-11-19T00:00:00Z",
-        measures=measures or _measures(), timings={"uploadSeconds": 3.21, "rsyncSeconds": 1.5, "memBeforeMb": 900, "memAfterMb": 880},
+        measures=measures or _measures(), timings={"uploadSeconds": 3.21},
         qualitative=qualitative, **kw)
 
 
@@ -145,13 +145,12 @@ def test_unit_document_matches_schema():
     doc = _build()
     jsonschema.validate(doc, hosting.load_schema())
     assert doc["hosts"]["reports"]["quantitative"]["deploy"] == {"seconds": 3.21, "unit": "s", "basis": doc["hosts"]["reports"]["quantitative"]["deploy"]["basis"]}
-    assert doc["hosts"]["dash"]["quantitative"]["deploy"]["seconds"] == 1.5
-    ttfb = doc["hosts"]["dash"]["quantitative"]["ttfb"]
+    assert set(doc["hosts"]) == {"reports"}, "2026-11-29부터 S3 + CloudFront 하나만 잰다"
+    ttfb = doc["hosts"]["reports"]["quantitative"]["ttfb"]
     assert ttfb["medianMs"] == 42.0 and ttfb["unit"] == "ms" and ttfb["samples"] == 10 and ttfb["warm"] is True
-    assert ttfb["ok"] == 10 and ttfb["failed"] == 0 and ttfb["timeoutSeconds"] == 10 and ttfb["url"].startswith("https://dash.")
-    assert doc["hosts"]["dash"]["quantitative"]["memory"] == {"beforeMb": 900, "afterMb": 880, "unit": "MB", "metric": "available"}
-    assert doc["hosts"]["reports"]["quantitative"]["memory"] is None, "메모리는 Lightsail만"
-    for name in ("reports", "dash"):
+    assert ttfb["ok"] == 10 and ttfb["failed"] == 0 and ttfb["timeoutSeconds"] == 10 and ttfb["url"].startswith("https://reports.")
+    assert "memory" not in doc["hosts"]["reports"]["quantitative"], "서버 메모리는 더 재지 않는다"
+    for name in ("reports",):
         quant = doc["hosts"][name]["quantitative"]
         assert quant["connection"] == {"pinned": True, "source": "route53-authoritative"}
         assert "단일 표본" in quant["homeTransfer"]["basis"] and "실패" in quant["homeTransfer"]["basis"]
@@ -170,7 +169,7 @@ def test_unit_document_null_ttfb_valid_and_degraded():
 
 def test_unit_schema_rejects_missing_values():
     doc = _build()
-    del doc["hosts"]["dash"]["quantitative"]["ttfb"]["unit"]
+    del doc["hosts"]["reports"]["quantitative"]["ttfb"]["unit"]
     with pytest.raises(jsonschema.ValidationError):
         jsonschema.validate(doc, hosting.load_schema())
     doc = _build()
@@ -178,14 +177,15 @@ def test_unit_schema_rejects_missing_values():
     with pytest.raises(jsonschema.ValidationError):
         jsonschema.validate(doc, hosting.load_schema())
     doc = _build()
-    doc["hosts"]["dash"]["qualitative"]["failureScope"] = ""
+    doc["hosts"]["reports"]["qualitative"]["failureScope"] = ""
     with pytest.raises(jsonschema.ValidationError):
         jsonschema.validate(doc, hosting.load_schema())
 
 
 def test_unit_qualitative_yaml_complete():
     raw = yaml.safe_load((REPO_ROOT / "infra" / "hosting-qualitative.yaml").read_text())
-    for host in ("reports", "dash"):
+    assert set(raw["hosts"]) == {"reports"}
+    for host in ("reports",):
         item = raw["hosts"][host]
         cost = item["cost"]
         assert re.fullmatch(r"\d{4}-\d{2}-\d{2}", cost["asOf"]) and datetime.date.fromisoformat(cost["asOf"])
@@ -195,17 +195,38 @@ def test_unit_qualitative_yaml_complete():
         assert any(s["url"].startswith("https://aws.amazon.com/") for s in cost["source"])
         assert cost["assumptions"]
         assert str(item["operations"]).strip() and str(item["failureScope"]).strip()
-    assert "Sonar" in raw["hosts"]["dash"]["failureScope"], "Lightsail은 Sonar와 장애 영역을 공유한다"
-    assert raw["hosts"]["dash"]["cost"]["monthlyUsdIncremental"] == 0
+
+
+def _legacy_document() -> dict:
+    """2026-11-29 이전에 게시된 hosting.json의 모양: dash(Lightsail) 호스트와 memory가 있다."""
+    doc = _build()
+    reports = doc["hosts"]["reports"]
+    reports["quantitative"]["memory"] = None
+    dash = json.loads(json.dumps(reports))
+    dash["label"] = "Lightsail Caddy (dash 호스트)"
+    dash["quantitative"]["deploy"]["seconds"] = 1.5
+    dash["quantitative"]["memory"] = {"beforeMb": 900, "afterMb": 880, "unit": "MB", "metric": "available"}
+    doc["hosts"]["dash"] = dash
+    return doc
+
+
+def test_req320_legacy_hosting_document_still_readable():
+    """옛 hosting.json(두 호스트, memory)도 스키마를 통과하고 화면이 그 값을 보여 준다(뒤 호환 읽기)."""
+    doc = _legacy_document()
+    jsonschema.validate(doc, hosting.load_schema())
+    assert hosting.measurement_status(doc) == ("passed", None)
+    html = hosting.render_html(doc)
+    assert "900 MB / 880 MB" in html and "Lightsail Caddy" in html and 'id="hosting-scope"' not in html
 
 
 def test_unit_html_shows_values_and_follows_site_style():
     doc = _build()
     html = hosting.render_html(doc)
-    assert "<title>호스팅 방식 비교</title>" in html
-    for needle in ("42.0", "120.5", "3.21", "900", "880", "Sonar", doc["hosts"]["dash"]["qualitative"]["cost"]["asOf"],
-                   'href="static/v2/app.css"', "viewport", "단일 표본", "route53-authoritative"):
+    assert "<title>호스팅 측정</title>" in html
+    for needle in ("42.0", "120.5", "3.21", "Sonar", doc["hosts"]["reports"]["qualitative"]["cost"]["asOf"],
+                   'href="static/v2/app.css"', "viewport", "단일 표본", "route53-authoritative", 'id="hosting-scope"'):
         assert needle in html, needle
+    assert "data-field=\"memory\"" not in html and "Lightsail Caddy" not in html, "새 문서에는 메모리 줄과 dash 칸이 없다"
     assert "var(--" in (REPO_ROOT / "site-gen/td/site/static/site.css").read_text()
     null_html = hosting.render_html(_build(_measures(ok=6, failed=4, median=None)))
     assert "측정 실패" in null_html or "—" in null_html
@@ -243,12 +264,12 @@ def test_unit_resolve_ip_always_queries_route53_even_if_local_dns_resolves(monke
 
 def test_unit_html_without_measurement_is_notice_page():
     html = hosting.render_html(None, reason="TD_DOMAIN이 설정돼 있지 않다")
-    assert "<title>호스팅 방식 비교</title>" in html and "측정 없음" in html and "TD_DOMAIN" in html
+    assert "<title>호스팅 측정</title>" in html and "측정 없음" in html and "TD_DOMAIN" in html
 
 
 # --- S13 상태 규칙 -------------------------------------------------------------------------
 def _hosts(hosting_status=None):
-    hosts = {"s3": {"status": "passed"}, "cloudfront": {"status": "passed"}, "lightsail": {"status": "passed"}}
+    hosts = {"s3": {"status": "passed"}, "cloudfront": {"status": "passed"}}
     if hosting_status:
         hosts["hosting"] = {"status": hosting_status, "reason": "reports TTFB 성공 표본 6/10 (<7)"}
     return hosts
@@ -296,14 +317,14 @@ def test_unit_hosting_phase_publishes_json_html_no_cache_and_invalidates(exec_en
         assert obj["CacheControl"] == "no-cache"
     doc = json.loads(s3.objects["_test/u/hosting.json"]["data"])
     jsonschema.validate(doc, hosting.load_schema())
-    assert doc["hosts"]["dash"]["quantitative"]["ttfb"]["url"] == "https://dash.example.com/_test/u/index.html"
-    assert doc["hosts"]["dash"]["quantitative"]["memory"]["afterMb"] == 99999999999  # ssh 스텁이 돌려준 available 값
+    assert set(doc["hosts"]) == {"reports"}
+    assert doc["hosts"]["reports"]["quantitative"]["ttfb"]["url"] == "https://reports.example.com/_test/u/index.html"
     assert any(paths == ["/_test/u/hosting.html", "/_test/u/hosting.json"] for paths in cf.paths)
     cloudfront = result["hosts"]["cloudfront"]
     assert cloudfront["invalidationId"] and cloudfront["hostingInvalidationId"] and cloudfront["paths"] > 0, "앞선 무효화 정보를 보존한다"
     assert all(h["quantitative"]["connection"]["pinned"] for h in doc["hosts"].values())
-    assert result["timings"]["rsyncSeconds"] is not None and result["timings"]["uploadSeconds"] >= 0
-    assert "호스팅 방식 비교" in s3.objects["_test/u/hosting.html"]["data"].decode()
+    assert set(result["timings"]) == {"uploadSeconds"} and result["timings"]["uploadSeconds"] >= 0
+    assert "호스팅 측정" in s3.objects["_test/u/hosting.html"]["data"].decode()
 
 
 def test_unit_hosting_phase_null_ttfb_makes_s13_degraded_and_logged(exec_env, monkeypatch):
@@ -327,9 +348,9 @@ def test_unit_hosting_phase_error_text_in_reason_and_notice_page_kept(exec_env, 
     result = publish.Publication("sutx", run_id, run_dir, env, s3, cf, hosting_measurer=_fake_measurer()).execute()
     assert result["status"] == "degraded"
     reason = result["hosts"]["hosting"]["reason"]
-    assert "RuntimeError" in reason and "NXDOMAIN" in reason and "reports" in reason and "dash" in reason
+    assert "RuntimeError" in reason and "NXDOMAIN" in reason and "reports" in reason and "dash" not in reason
     doc = json.loads(s3.objects["_test/u/hosting.json"]["data"])
-    assert not doc["hosts"]["dash"]["quantitative"]["connection"]["pinned"]
+    assert not doc["hosts"]["reports"]["quantitative"]["connection"]["pinned"]
 
 
 def test_unit_hosting_phase_missing_domain_writes_notice_page(exec_env):
