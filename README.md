@@ -1,6 +1,6 @@
 # test-dashboard
 
-Spring Boot SUT(기본: spring-petclinic fork)를 대상으로 테스트·분석 파이프라인을 실행하고, 결과를 정적 대시보드 두 곳에 게시하는 PoC다. 대시보드 첫 화면에는 `dashboard.yaml`에 등록한 과제(GitHub 저장소)가 한 줄씩 나오고, 과제마다 GitHub CI와 SonarQube 값으로 정한 상태(위험, 주의, 측정 없음, 양호)가 붙는다. 파이프라인은 다음을 한 번에 실행한다.
+Spring Boot SUT(기본: spring-petclinic fork)를 대상으로 테스트·분석 파이프라인을 실행하고, 결과를 정적 대시보드(S3 + CloudFront)에 게시하는 PoC다. 대시보드 첫 화면에는 `dashboard.yaml`에 등록한 과제(GitHub 저장소)가 한 줄씩 나오고, 과제마다 GitHub CI와 SonarQube 값으로 정한 상태(위험, 주의, 측정 없음, 양호)가 붙는다. 파이프라인은 다음을 한 번에 실행한다.
 
 - 기존 블랙박스 IT 실행과 테스트별 커버리지 수집
 - bbtg 정적 분석, jQAssistant 온톨로지, LLM으로 보강한 OWL 온톨로지
@@ -20,20 +20,21 @@ cp infra/local.env.example infra/local.env   # 실제 값으로 채운다
 # 2. 정적 호스팅(S3 + CloudFront + ACM + Route53 reports 레코드)을 만든다. 처음 한 번만 실행한다.
 infra/static/apply.sh
 
-# 3. 기존 Lightsail 서버의 Caddy에 dash.<domain> 정적 사이트를 추가한다. 처음 한 번만 실행한다.
-#    (서버는 SonarQube가 이미 돌고 있는 공유 서버다. 실패하면 Caddyfile과 DNS를 이전 상태로 되돌린다.)
-infra/lightsail/apply.sh
-
-# 4. 파이프라인 전체를 실행하고 두 사이트에 게시한다
+# 3. 파이프라인 전체를 실행하고 사이트에 게시한다
 pipeline/run-all.sh petclinic
 ```
 
-시작할 때 `run-all: runId=<runId> sut=petclinic commit=<7자리>`, 끝날 때 `run-all: finished runId=<runId> exit=<종료 코드>`가 표준 오류로 나온다. 표준 출력에는 마지막에 runId 한 줄만 나오므로 스크립트에서는 `RUN_ID=$(pipeline/run-all.sh petclinic | tail -1)`처럼 받는다. 결과는 로컬 `work/runs/<runId>/`(단계별 산출물은 아래 "단계" 표의 경로)와 다음 두 사이트에서 볼 수 있다(`<domain>`은 `infra/local.env`의 `TD_DOMAIN`).
+시작할 때 `run-all: runId=<runId> sut=petclinic commit=<7자리>`, 끝날 때 `run-all: finished runId=<runId> exit=<종료 코드>`가 표준 오류로 나온다. 표준 출력에는 마지막에 runId 한 줄만 나오므로 스크립트에서는 `RUN_ID=$(pipeline/run-all.sh petclinic | tail -1)`처럼 받는다. 결과는 로컬 `work/runs/<runId>/`(단계별 산출물은 아래 "단계" 표의 경로)와 `https://reports.<domain>/`(S3 + CloudFront)에서 볼 수 있다(`<domain>`은 `infra/local.env`의 `TD_DOMAIN`).
 
-- `https://reports.<domain>/` (S3 + CloudFront)
-- `https://dash.<domain>/` (Lightsail 서버의 Caddy)
+### dash 사이트(사용 중단)
 
-운영 사이트에 올리지 않고 확인하려면 `TD_SITE_PREFIX`를 준다. 이때도 게시는 한다. 다만 S3 `_test/<prefix>`와 Lightsail `/srv/dashboard/_test/<prefix>` 아래에 올리고, 운영 첫 화면의 과제 목록에는 넣지 않는다. 접두를 준 실행은 `dashboard.yaml`을 읽지 않는다. 등록된 과제가 없는 것으로 보고, run이 있는 SUT를 SUT 이름의 과제로 그린다(`TD_DASHBOARD_CONFIG`로 설정 파일을 넘기면 그 파일을 쓴다. 그 파일의 `sut`가 가리키는 `sut.yaml`은 `TD_DASHBOARD_SUTS_DIR`에서 찾고, 지정하지 않으면 저장소의 `suts/`에서 찾는다). `/`처럼 구간이 없는 접두는 운영 루트로 보고 `dashboard.yaml`을 읽는다. 아예 게시하지 않으려면 `--only`로 S13을 뺀다.
+2026-11-29부터 파이프라인(S13, `publish-index.sh`)은 Lightsail 서버의 `https://dash.<domain>/`에 게시하지 않는다. 서버에 접속하지도 않는다(S11 SonarQube는 같은 서버에서 계속 돈다).
+
+- dash 사이트, Caddy 설정, 서버의 `/srv/dashboard`, Route53 `dash` 레코드는 지우지 않고 그대로 두었다. dash 사이트는 마지막 게시 상태로 고정돼 더 갱신되지 않는다.
+- 그래서 dash 사이트에는 마지막 게시 때 있던 내용이 그대로 남는다. 그 뒤 `dashboard.yaml`에서 빼거나 비공개가 된 과제도 dash에서는 계속 보인다(reports 사이트에서는 지워진다). 이전에는 게시기가 dash에서도 그 과제 디렉터리를 지웠지만, 지금은 서버에 접속하지 않으므로 지우지 않는다.
+- dash 사이트를 없애려면 `infra/lightsail/teardown.sh`를 실행한다. Caddyfile과 compose를 dash 추가 전 백업으로 되돌리고 Caddy만 다시 만든 뒤(SonarQube 앞단이 몇 초 끊긴다) Route53 `dash` 레코드를 지운다. 서버의 `/srv/dashboard` 디렉터리는 남긴다. `infra/lightsail/apply.sh`(dash 사이트를 만드는 도구)도 저장소에 남아 있지만 파이프라인은 쓰지 않는다.
+
+운영 사이트에 올리지 않고 확인하려면 `TD_SITE_PREFIX`를 준다. 이때도 게시는 한다. 다만 S3 `_test/<prefix>` 아래에 올리고, 운영 첫 화면의 과제 목록에는 넣지 않는다. 접두를 준 실행은 `dashboard.yaml`을 읽지 않는다. 등록된 과제가 없는 것으로 보고, run이 있는 SUT를 SUT 이름의 과제로 그린다(`TD_DASHBOARD_CONFIG`로 설정 파일을 넘기면 그 파일을 쓴다. 그 파일의 `sut`가 가리키는 `sut.yaml`은 `TD_DASHBOARD_SUTS_DIR`에서 찾고, 지정하지 않으면 저장소의 `suts/`에서 찾는다). `/`처럼 구간이 없는 접두는 운영 루트로 보고 `dashboard.yaml`을 읽는다. 아예 게시하지 않으려면 `--only`로 S13을 뺀다.
 
 ```bash
 TD_SITE_PREFIX=_test/my-try/ pipeline/run-all.sh petclinic          # _test/my-try/ 아래에 게시(운영 집계에서 빠진다)
@@ -47,10 +48,10 @@ pipeline/run-all.sh petclinic --only S00,S01,S08                      # 지정�
 | 구간 | 실측 | 비고 |
 |---|---|---|
 | S00~S12 | 약 11분 | 가장 긴 단계는 S07(E2E 실행, 5분)과 S10(TIA, 3분) |
-| S13 게시 | 약 86분 | 새 작업 디렉터리라 `work/site-mirror`가 비어 있어 버킷 전체(약 1GB, 운영과 `_test/` 모두)를 먼저 받았다 |
+| S13 게시 | 약 86분 → 약 5분 | 86분은 미러 범위를 좁히기 전(버킷 전체 약 1GB를 받았다). 5분(310초)은 범위를 좁힌 뒤 새 `_test/` 접두에 게시한 실측(2026-11-29, 기본 arm): run 업로드 2,901개 149초, 미러 동기화 133초(방금 올린 그 run 2,902개를 다시 받았다), 나머지는 인덱스·무효화·호스팅 측정이다 |
 
-- S13은 접두와 무관하게 S3 버킷 전체를 `work/site-mirror`로 맞춘 뒤 Lightsail에 rsync한다. 그래서 미러가 비어 있는 첫 게시는 누적된 게시량에 비례해 오래 걸리고, 디스크도 그만큼(지금 약 1GB) 쓴다. 미러가 채워진 뒤의 게시는 바뀐 파일만 받는다.
-- S13은 진행 중에 로그를 내지 않는다. 멈춘 것인지 확인하려면 `du -sh work/site-mirror`가 늘어나는지, `work/runs/<runId>/stages/S13.json`의 `status`가 `running`인지 본다.
+- S13은 인덱스를 다시 만들기 전에 게시 접두 범위만 `work/site-mirror`로 맞춘다. 범위는 그 접두 아래 전체(운영 게시는 `_test/` 아래를 뺀 전체)와 각 테스트 접두의 `suts.json`(테스트 실행 기록 목록용)이다. 그래서 미러가 비어 있는 첫 게시는 그 접두에 쌓인 게시량에 비례해 걸린다. 새 `_test/` 접두는 거의 받을 것이 없고, 운영 게시는 운영 run이 쌓인 만큼 받는다. 미러가 채워진 뒤의 게시는 바뀐 파일만 받는다.
+- S13은 진행 상황을 표준 오류에 `[td] 게시: ` 줄로 낸다(run 업로드 시작·끝과 개수, 미러 동기화 시작·끝과 받은·그대로 둔·지운 파일 수, 인덱스 업로드 파일 수, CloudFront 무효화 경로 수). 200개가 넘는 업로드·다운로드는 200개마다 한 줄씩 더 낸다.
 - 이미 미러가 있는 다른 checkout이 있으면 새 작업 디렉터리에서 심볼릭 링크로 같이 쓸 수 있다: `mkdir -p work && ln -s <기존 checkout>/work/site-mirror work/site-mirror`. 게시 잠금은 링크를 따라간 실제 위치 옆에 두므로 두 checkout의 게시가 서로를 기다린다.
 - 게시 없이 결과만 보려면 S13을 뺀다: `pipeline/run-all.sh petclinic --arms base,jqa,owl,det --only S00,S01,S02,S03,S04,S05,S06,S07,S08,S09,S10,S11,S12`. det 화면은 `work/runs/<runId>/S12/compare/det.html`을 브라우저로 연다.
 - 저장소에 스냅샷이 없는 SUT를 처음 돌리거나 `--regenerate`를 주면 S05·S06이 `claude`를 부른다. 기본 설정(arm 3개 × 반복 3)에서 S06 호출이 9회이고, petclinic에서 약 1M 토큰을 썼다. 시간도 그만큼 늘어난다.
@@ -191,7 +192,7 @@ uv run --project site-gen python -m td.site.index "$(mktemp -d)" --config dashbo
 pipeline/publish-index.sh
 ```
 
-파이프라인 run 없이 과제 수집과 인덱스(첫 화면, `projects.json`, 과제 페이지, SUT 안내 페이지)만 다시 만들어 두 사이트에 올린다. 설정에서 빠졌거나 공개가 아닌 과제의 `projects/<과제>/`는 S3와 Lightsail에서 지운다. 결과(상태, 사유, 호스트별 결과)는 `publish-log/index.json`에 남는다. 종료 코드는 상태가 `failed`일 때만 1이다. 수집 문제, CloudFront나 Lightsail 실패는 `degraded`이고 종료 코드는 0이다.
+파이프라인 run 없이 과제 수집과 인덱스(첫 화면, `projects.json`, 과제 페이지, SUT 안내 페이지)만 다시 만들어 S3에 올린다. 설정에서 빠졌거나 공개가 아닌 과제의 `projects/<과제>/`는 S3에서 지운다(고정된 dash 사이트에서는 지우지 않는다). 결과(상태, 사유, 호스트별 결과)는 `publish-log/index.json`에 남는다. 종료 코드는 상태가 `failed`일 때만 1이다. 수집 문제와 CloudFront 실패는 `degraded`이고 종료 코드는 0이다.
 
 - 파이프라인을 돌리지 않는 과제의 값은 이 명령(또는 S13)을 돌릴 때만 새로 읽힌다.
 - `dashboard.yaml`을 고쳤거나 화면 코드(`site-gen/td/site/`)만 바꾼 뒤에도 이 명령으로 다시 게시한다. 게시된 run 디렉터리는 바꿀 수 없어서, 화면 코드를 바꾼 뒤 옛 run을 `S13-publish.sh`로 다시 올리면 run 페이지 내용이 달라져 게시가 거부된다(`ContentConflict`).
@@ -221,13 +222,13 @@ S13과 `publish-index.sh`는 같은 접두에서 같은 게시 잠금을 잡는�
 | macOS, Docker | SUT 컨테이너 실행(S01, S07, S10) |
 | JDK 17과 JDK 21(`/usr/libexec/java_home -v 17`, `-v 21`로 찾는다) | SUT 빌드·실행은 17, hotspot-analysis는 21 |
 | Python 3.12, [uv](https://docs.astral.sh/uv/) | `site-gen`(파이프라인 Python 모듈), bbtg 전용 venv |
-| `jq`, `git`, `rsync`, `ssh` | 단계 스크립트, Lightsail 미러 |
+| `jq`, `git`, `ssh` | 단계 스크립트, S11·수집의 Sonar 토큰 관리(`ssh`). `rsync`는 2026-11-29부터 쓰지 않는다 |
 | Terraform | `infra/static/apply.sh` |
 | AWS 자격 증명(boto3가 읽는 기본 자격) | S3 업로드, CloudFront 무효화, Route53 조회 |
 | `gh` CLI 로그인(`gh auth login`) | 게시할 때 과제의 GitHub 값(Actions, 검사 결과)을 읽는다. 파이프라인 실행(S00~S12)에는 필요 없다 |
 | Xcode Command Line Tools(`clang++`, `make`) | det arm을 요청할 때만 필요하다. S00이 고정한 PICT를 빌드한다 |
 | `claude` CLI 로그인 | S05·S06 생성(`pipeline/config.yaml`의 `llm.model`, `TD_LLM_MODEL`로 바꿀 수 있다) |
-| Lightsail 서버 SSH 키(`TD_SSH_KEY_PATH`) | dash 사이트 게시, Sonar 토큰 관리(S11, 게시할 때의 수집) |
+| Lightsail 서버 SSH 키(`TD_SSH_KEY_PATH`) | Sonar 토큰 관리(S11, 게시할 때의 수집). 게시 자체에는 쓰지 않는다 |
 
 `aws` CLI는 쓰지 않는다. 모든 AWS 호출은 boto3로 한다.
 
@@ -237,8 +238,8 @@ S13과 `publish-index.sh`는 같은 접두에서 같은 게시 잠금을 잡는�
 
 | 키 | 쓰는 곳 | 없으면 |
 |---|---|---|
-| `TD_DOMAIN` | 정적 호스팅·Caddy 설정, S11 Sonar 주소, S13 호스팅 측정 | `infra/*/apply.sh`가 실패하고, S11은 사전 점검에서 실패한다. S13은 게시는 하지만 호스팅 측정이 실패해 `degraded`로 끝난다 |
-| `TD_LIGHTSAIL_IP`, `TD_SSH_KEY_PATH` | Lightsail 접속(S11 Sonar 토큰, S13 rsync, `infra/lightsail/apply.sh`) | S11은 Sonar 토큰을 받지 못하고, S13은 S3 게시만 하고 Lightsail 게시를 건너뛴 채 `degraded`로 끝난다 |
+| `TD_DOMAIN` | 정적 호스팅 설정, S11 Sonar 주소, S13 호스팅 측정 | `infra/static/apply.sh`가 실패하고, S11은 사전 점검에서 실패한다. S13은 게시는 하지만 호스팅 측정이 실패해 `degraded`로 끝난다 |
+| `TD_LIGHTSAIL_IP`, `TD_SSH_KEY_PATH` | SonarQube 서버 접속(S11 Sonar 토큰, 게시할 때 수집의 Sonar 토큰). 사용 중단한 `infra/lightsail/*.sh`도 쓴다 | S11은 Sonar 토큰을 받지 못해 실패하고, 수집은 Sonar 값을 읽지 못해 `degraded`가 된다. S13 게시 자체는 이 키를 쓰지 않는다 |
 | `TD_AWS_ACCOUNT_ID` | `infra/static/apply.sh`(Terraform) | 정적 호스팅을 만들 수 없다 |
 | `TD_SUT_USER`, `TD_SUT_PASS` | SUT 로그인 계정. `suts/petclinic/sut.yaml`의 `auth.user_env`/`pass_env`가 이 이름을 가리키고, S07이 생성 테스트에 넘긴다(`claude` 호출 환경에서는 지운다) | S07이 시나리오를 실행하기 전에 "인증 정보를 읽지 못했다"로 실패한다 |
 | `TD_IAM_USER` | 게시물에서 이 값을 가리는 데만 쓴다 | 가림 대상에서 빠진다 |
@@ -266,7 +267,7 @@ S00은 `tools.pin.yaml`에 고정한 버전·커밋으로 도구를 받는다. b
 | S10 | `S10-tia.sh` | TIA(base = first-parent `HEAD~10`) | `S10/tia/tia.html`, `S10/tia.db` |
 | S11 | `S11-sonar.sh` | 전용 프로젝트 `spring-petclinic-td` 분석과 결과 export | `S11/sonar/sonar.json`, `S11/sonar/sonar.html` |
 | S12 | `S12-compare.sh` | arm 비교 지표와 판정, det 조합 시각화 | `S12/compare/compare.json`, `S12/compare/compare.html`, det를 돌렸으면 `S12/compare/det-viz.json`·`det.html` |
-| S13 | `S13-publish.sh` | S3 게시, 과제 수집과 인덱스 재생성, CloudFront 무효화, Lightsail 미러 | `stages/S13.json` |
+| S13 | `S13-publish.sh` | S3 게시, 과제 수집과 인덱스 재생성, CloudFront 무효화, 호스팅 측정(S3 + CloudFront) | `stages/S13.json` |
 
 단계 상태는 `passed`, `failed`, `degraded`, `skipped` 중 하나이고 `stages/<ID>.json`에 남는다. `run-all.sh`의 종료 코드는 S00이나 S13이 실패하면 1, 다른 단계가 실패하면 2, 실패가 없으면 0이다.
 
