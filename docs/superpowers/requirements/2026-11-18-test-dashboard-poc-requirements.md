@@ -3,6 +3,7 @@
 > 출처(design spec): docs/superpowers/specs/2026-11-18-test-dashboard-poc-design.md (v3)
 > 완료 정의(DoD): 커버리지 대상 요구사항마다 매트릭스에 지정된 검증 테스트가 하나 이상 있고, 그 테스트가 모두 통과한다(대상 매트릭스 전부 green).
 > 버전: v2.1 (2-벤더 리뷰와 재리뷰 반영: Claude Fable, GPT 5.6 Sol. Gemini는 사용자 결정으로 이번 세션에서 제외)
+> 개정 v2.2 (2026-11-29, 사용자 결정 "S3 + CloudFront 방식만 사용하고 lightsail 방식은 사용중단"): Lightsail(dash 호스트) 게시를 중단했다. REQ-048, REQ-070을 폐기하고 REQ-320~322를 더했으며 REQ-051, 073, 074의 수용기준·테스트를 고쳤다(아래 "폐기한 요구사항" 참조).
 > 기준 SUT 커밋: `baekchangjoon/spring-petclinic` `b6f939355e8790202ddfc71e3f3507252745ed37`. 기대 목록(`suts/petclinic/expected-*.yaml`)은 이 커밋에서 추출하고 사람이 검토해 커밋한다. SUT HEAD가 바뀌면 기대 목록 갱신 전까지 해당 테스트는 실패한다.
 
 ## 0. 검증 테스트 규약
@@ -21,7 +22,7 @@
 |---|---|
 | 기준 run (fixture `baseline_run`, session scope) | `run-all.sh petclinic` 1회. 운영 사이트(`TD_SITE_PREFIX=""`)에 게시한다. 두 번째 run 뒤에 인덱스 전용 게시(`pipeline/publish-index.sh`)를 1회 돌린다(2026-11-22 개정). E2E 레벨 테스트가 공유한다. |
 | 두 번째 run (fixture `second_run`) | S05와 S06 스냅샷을 재사용해 `run-all.sh petclinic`을 1회 실행한다. 실제 `claude` 앞에 둔 호출 기록 shim의 호출 수가 0이어야 한다(REQ-075). 운영 사이트에 게시한다. |
-| 주입 실행 | `TD_SITE_PREFIX=_test/<sessionId>/`(S3)와 `/srv/dashboard/_test/<sessionId>/`(Lightsail)에 게시하고 **지우지 않는다**(나중에 과정을 확인하기 위한 보존, 사용자 결정 2026-11-18). 운영 인덱스의 SUT 목록과 KPI는 `_test/`를 집계하지 않고, 홈 하단의 "테스트 실행 기록" 링크로 `_test/index.html`(세션 목록)에 들어갈 수 있다. |
+| 주입 실행 | `TD_SITE_PREFIX=_test/<sessionId>/`(S3)에 게시하고 **지우지 않는다**(2026-11-29까지는 Lightsail `/srv/dashboard/_test/<sessionId>/`에도 게시했다)(나중에 과정을 확인하기 위한 보존, 사용자 결정 2026-11-18). 운영 인덱스의 SUT 목록과 KPI는 `_test/`를 집계하지 않고, 홈 하단의 "테스트 실행 기록" 링크로 `_test/index.html`(세션 목록)에 들어갈 수 있다. |
 | mini-sut | `tests/fixtures/mini-sut`(작은 Spring Boot 앱)를 테스트 시점에 `work/fixtures/mini-sut`로 `git init`해 `file://` URL로 쓴다. 게시는 주입 실행 환경에만 하고 보존한다. |
 | 테스트가 만든 잠금·토큰 | try/finally로 제거하고 잔존 0을 검증한다. |
 | 전제 미충족 | AWS 자격, SSH, Docker, `claude` CLI가 없으면 해당 테스트는 **실패**로 처리한다. skip으로 green을 주장하지 않는다. |
@@ -412,16 +413,34 @@
 - 수용기준: Given 버킷의 객체 URL, When 서명 없이 S3에 직접 요청하면, Then 403이다.
 - 검증 레벨: E2E
 
-#### REQ-048 — Lightsail 호스트 서비스
-- 개정(2026-11-22): 화면 재설계 요구사항명세(`docs/superpowers/requirements/2026-11-22-dashboard-ui-requirements.md` §3)가 이 수용기준을 고쳤다.
-- 유형: Functional / 우선순위: Must
-- 수용기준: Given 게시 후, When `https://dash.<domain>/`을 같은 방식으로(크롤 범위에 `/projects/`와 `/projects.json` 포함) 크롤링하면, Then 모두 200이고 `runs.json` 내용이 정적 호스트와 바이트 단위로 같다.
-- 검증 레벨: E2E
+#### REQ-048 — (폐기 2026-11-29) Lightsail 호스트 서비스
+- 폐기 사유: Lightsail(dash 호스트) 게시를 중단했다(사용자 결정). 파이프라인이 dash 사이트를 더 갱신하지 않으므로 검증할 행위가 없다. 번호는 다시 쓰지 않는다.
 
-#### REQ-070 — Lightsail 따라잡기
+#### REQ-070 — (폐기 2026-11-29) Lightsail 따라잡기
+- 폐기 사유: REQ-048과 같다(`S13:lightsail` 주입 지점과 Lightsail 쪽 따라잡기가 없어졌다). 번호는 다시 쓰지 않는다.
+
+#### REQ-320 — Lightsail 미접촉과 결과의 호스트
 - 유형: Functional / 우선순위: Must
-- 수용기준: Given `S13:lightsail` 주입 게시(S3와 인덱스는 성공했으므로 S13은 `degraded`, 그 run의 publish-log에 Lightsail 실패 기록), When 다음 게시를 실행하면, Then Lightsail `_test` 경로의 `runs.json`이 S3와 같아진다.
-- 검증 레벨: E2E-inj
+- 수용기준:
+  - Given `ssh`·`rsync`·`scp` 자리에 부르면 기록하고 실패하는 덫을 둔 PATH와 `TD_LIGHTSAIL_IP`·`TD_SSH_KEY_PATH`가 채워진 환경(S11용 값), When S13(`td.publish run`)과 인덱스 전용 게시(`td.publish index-only`)를 실행하면, Then 덫 호출이 0건이고 게시는 `passed` 또는 `degraded`로 끝난다.
+  - Then `stages/S13.json`, `suts/<sut>/publish-log/<runId>.json`, `<접두>publish-log/index.json`의 `hosts`에 `lightsail`이 없고 `timings`의 키는 `uploadSeconds` 하나다.
+  - Given 실제 세션 접두 게시(E2E), Then 그 run 경로를 `dash.<domain>`이 내주지 않는다(200이 아니거나 연결되지 않는다).
+  - Given 2026-11-29 이전 모양의 `hosting.json`(dash 호스트와 memory 포함)과 publish-log(lightsail 호스트 포함), Then 스키마를 통과하고 화면이 그 값을 그대로 보여 준다(뒤 호환 읽기).
+- 검증 레벨: E2E-inj, Int
+
+#### REQ-321 — 미러 동기화 범위
+- 유형: Non-functional / 우선순위: Must
+- 수용기준:
+  - Given 운영 루트, `_test/<a>/`, `_test/<b>/`에 객체가 있는 버킷, When 운영 루트(`""`)로 미러를 동기화하면, Then 미러에는 `_test/` 아래를 뺀 전체와 `_test/*/suts.json`만 있다.
+  - When `_test/<a>/`로 동기화하면, Then 미러에는 `_test/<a>/` 아래 전체와 `_test/*/suts.json`만 있다.
+  - Given 범위 밖 로컬 파일(다른 접두, 운영 루트, `_test/index.html`·`_test/static/`)과 범위 안의 S3에 없는 로컬 파일, When 다시 동기화하면, Then 범위 안의 S3에 없는 파일만 지워지고 범위 밖 파일은 그대로이며 S3에는 삭제 호출이 없다.
+  - Given 같은 버킷의 전체 사본과 좁힌 미러, When 같은 접두로 인덱스를 재생성하면, Then 쓴 파일과 바이트가 같다.
+- 검증 레벨: Int, E2E-inj
+
+#### REQ-322 — 게시 진행 표시
+- 유형: Functional / 우선순위: Should
+- 수용기준: Given S13 게시, Then 표준 오류에 `[td] 게시: ` 머리의 줄이 순서대로 나온다: run 업로드 시작(객체 수, 크기) → run 업로드 끝(올린 수, 이미 있던 수, 초) → 미러 동기화 시작(범위) → 미러 동기화 끝(받은 수, 그대로 둔 수, 지운 수, 초) → 인덱스 업로드 끝(파일 수) → CloudFront 무효화 요청(경로 수). 업로드·다운로드가 200개를 넘으면 200개마다 중간 줄이 나온다. 줄에 버킷 이름을 쓰지 않는다.
+- 검증 레벨: Int, E2E-inj
 
 #### REQ-071 — 게시 상태의 기준 파일
 - 유형: Functional / 우선순위: Must
@@ -451,16 +470,18 @@
 - 검증 레벨: Unit
 
 #### REQ-051 — 호스팅 정량 비교
+- 개정(2026-11-29): 호스트는 reports(S3 + CloudFront) 하나다. "게시 전후 서버 available 메모리" 항목은 없어졌고(새 `hosting.json`에 `memory`가 없다), 화면 제목은 "호스팅 측정"이다.
 - 유형: Functional / 우선순위: Must
 - 수용기준: Given 게시 후, Then `hosting.json`이 스키마를 통과하고, 호스트마다 다음 숫자 값이 단위와 함께 있다.
   - 배포 소요 시간(초, 업로드 시작~완료)
   - TTFB 중앙값(ms, 표본 10, timeout 10초, 성공 표본만 사용, 짝수면 가운데 두 값의 평균, 실패 표본 수, 대상 URL, warm 상태 명시). 성공 표본이 7개 미만이면 값은 null이고 S13은 `degraded`다.
   - 홈 HTML 전송 시간(ms)
-  - 게시 전후 서버 available 메모리(MB, Lightsail만)
+  - (2026-11-29 삭제) 게시 전후 서버 available 메모리(MB, Lightsail만)
   - `hosting.html`에 이 값이 표시된다.
 - 검증 레벨: E2E
 
 #### REQ-073 — 호스팅 정성 비교
+- 개정(2026-11-29): 호스트는 reports(S3 + CloudFront) 하나다(`infra/hosting-qualitative.yaml`에서 dash 항목을 뺐다).
 - 유형: Functional / 우선순위: Must
 - 수용기준: Given `hosting.json`, Then 호스트마다 다음이 비어 있지 않다.
   - 월 비용 추정: 가격표 출처, 리전, 기준일, 사용량 가정, 계산식
@@ -494,6 +515,7 @@
 - 검증 레벨: Int
 
 #### REQ-074 — Lightsail 변경 안전 적용
+- 개정(2026-11-29): `infra/lightsail/apply.sh`는 파이프라인 밖의 독립 도구로 남는다. 로컬 fixture로 보는 수용기준은 그대로이고, dash 사이트가 살아 있는지 서버에서 확인하던 테스트(`test_req074_dash_site_live`)는 뺐다(dash 사이트는 마지막 게시 상태로 고정되며 파이프라인이 갱신하지 않는다).
 - 유형: Non-functional / 우선순위: Should
 - 수용기준: Given 로컬 compose fixture(Caddy만, 서버 아님)에 잘못된 Caddyfile로 적용 스크립트를 실행하면, Then 새 파일을 마운트한 일회성 컨테이너의 validate가 실패하고, Caddyfile과 compose가 변경 전과 바이트 단위로 같게 복원된다. 정상 Caddyfile이면 적용 후 120초 안에 HTTPS 응답(로컬 fixture는 HTTP)을 확인한다.
 - 검증 레벨: Int
@@ -572,8 +594,6 @@
 | REQ-068 | 캐시 헤더 | test_baseline.py::test_req068_baseline_cache_headers<br>test_hosting.py::test_req068_cache_headers | E2E | 🟢 passed |
 | REQ-047 | 정적 호스트 | test_baseline.py::test_req047_baseline_static_host_crawl<br>test_hosting.py::test_req047_static_host_crawl | E2E | 🟢 passed |
 | REQ-069 | S3 직접 접근 차단 | test_hosting.py::test_req069_s3_direct_forbidden | E2E | 🟢 passed |
-| REQ-048 | Lightsail 호스트 | test_baseline.py::test_req048_baseline_lightsail_crawl<br>test_hosting.py::test_req048_lightsail_crawl | E2E | 🟢 passed |
-| REQ-070 | Lightsail 따라잡기 | test_publish.py::test_req070_lightsail_catch_up | E2E-inj | 🟢 passed |
 | REQ-071 | 게시 상태 기준 파일 | test_baseline.py::test_req071_baseline_publish_status_files<br>test_publish.py::test_req071_publish_status_files | E2E | 🟢 passed |
 | REQ-049 | 홈·SUT 페이지 | test_baseline.py::test_req049_baseline_home_sut_run_pages<br>test_coverage.py::test_req049_home_pass_rate_from_real_s08_output<br>test_site.py::test_req049_home_sut_run_pages | E2E | 🟢 passed |
 | REQ-050 | 멀티 SUT | test_site.py::test_req050_multi_sut<br>test_site.py::test_req050_no_sut_hardcode_in_pipeline_code | E2E-inj | 🟢 passed |
@@ -584,7 +604,10 @@
 | REQ-053 | Route53 보존 | test_hosting.py::test_req053_route53_preserved<br>test_hosting.py::test_req053_conflict_aborts_with_stub<br>test_hosting.py::test_req053_no_conflict_when_name_free | E2E/Unit | 🟢 passed |
 | REQ-054 | 식별자 비공개 | test_infra.py::test_req054_local_env_is_gitignored<br>test_infra.py::test_req054_all_keys_classified<br>test_infra.py::test_req054_identifiers_private<br>test_infra.py::test_req054_secrets_private | Int | 🟢 passed |
 | REQ-055 | arc 레포 동기화 | test_infra.py::test_req055_arc_repo_synced | Int | 🟢 passed |
-| REQ-074 | Lightsail 안전 적용 | test_infra.py::test_req074_caddy_apply_success<br>test_infra.py::test_req074_caddy_backups_pruned_to_five<br>test_infra.py::test_req074_caddy_apply_invalid_block_restores_bytes<br>test_infra.py::test_req074_caddy_apply_failure_after_mutation_rolls_back<br>test_infra.py::test_req074_caddy_apply_sigterm_after_mutation_restores<br>test_infra.py::test_req074_apply_rolls_back_created_dns_record<br>test_infra.py::test_req074_apply_sigterm_dns_rollback_only_after_server_restore<br>test_infra.py::test_req074_dash_site_live | Int | 🟢 passed |
+| REQ-074 | Lightsail 안전 적용 | test_infra.py::test_req074_caddy_apply_success<br>test_infra.py::test_req074_caddy_backups_pruned_to_five<br>test_infra.py::test_req074_caddy_apply_invalid_block_restores_bytes<br>test_infra.py::test_req074_caddy_apply_failure_after_mutation_rolls_back<br>test_infra.py::test_req074_caddy_apply_sigterm_after_mutation_restores<br>test_infra.py::test_req074_apply_rolls_back_created_dns_record<br>test_infra.py::test_req074_apply_sigterm_dns_rollback_only_after_server_restore | Int | 🟢 passed |
+| REQ-320 | Lightsail 미접촉·결과 호스트 | test_unit_publish.py::test_req320_timings_have_no_lightsail_fields<br>test_unit_publish.py::test_req320_s13_never_contacts_lightsail_and_has_no_lightsail_host<br>test_unit_publish.py::test_req320_index_only_never_contacts_lightsail<br>test_unit_publish.py::test_req320_publish_module_has_no_lightsail_code<br>test_unit_hosting.py::test_req320_legacy_hosting_document_still_readable<br>test_publish.py::test_req320_published_runs_have_no_lightsail_host | E2E-inj | 🟢 passed |
+| REQ-321 | 미러 동기화 범위 | test_unit_publish.py::test_req321_production_sync_excludes_test_tree_but_keeps_test_listing<br>test_unit_publish.py::test_req321_test_prefix_sync_is_limited_to_that_prefix<br>test_unit_publish.py::test_req321_other_prefix_sync_lists_prefix_and_test_listing<br>test_unit_publish.py::test_req321_prune_stays_inside_scope_and_never_deletes_in_s3<br>test_unit_publish.py::test_req321_index_rebuild_reads_only_the_synced_scope<br>test_publish.py::test_req321_mirror_holds_only_publish_scope | Int/E2E-inj | 🟢 passed |
+| REQ-322 | 게시 진행 표시 | test_unit_publish.py::test_req322_s13_emits_progress_lines_to_stderr<br>test_unit_publish.py::test_req322_long_upload_reports_intermediate_progress<br>test_publish.py::test_req322_s13_progress_lines | Int/E2E-inj | 🟢 passed |
 | REQ-056 | CI 자동 실행 | – | – | 🔵 out-of-scope (Won't) |
 | REQ-057 | 접근 제어 | – | – | 🔵 out-of-scope (Won't) |
 
@@ -595,6 +618,10 @@ Coverage: 72/72 green (100%) — target 100% (대상: Must 65 + Should 7). 제�
 REQ-022, REQ-061 증거 범위(컨트롤러 결정, 2026-11-20): 기준 run은 커밋된 스냅샷을 재사용해 claude를 부르지 않는다. 실제 생성 호출은 같은 입력 키로 접두 게시 디버그 run(`_test/t25-dbg1/`, runId 20261120-093616Z-b6f9393-manual-6948ba10, 7건)에서 했고, 이 호출 기록(shim `llm-calls.jsonl`)과 스냅샷의 생성 메타를 REQ-022/REQ-061 증거로 인정한다.
 
 해소(2026-11-20, 최종 수정): **REQ-049**. 아래는 Task 25 시점의 미달 기록이다. 운영 홈의 '테스트 통과율' KPI가 "—"다. 원인은 어느 단계도 `run.json.kpis.tests`를 쓰지 않았던 것이다(기존 Unit 테스트는 fixture에 값을 직접 넣어 통과했다). S08이 `kpis.tests`(블랙박스 IT passed 비율)를 쓰도록 고쳤고, 주입 환경 게시(`_test/t25kpi01/`)에서 두 SUT 모두 값이 보인다. 운영의 기준 run과 두 번째 run은 수정 전에 게시돼 불변이므로, 운영 홈에서 green이 되려면 운영 게시가 1회 더 필요하다(승인 범위 밖이라 보류). 최종 수정 후 운영 게시를 다시 했고(기준 run 20261120-125628Z-b6f9393-manual-c5748158, 두 번째 run 20261120-131022Z-b6f9393-manual-036c288d, 두 run 모두 claude 호출 0건), 운영 홈의 petclinic 테스트 통과율이 100.0%로 보여 green이 됐다. 이전 운영 run은 불변 이력으로 남긴다.
+
+폐기한 요구사항(2026-11-29): REQ-048(Lightsail 호스트 서비스), REQ-070(Lightsail 따라잡기). 사유: 사용자 결정으로 Lightsail(dash 호스트) 게시를 중단했다. 매트릭스에서 뺐고 번호는 다시 쓰지 않는다. 같은 날 REQ-320(Must), REQ-321(Must), REQ-322(Should)를 더했다. 커버리지 대상은 Must 65 + Should 8 = 73이다(이전 72에서 Must 2개 폐기, Must 2개와 Should 1개 추가).
+
+개정 확인(2026-11-29, Lightsail 게시 중단): 브랜치 `feat/s3-only-publish`의 전체 실행(`pytest tests/acceptance`, 새 worktree)이 1157 passed, 4 failed, 78 errors, 1 skipped였다. REQ-320~322의 테스트와 이번에 고친 REQ-047, 051, 071, 073, 074, 098, 100의 비기준 테스트는 모두 passed다. 실패·오류는 모두 이 변경과 무관한 환경 요인이다: 기준 run 세션 파일(`work/acceptance-session.json`)이 없어 `test_baseline.py` 44개, det·pairwise·det-viz 세션 파일이 없어 24개, S00이 준비한 petclinic clone과 bbtg venv가 없어 10개가 setup에서 오류였고, 파일럿 run 산출물이 없어 `test_compare.py` 3개, 알려진 불안정 테스트 `test_req132_no_external_requests`(Playwright 탐색 경합) 1개가 실패했다. 그래서 같은 REQ의 `test_baseline.py` 쌍둥이 테스트(REQ-047, 051, 071, 073)는 이번 실행에서 확인하지 못했고, 다음 운영 기준 run 세션에서 다시 확인해야 한다. 실제 파이프라인 게시(`TD_SITE_PREFIX=_test/s3only-20261129/`, runId 20261129-142116Z-b6f9393-manual-eb80653a)는 S13 `passed`, hosts `s3`·`cloudfront`·`hosting`, timings `uploadSeconds`만이었고 claude 호출은 0건이었다.
 
 ## 자기검토 결과
 

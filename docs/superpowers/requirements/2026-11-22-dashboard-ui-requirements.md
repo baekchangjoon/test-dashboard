@@ -184,7 +184,8 @@
 
 #### REQ-098 — 인덱스 전용 게시
 - 유형: Functional / 우선순위: Must
-- 수용기준: Given 접두에 완료된 run이 하나 있는 상태와 과제 둘을 가진 설정, When `publish-index.sh`를 실행하면, Then 새 run 디렉터리가 생기지 않고, 원본에 두 과제의 `latest.json`·스냅숏·`index.html`·`series.json`과 갱신된 홈·`projects.json`이 `Cache-Control: no-cache`로 올라가 있다. 게시 뒤 미러에도 같은 파일이 남아 있고, 접두의 잠금 객체가 없으며, `<접두>publish-log/index.json`에 상태와 사유가 있다. Lightsail 호스트(`dash.<domain>`)의 같은 접두 `projects.json`이 원본과 바이트로 같다.
+- 수용기준: Given 접두에 완료된 run이 하나 있는 상태와 과제 둘을 가진 설정, When `publish-index.sh`를 실행하면, Then 새 run 디렉터리가 생기지 않고, 원본에 두 과제의 `latest.json`·스냅숏·`index.html`·`series.json`과 갱신된 홈·`projects.json`이 `Cache-Control: no-cache`로 올라가 있다. 게시 뒤 미러에도 같은 파일이 남아 있고, 접두의 잠금 객체가 없으며, `<접두>publish-log/index.json`에 상태와 사유가 있고 그 `hosts`에 `lightsail`이 없다. CloudFront(`reports.<domain>`)의 같은 접두 `projects.json`이 원본과 바이트로 같다.
+- 개정(2026-11-29): Lightsail 게시 중단(PoC 요구사항명세 v2.2)에 따라 "Lightsail 호스트의 `projects.json`이 원본과 같다"를 "CloudFront의 `projects.json`이 원본과 같고 게시 기록에 `lightsail` 호스트가 없다"로 바꿨다.
 - 검증 레벨: E2E-inj
 
 #### REQ-099 — 수집 문제와 게시 상태
@@ -194,7 +195,8 @@
 
 #### REQ-100 — 빠진 과제의 삭제
 - 유형: Non-functional / 우선순위: Must
-- 수용기준: Given 과제 A, B가 게시된 접두, When (1) A를 설정에서 뺀 뒤 게시하면, 또 (2) A를 되돌려 게시한 다음 가짜 gh가 A를 비공개로 답하게 하고 게시하면, Then 두 경우 모두 원본과 미러에서 `projects/A/` 아래 객체가 0개이고, 홈과 `projects.json`에 A의 이름과 설명이 없으며, Lightsail의 `/srv/dashboard/<접두>projects/A`가 없다. `projects/B/`, `suts/`, `static/`의 객체 수는 줄지 않는다. Given Lightsail에 닿지 않는 상태, Then S3 쪽 삭제와 게시는 끝나고 게시 상태가 `degraded`다. `projects/<이름>/` 꼴이 아닌 접두에 대한 삭제 요청은 거부된다.
+- 수용기준: Given 과제 A, B가 게시된 접두, When (1) A를 설정에서 뺀 뒤 게시하면, 또 (2) A를 되돌려 게시한 다음 가짜 gh가 A를 비공개로 답하게 하고 게시하면, Then 두 경우 모두 원본과 미러에서 `projects/A/` 아래 객체가 0개이고, 홈과 `projects.json`에 A의 이름과 설명이 없다. `projects/B/`, `suts/`, `static/`의 객체 수는 줄지 않는다. `projects/<이름>/` 꼴이 아닌 접두에 대한 삭제 요청은 거부된다.
+- 개정(2026-11-29): Lightsail 게시 중단에 따라 Lightsail 쪽 디렉터리 삭제·따라잡기와 "Lightsail에 닿지 않으면 degraded" 조건을 뺐다(원격 정리 코드가 없어졌다).
 - 검증 레벨: E2E-inj
 
 #### REQ-101 — 무효화 경로 묶기
@@ -424,7 +426,7 @@
 
 #### REQ-139 — 운영 사이트의 경로
 - 유형: Functional / 우선순위: Must
-- 수용기준: Given 기준 run 세션 뒤, Then `https://reports.<domain>/` 홈의 과제 줄 수가 운영 `projects.json`의 과제 수와 같고 그 수가 `dashboard.yaml`의 과제 수 이하다. 과제 페이지 → 최신 run → `hotspots.html`과 `tia.html` → 띠의 SUT 링크 → 과제 페이지가 `reports.<domain>`과 `dash.<domain>` 양쪽에서 모두 200이다. 띠의 SUT 링크는 run 페이지와 `hotspots.html`의 `a.tdnav-sut` href를 읽어 따라간다(SUT 안내 페이지를 거쳐 과제 페이지에 닿는다). 이 작업 전에 게시된 run `20261120-131022Z-b6f9393-manual-036c288d`의 페이지가 200이고 `static/site.css`를 불러온다. 두 호스트에서 `_design/home-repos/`와 `_design/project/`는 200이 아니다.
+- 수용기준: Given 기준 run 세션 뒤, Then `https://reports.<domain>/` 홈의 과제 줄 수가 운영 `projects.json`의 과제 수와 같고 그 수가 `dashboard.yaml`의 과제 수 이하다. 과제 페이지 → 최신 run → `hotspots.html`과 `tia.html` → 띠의 SUT 링크 → 과제 페이지가 `reports.<domain>`에서 모두 200이다(2026-11-29 개정: `dash.<domain>`은 게시를 중단해 보지 않는다). 띠의 SUT 링크는 run 페이지와 `hotspots.html`의 `a.tdnav-sut` href를 읽어 따라간다(SUT 안내 페이지를 거쳐 과제 페이지에 닿는다). 이 작업 전에 게시된 run `20261120-131022Z-b6f9393-manual-036c288d`의 페이지가 200이고 `static/site.css`를 불러온다. `_design/home-repos/`와 `_design/project/`는 200이 아니다.
 - 검증 레벨: E2E
 
 #### REQ-140 — 운영 사이트의 값
@@ -464,7 +466,7 @@
 | REQ-097 | 토큰 공존 | test_dashboard_collect.py::test_req097_named_issue_and_revoke_need_no_stage_state<br>test_dashboard_collect.py::test_req097_named_revoke_after_lost_insert_reply<br>test_dashboard_collect.py::test_req097_named_revoke_failure_warns_once<br>test_dashboard_collect.py::test_req097_named_revoke_hook_stage<br>test_dashboard_collect.py::test_req097_s11_and_collect_tokens_coexist<br>test_dashboard_collect.py::test_req097_s11_wrapper_leaves_collect_rows | Int | 🟢 passed |
 | REQ-098 | 인덱스 전용 게시 | test_dashboard_publish.py::test_req098_index_only_publish | E2E-inj | 🟢 passed |
 | REQ-099 | 수집 문제와 게시 상태 | test_dashboard_collect.py::test_req099_collect_sh_injection_points<br>test_dashboard_publish.py::test_req099_collect_trouble_still_publishes | E2E-inj | 🟢 passed (주: E2E는 수집이 degraded일 때 과제 페이지가 게시돼 있는지만 보고, 그 LastModified가 늘었는지는 보지 않는다) |
-| REQ-100 | 빠진 과제의 삭제 | test_dashboard_publish.py::test_req100_removed_or_private_project_deleted<br>test_unit_publish.py::test_req100_delete_prefix_batches_and_reports_errors_without_names<br>test_unit_publish.py::test_req100_delete_prefix_guard<br>test_unit_publish.py::test_req100_delete_prefix_guard_and_lightsail_degraded<br>test_unit_publish.py::test_req100_failed_listing_is_degraded_without_removals<br>test_unit_publish.py::test_req100_lightsail_list_command_guard<br>test_unit_publish.py::test_req100_lightsail_remove_command_guard<br>test_unit_publish.py::test_req100_missing_remote_projects_dir_is_not_an_error<br>test_unit_publish.py::test_req100_no_prune_when_keep_set_cannot_be_computed<br>test_unit_publish.py::test_req100_preflight_error_skips_prune_and_next_publish_catches_up<br>test_unit_publish.py::test_req100_remote_prune_keeps_excluded_out_of_keep_set<br>test_unit_publish.py::test_req100_remote_prune_never_passes_unsafe_names_to_rm<br>test_unit_publish.py::test_req100_remote_prune_retries_failed_removal_on_next_publish | E2E-inj | 🟢 passed |
+| REQ-100 | 빠진 과제의 삭제 | test_dashboard_publish.py::test_req100_removed_or_private_project_deleted<br>test_unit_publish.py::test_req100_delete_prefix_batches_and_reports_errors_without_names<br>test_unit_publish.py::test_req100_delete_prefix_guard<br>test_unit_publish.py::test_req100_delete_prefix_guard_in_index_publication | E2E-inj | 🟢 passed |
 | REQ-101 | 무효화 경로 묶기 | test_unit_publish.py::test_req101_projects_invalidation_wildcard | Unit | 🟢 passed |
 | REQ-102 | run 지표 추출 | test_dashboard_index.py::test_req102_run_metrics | Unit | 🟢 passed |
 | REQ-103 | 시계열 파일 | test_dashboard_index.py::test_req103_series_points | Unit | 🟢 passed |
@@ -512,6 +514,8 @@
 | REQ-145 | 두 게시의 잠금 공유 | test_dashboard_publish.py::test_req145_index_only_and_s13_share_lock | E2E-inj | 🟢 passed |
 
 Coverage: 70/70 green (100%) — target 100% (대상: Must 65 + Should 5. Could 0, 연기 없음). 판정 근거: 2026-11-22 운영 기준 run 세션(`tests/acceptance/run_baseline.py`: 기준 run `20261122-012427Z-b6f9393-manual-f77d0b3f`, 두 번째 run `20261122-013901Z-b6f9393-manual-94bb8f06`, 인덱스 전용 게시 passed, 시안 `_design/` 삭제 뒤) 다음의 전체 실행(`pytest tests/acceptance -v`, 세션 `t14c`)이 880 passed, 0 failed이고 표의 테스트 이름이 모두 그 실행의 PASSED 목록에 있다. 최종 리뷰 수정 뒤 다시 돌린 전체 실행(세션 `t15a`, 같은 기준 run 세션 파일)도 903 passed, 0 failed이고 표의 테스트 이름이 모두 PASSED 목록에 있다.
+
+개정(2026-11-29, Lightsail 게시 중단): 이 명세에 Lightsail만을 위한 REQ는 없어 폐기한 번호가 없다. REQ-098, 100, 139의 수용기준에서 Lightsail(dash) 부분을 뺐고, REQ-100의 Lightsail 원격 정리 테스트 9개를 매트릭스에서 지우고 `test_req100_delete_prefix_guard_and_lightsail_degraded`를 `test_req100_delete_prefix_guard_in_index_publication`으로 바꿨다. 고친 REQ-098, 100의 테스트는 2026-11-29 전체 실행에서 passed다. REQ-139는 운영 기준 run 세션이 있어야 돌아 이번에는 확인하지 못했다(세션 파일 없음). 새 REQ(320~322)는 PoC 요구사항명세에 있다.
 
 ## 3. PoC 요구사항과 테스트의 개정
 
