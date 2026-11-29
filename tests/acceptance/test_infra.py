@@ -5,7 +5,6 @@ from pathlib import Path
 import pytest
 import yaml
 
-import helpers
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 PUBLIC_VALUES_FILE = Path(__file__).with_name("public-values.yaml")
@@ -303,7 +302,7 @@ def test_req074_apply_sigterm_dns_rollback_only_after_server_restore(tmp_path):
     assert events.read_text().split() == ["CREATE", "stage-start", "restore-start", "restore-done", "DELETE"]
 
 
-# --- 실제 서버 (REQ-055, REQ-052, REQ-074 live) --------------------------------------------
+# --- 실제 서버 (REQ-055, REQ-052) --------------------------------------------
 def _ssh(local_env: dict, command: str) -> str:
     result = subprocess.run(
         ["ssh", "-i", local_env["TD_SSH_KEY_PATH"], "-o", "BatchMode=yes", "-o", "ConnectTimeout=20",
@@ -324,17 +323,6 @@ def _get(url: str, retry_seconds: int = 120) -> tuple[int, bytes]:
         if time.monotonic() > deadline:
             pytest.fail(f"{url.split('//')[1].split('/')[0].split('.')[0]} 요청 실패: {type(last).__name__}", pytrace=False)
         time.sleep(5)
-
-
-def test_req074_dash_site_live(local_env):
-    """REQ-074: https://dash.<domain>/ 가 서버 디렉터리(/srv/dashboard)를 HTTPS 200으로 서빙한다.
-
-    로컬 리졸버가 NXDOMAIN을 캐시했으면 Route53 권한 응답 IP로 연결한다(TLS 검증은 호스트 이름 기준)."""
-    domain = local_env["TD_DOMAIN"]
-    status, _ = helpers.https_get(f"dash.{domain}", domain)
-    assert status == 200
-    assert "/srv/dashboard" in _ssh(local_env, "cat ~/sonarqube/docker-compose.yml")
-    assert _ssh(local_env, "stat -c %U /srv/dashboard").strip() == "ubuntu"
 
 
 def test_req055_arc_repo_synced(local_env):

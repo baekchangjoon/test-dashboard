@@ -662,7 +662,7 @@ def publish_fakes(tmp_path: Path, repos: dict[str, dict], *, sonar: dict | None 
     저장소의 Sonar 게이트·측정값 응답을 늦춘다(수집이 도는 중에 신호·잠금을 끼우는 테스트용).
 
     `.env`: `TD_GH_BIN`(가짜 gh), `TD_SONAR_URL_OVERRIDE`(가짜 Sonar, 접두 실행에서만 먹는다), `PATH`(가짜 ssh를 앞에).
-    가짜 ssh는 `psql` 명령(Sonar 토큰 DB)만 흉내 내고 나머지는 실제 ssh로 넘기므로 Lightsail rsync와 삭제는 실제로 돈다.
+    가짜 ssh는 `psql` 명령(Sonar 토큰 DB)만 흉내 내고 나머지는 실제 ssh로 넘긴다(게시기 자체는 2026-11-29부터 ssh를 쓰지 않는다).
     가짜 Sonar 서버는 stop_publish_fakes()가 멈춘다(테스트 모듈의 autouse fixture가 부른다)."""
     from fake_sonar import start_fake_sonar
     tmp_path = Path(tmp_path)
@@ -926,7 +926,7 @@ def proj(proj_dir) -> Iterator[str]:
 
 
 def run_fake_publication(run_dir: Path) -> dict:
-    """test_unit_publish.py의 exec_env와 같은 방식(helpers.FakeS3, 가짜 ssh·rsync, 정상 CloudFront)으로 Publication.execute를 돌린다."""
+    """test_unit_publish.py의 exec_env와 같은 방식(helpers.FakeS3, ssh·rsync 덫, 정상 CloudFront)으로 Publication.execute를 돌린다."""
     import signal
     from helpers import FakeS3
     from td import publish
@@ -944,8 +944,8 @@ def run_fake_publication(run_dir: Path) -> dict:
         {"outputs": {"bucket": {"value": "td-reports-test"}, "distribution_id": {"value": "DIST"}}}))
     bin_dir = scratch / "bin"
     bin_dir.mkdir()
-    for name, body in (("ssh", 'case "${@: -1}" in *find*) exit 0;; esac\necho 99999999999'), ("rsync", "exit 0")):
-        (bin_dir / name).write_text(f"#!/usr/bin/env bash\n{body}\n")
+    for name in ("ssh", "rsync"):  # 게시기는 원격 서버에 닿지 않는다: 부르면 실패한다
+        (bin_dir / name).write_text("#!/usr/bin/env bash\nexit 99\n")
         (bin_dir / name).chmod(0o755)
     saved_signals = {sig: signal.getsignal(sig) for sig in (signal.SIGINT, signal.SIGTERM)}
     saved_path = os.environ["PATH"]

@@ -1,9 +1,12 @@
-"""S13 게시: S3(원본) 업로드, 잠금, 인덱스 재생성, CloudFront 무효화, Lightsail 미러, publish-log.
+"""S13 게시: S3(원본) 업로드, 잠금, 인덱스 재생성, CloudFront 무효화, publish-log.
 
 설계 §13.1, §13.9 참조. 구성
   10a  manifest, 조건부 업로드(`If-None-Match: *`), 검증, `_COMPLETE`
   10b  잠금(`<prefix>locks/publish`)
-  10c  미러 동기화, 무효화, rsync, 상태 규칙, publish-log, 오케스트레이션
+  10c  미러 동기화(게시 접두 범위), 무효화, 상태 규칙, publish-log, 오케스트레이션
+
+게시 대상은 S3 + CloudFront(reports 호스트) 하나다. Lightsail(dash 호스트) 게시는 2026-11-29에 중단했다
+(서버에 접속하지 않는다. 기존 dash 사이트는 마지막 게시 상태로 남아 있다).
 
 S3 클라이언트는 인자로 받아(boto3 호환 객체) 단위 테스트에서 메모리 구현으로 바꿀 수 있다.
 """
@@ -89,6 +92,14 @@ def _file_digests(path: Path) -> tuple[int, str, str]:
     return size, md5.hexdigest(), sha256.hexdigest()
 
 
+def progress(message: str) -> None:
+    """긴 게시가 조용하지 않게 진행 상황 한 줄을 표준 오류에 낸다(값에 버킷 이름·식별자를 넣지 않는다)."""
+    print(f"[td] 게시: {message}", file=sys.stderr, flush=True)
+
+
+PROGRESS_EVERY = 200  # 업로드·다운로드를 이 개수마다 한 줄씩 알린다
+
+
 # --- 10a: manifest --------------------------------------------------------------------------
 @dataclass(frozen=True)
 class ManifestEntry:
@@ -152,6 +163,7 @@ def upload_run(s3, bucket: str, manifest: Manifest, inject: Callable[[str], None
     started = time.monotonic()
     total = len(manifest.entries)
     middle = max(1, total // 2)
+    progress(f"run 업로드 시작: 객체 {total}개, {manifest.total_bytes / 1024 ** 2:.1f}MB")
     for index, (rel, entry) in enumerate(manifest.entries.items(), start=1):
         if deadline is not None and time.monotonic() > deadline:
             raise PublishError("timeout:s3 upload")
@@ -167,6 +179,8 @@ def upload_run(s3, bucket: str, manifest: Manifest, inject: Callable[[str], None
             if not _remote_matches(s3, bucket, key, entry):
                 raise ContentConflict(f"이미 게시된 객체와 내용이 다르다: {rel}") from exc
             stats.skipped += 1
+        if index % PROGRESS_EVERY == 0 and index < total:
+            progress(f"run 업로드 중: {index}/{total}")
         if pause:
             time.sleep(pause)
         if inject is not None:
@@ -175,6 +189,7 @@ def upload_run(s3, bucket: str, manifest: Manifest, inject: Callable[[str], None
             if index == middle:
                 inject("upload-mid")
     stats.seconds = time.monotonic() - started
+    progress(f"run 업로드 끝: 올림 {stats.uploaded}, 이미 있음 {stats.skipped}, {stats.seconds:.1f}초")
     return stats
 
 
@@ -347,14 +362,14 @@ def force_unlock(s3, bucket: str, prefix: str, attempt_id: str) -> str:
 
 
 # =====================================================================================
-# 10c: 미러 동기화, 무효화, Lightsail, 상태 규칙, publish-log, 오케스트레이션
+# 10c: 미러 동기화(게시 접두 범위), 무효화, 상태 규칙, publish-log, 오케스트레이션
 # =====================================================================================
 GIB = 1024 ** 3
 MIRROR_MARKER = ".td-site-mirror"
-DASH_DIR = "/srv/dashboard/"
-RSYNC_TIMEOUT = 1800
 S3_TIMEOUT = 1800
-SSH_TIMEOUT = 120
+TEST_ROOT = "_test/"
+# 인덱스 재생성이 접두 밖에서 읽는 유일한 것: `_test/index.html`(테스트 접두 목록)을 그리려고 보는 `_test/<접두>/suts.json`
+_TEST_LISTING_KEY = re.compile(r"_test/[^/]+/suts\.json")
 
 
 @dataclass
@@ -377,6 +392,26 @@ def _file_md5(path: Path) -> str:
     return _file_digests(path)[1]
 
 
+def in_mirror_scope(key: str, prefix: str) -> bool:
+    """키가 이번 게시의 미러 범위 안인가. 범위 = 게시 접두 아래 전체(운영 루트 `""`는 `_test/` 아래를 뺀 전체)
+    + 모든 `_test/<접두>/suts.json`(인덱스 재생성이 `_test/index.html`의 테스트 접두 목록을 그릴 때 읽는다)."""
+    if _TEST_LISTING_KEY.fullmatch(key):
+        return True
+    if prefix == "":
+        return not key.startswith(TEST_ROOT)
+    return key.startswith(prefix)
+
+
+def mirror_listing_prefixes(prefix: str) -> list[str]:
+    """범위의 키를 빠짐없이 얻는 S3 나열 접두(겹치지 않게). 운영 루트는 버킷 전체를 나열해 거르고,
+    `_test/` 아래 접두는 `_test/` 하나로 접두와 목록 파일을 함께 얻는다."""
+    if prefix == "":
+        return [""]
+    if prefix.startswith(TEST_ROOT):
+        return [TEST_ROOT]
+    return [prefix, TEST_ROOT]
+
+
 def safe_local_path(mirror_dir, key: str) -> Path | None:
     """원격 키를 미러 안의 로컬 경로로 바꾼다. 절대 경로, 역슬래시, '.'/'..' 구간, 빈 구간, 미러 밖으로 풀리는 키는 None(경로 순회 방어)."""
     if not key or key.startswith("/") or "\\" in key or "\x00" in key:
@@ -390,8 +425,9 @@ def safe_local_path(mirror_dir, key: str) -> Path | None:
 
 @contextlib.contextmanager
 def mirror_lock(work_dir):
-    """미러(work/site-mirror)와 Lightsail /srv/dashboard는 접두와 무관하게 하나라서, 미러 동기화부터 rsync까지를
-    로컬 flock 하나로 직렬화한다(접두별 S3 잠금과 별개). 다른 게시가 끝날 때까지 기다린다.
+    """미러(work/site-mirror)는 접두와 무관하게 하나이고, 접두가 달라도 `_test/index.html`·`_test/static/`·
+    `_test/<접두>/suts.json`은 함께 쓴다. 그래서 미러 동기화부터 인덱스 업로드와 기록까지를 로컬 flock 하나로 직렬화한다
+    (접두별 S3 잠금과 별개). 다른 게시가 끝날 때까지 기다린다.
     잠금 파일은 미러의 실제 위치 옆에 둔다: 테스트 run처럼 TD_WORK_DIR은 따로이고 `site-mirror`만 심볼릭 링크로
     공유하면, work_dir 기준 잠금은 서로를 막지 못해 두 sync_mirror가 같은 `.part`를 받다 한쪽이 깨진다."""
     work_dir = Path(work_dir)
@@ -406,46 +442,78 @@ def mirror_lock(work_dir):
             fcntl.flock(handle, fcntl.LOCK_UN)
 
 
-def sync_mirror(s3, bucket: str, mirror_dir) -> MirrorStats:
-    """S3 버킷 전체(운영 + `_test/`, 잠금 제외)를 mirror_dir에 맞춘다(S3가 원본). run 객체는 있으면 건너뛰고,
-    그 밖의 파일은 ETag(단일 PUT은 md5)나 크기가 다르면 받는다. S3에 없는 로컬 파일은 지운다(마커가 있는 미러만)."""
+def _scope_label(prefix: str) -> str:
+    return f"접두 '{prefix}'" if prefix else "운영 루트(_test/ 제외)"
+
+
+def _prune_scope(mirror: Path, prefix: str, keep: set[Path]) -> int:
+    """범위 안에 있으면서 S3에 없는 로컬 파일만 지운다(마커가 있는 미러만). 범위 밖 파일과 디렉터리는 건드리지 않는다.
+    범위 안에서 비게 된 디렉터리는 지우되 접두 디렉터리 자체와 그 위는 남긴다."""
+    pruned = 0
+    root = mirror / prefix if prefix else mirror
+    candidates: list[Path] = []
+    if root.is_dir():
+        candidates.extend(p for p in root.rglob("*") if p.is_file())
+    test_dir = mirror / TEST_ROOT.rstrip("/")
+    if test_dir.is_dir():
+        candidates.extend(p / "suts.json" for p in test_dir.iterdir() if (p / "suts.json").is_file())
+    for path in sorted(set(candidates), reverse=True):
+        rel = path.relative_to(mirror).as_posix()
+        if path.name == MIRROR_MARKER or path in keep or not in_mirror_scope(rel, prefix):
+            continue
+        path.unlink()
+        pruned += 1
+    if root.is_dir():
+        for directory in sorted((p for p in root.rglob("*") if p.is_dir()), reverse=True):
+            rel = directory.relative_to(mirror).as_posix() + "/"
+            if in_mirror_scope(rel, prefix) and not any(directory.iterdir()):
+                directory.rmdir()
+    return pruned
+
+
+def sync_mirror(s3, bucket: str, mirror_dir, prefix: str = "") -> MirrorStats:
+    """S3의 미러 범위(in_mirror_scope: 게시 접두 아래, 운영 루트는 `_test/` 제외, 그리고 `_test/*/suts.json`, 잠금 제외)를
+    mirror_dir에 맞춘다(S3가 원본). run 객체는 있으면 건너뛰고, 그 밖의 파일은 ETag(단일 PUT은 md5)나 크기가 다르면 받는다.
+    범위 안에서 S3에 없는 로컬 파일은 지운다(마커가 있는 미러만). 범위 밖 로컬 파일은 받지도 지우지도 않는다.
+    S3에서는 아무것도 지우지 않는다."""
     mirror = Path(mirror_dir).resolve()  # 한 번만 resolve해 다운로드 대상과 prune 순회가 같은 경로 표기를 쓴다
     fresh = not mirror.exists() or not any(mirror.iterdir())
     mirror.mkdir(parents=True, exist_ok=True)
     if fresh:
-        (mirror / MIRROR_MARKER).write_text("test-dashboard site mirror: S3 bucket mirror, files not in S3 are pruned\n")
+        (mirror / MIRROR_MARKER).write_text("test-dashboard site mirror: S3 mirror of the publish scope, files not in S3 are pruned\n")
     stats = MirrorStats()
     keep: set[Path] = set()
-    for page in s3.get_paginator("list_objects_v2").paginate(Bucket=bucket):
-        for obj in page.get("Contents", []):
-            key = obj["Key"]
-            if key.endswith("/") or _is_lock_key(key):
-                continue
-            target = safe_local_path(mirror, key)
-            if target is None:
-                print(f"[td] 미러: 안전하지 않은 S3 키를 건너뛴다: {key!r}", file=sys.stderr)
-                stats.skipped += 1
-                continue
-            keep.add(target)
-            size, etag = int(obj["Size"]), _etag(obj.get("ETag"))
-            if target.is_file() and target.stat().st_size == size:
-                if _is_run_key(key) or "-" in etag or _file_md5(target) == etag:
+    started = time.monotonic()
+    progress(f"미러 동기화 시작: {_scope_label(prefix)}")
+    for listing in mirror_listing_prefixes(prefix):
+        for page in s3.get_paginator("list_objects_v2").paginate(Bucket=bucket, Prefix=listing):
+            for obj in page.get("Contents", []):
+                key = obj["Key"]
+                if key.endswith("/") or _is_lock_key(key) or not in_mirror_scope(key, prefix):
+                    continue
+                target = safe_local_path(mirror, key)
+                if target is None:
+                    print(f"[td] 미러: 안전하지 않은 S3 키를 건너뛴다: {key!r}", file=sys.stderr)
                     stats.skipped += 1
                     continue
-            target.parent.mkdir(parents=True, exist_ok=True)
-            partial = target.with_name(target.name + ".part")
-            with partial.open("wb") as handle:
-                shutil.copyfileobj(s3.get_object(Bucket=bucket, Key=key)["Body"], handle)
-            os.replace(partial, target)
-            stats.downloaded += 1
+                keep.add(target)
+                size, etag = int(obj["Size"]), _etag(obj.get("ETag"))
+                if target.is_file() and target.stat().st_size == size:
+                    if _is_run_key(key) or "-" in etag or _file_md5(target) == etag:
+                        stats.skipped += 1
+                        continue
+                target.parent.mkdir(parents=True, exist_ok=True)
+                partial = target.with_name(target.name + ".part")
+                with partial.open("wb") as handle:
+                    shutil.copyfileobj(s3.get_object(Bucket=bucket, Key=key)["Body"], handle)
+                os.replace(partial, target)
+                stats.downloaded += 1
+                if stats.downloaded % PROGRESS_EVERY == 0:
+                    progress(f"미러 동기화 중: 받음 {stats.downloaded}, 그대로 {stats.skipped}")
     if (mirror / MIRROR_MARKER).exists():
-        for path in sorted((p for p in mirror.rglob("*") if p.is_file()), reverse=True):
-            if path not in keep and path.name != MIRROR_MARKER:
-                path.unlink()
-                stats.pruned += 1
-        for directory in sorted((p for p in mirror.rglob("*") if p.is_dir()), reverse=True):
-            if not any(directory.iterdir()):
-                directory.rmdir()
+        stats.pruned = _prune_scope(mirror, prefix, keep)
+    progress(f"미러 동기화 끝: 받음 {stats.downloaded}, 그대로 {stats.skipped}, 지움 {stats.pruned}, "
+             f"{time.monotonic() - started:.1f}초")
     return stats
 
 
@@ -515,19 +583,6 @@ def delete_prefix(s3, bucket: str, site_prefix: str, key_prefix: str) -> int:
     return len(keys)
 
 
-def lightsail_list_command(prefix: str) -> str:
-    """Lightsail `/srv/dashboard/<접두>projects/` 바로 아래 디렉터리를 NUL로 구분해 나열하는 읽기 전용 원격 명령.
-    디렉터리가 없으면 아무것도 내지 않고 성공한다."""
-    return (f"d='{DASH_DIR}{_checked_prefix(prefix)}projects'; "
-            "if [ -d \"$d\" ]; then find \"$d\" -mindepth 1 -maxdepth 1 -type d -print0; fi")
-
-
-def lightsail_remove_command(prefix: str, name: str) -> str:
-    """Lightsail에서 과제 디렉터리 하나만 지우는 원격 명령. 확인한 접두와 설정 문법의 이름으로만 만들고, 경로는 작은따옴표로
-    묶는다(허용 문자에 따옴표·공백·`$`가 없다). 경로는 항상 `/srv/dashboard/<접두>projects/<이름>`이다."""
-    return f"rm -rf -- '{DASH_DIR}{_checked_prefix(prefix)}projects/{_checked_project_name(name)}'"
-
-
 def invalidation_paths(mirror_dir, written, prefix: str, sut: str, run_id: str, include_log: bool = True) -> list[str]:
     """무효화 경로: 재생성한 인덱스 파일(디렉터리형 `/dir/`도), hosting.json/html(있으면), publish-log.
     `<prefix>projects/` 아래 파일은 `/<prefix>projects/*` 한 경로로 묶는다(설계 §6.4). 그 밖에 중간 와일드카드는 쓰지 않는다."""
@@ -561,66 +616,24 @@ def check_free_space(label: str, free_bytes: int, minimum_bytes: int) -> None:
         raise PublishError(f"{label} 디스크 여유가 부족하다: {free_bytes / GIB:.1f}GB 남음 < 최소 {minimum_bytes / GIB:.1f}GB")
 
 
-# --- Lightsail -------------------------------------------------------------------------------
-def _ssh_opts(key_path: str) -> list[str]:
-    return ["-i", key_path, "-o", "BatchMode=yes", "-o", "ConnectTimeout=20", "-o", "LogLevel=ERROR"]
-
-
-def ssh_output(target: str, key_path: str, remote_cmd: str, timeout: float = SSH_TIMEOUT) -> str:
-    try:
-        done = subprocess.run(["ssh", *_ssh_opts(key_path), target, remote_cmd], capture_output=True, text=True, timeout=timeout)
-    except subprocess.TimeoutExpired as exc:
-        raise PublishError("timeout:ssh") from exc
-    except OSError as exc:
-        raise PublishError(f"ssh 실행 실패: {exc}") from exc
-    if done.returncode != 0:
-        raise PublishError(f"ssh 종료 코드 {done.returncode}: {done.stderr.strip()[-200:]}")
-    return done.stdout
-
-
-def server_free_bytes(target: str, key_path: str) -> int:
-    return int(ssh_output(target, key_path, f"df -Pk {DASH_DIR} | awk 'NR==2{{print $4}}'").strip()) * 1024
-
-
-def server_mem_available_mb(target: str, key_path: str) -> int:
-    """`free -m`의 available(MB). 호스팅 비교와 REQ-052가 보는 값이다."""
-    return int(ssh_output(target, key_path, "free -m | awk '/^Mem:/{print $7}'").strip())
-
-
-def rsync_lightsail(mirror_dir, target: str, key_path: str, timeout: float = RSYNC_TIMEOUT, runs: bool = True) -> None:
-    """로컬 미러를 Lightsail `/srv/dashboard/`로 올린다(`--delete` 없음).
-    1) run 디렉터리 등 새 파일: `--ignore-existing`(불변 run은 덮어쓰지 않는다)  2) 인덱스 파일: `runs/`를 빼고 덮어쓴다.
-    인덱스를 마지막에 올려 인덱스가 아직 없는 run을 가리키지 않게 한다. runs=False면 2)만 한다."""
-    from td.proc import TIMEOUT_EXIT, run_with_timeout
-    base = ["rsync", "-rltz", "--exclude=.*", "--exclude=locks/", "-e", "ssh " + " ".join(_ssh_opts(key_path))]
-    destination = f"{target}:{DASH_DIR}"
-    source = f"{Path(mirror_dir)}/"
-    passes = ([["--ignore-existing"]] if runs else []) + [["--exclude=runs/"]]
-    for extra in passes:
-        code = run_with_timeout(timeout, [*base, *extra, source, destination], reraise=True)
-        if code == TIMEOUT_EXIT:
-            raise PublishError(f"timeout:rsync (>{timeout:g}s)")
-        if code != 0:
-            raise PublishError(f"rsync 종료 코드 {code}")
-
-
 # --- 상태 규칙과 publish-log -----------------------------------------------------------------
-_TIMINGS: dict = {"uploadSeconds": None, "rsyncSeconds": None, "memBeforeMb": None, "memAfterMb": None}
+_TIMINGS: dict = {"uploadSeconds": None}
 
 
 def timings() -> dict:
-    """가장 최근 게시의 `{uploadSeconds(S3), rsyncSeconds(Lightsail), memBeforeMb(게시 전 서버 available MB), memAfterMb}`."""
+    """가장 최근 게시의 `{uploadSeconds(S3)}`. 2026-11-29 이전 결과에 있던 rsyncSeconds·memBeforeMb·memAfterMb(Lightsail)는
+    새 결과에 쓰지 않는다(옛 publish-log를 읽는 화면은 키를 가리지 않고 그대로 보여 준다)."""
     return dict(_TIMINGS)
 
 
 def overall_status(hosts: dict) -> tuple[str, str | None]:
-    """설계 §13.9: S3(인덱스 포함)가 실패하면 failed, S3는 성공이고 CloudFront나 Lightsail이 실패하면 degraded.
-    render(공통 띠를 넣지 못한 리포트, 설계 §5.5), collect(인덱스 단계의 수집, 화면 재설계 §6.4)와 hosting(비교 측정)의
+    """설계 §13.9: S3(인덱스 포함)가 실패하면 failed, S3는 성공이고 CloudFront가 실패하면 degraded.
+    render(공통 띠를 넣지 못한 리포트, 설계 §5.5), collect(인덱스 단계의 수집, 화면 재설계 §6.4)와 hosting(호스팅 측정)의
     실패도 degraded다."""
     if hosts["s3"]["status"] != "passed":
         return "failed", f"s3: {hosts['s3'].get('reason') or hosts['s3']['status']}"
-    problems = [f"{name}: {hosts[name].get('reason') or 'failed'}" for name in ("render", "collect", "cloudfront", "lightsail", "hosting")
-                if hosts.get(name, {}).get("status") == "failed"]  # hosting: TTFB 성공 표본 부족 등 비교 측정 실패
+    problems = [f"{name}: {hosts[name].get('reason') or 'failed'}" for name in ("render", "collect", "cloudfront", "hosting")
+                if hosts.get(name, {}).get("status") == "failed"]  # hosting: TTFB 성공 표본 부족 등 측정 실패
     return ("degraded", "; ".join(problems)) if problems else ("passed", None)
 
 
@@ -722,7 +735,7 @@ def hosting_default_qualitative() -> Path:
     return hosting.QUALITATIVE_PATH
 
 
-def _measure_both(url: str, connect_ip: str | None) -> tuple:
+def _measure_host(url: str, connect_ip: str | None) -> tuple:
     from td import hosting
     return hosting.measure(url, connect_ip=connect_ip), hosting.measure_home(url, connect_ip=connect_ip)
 
@@ -814,7 +827,6 @@ class IndexOutcome:
     collect_status: str           # ok | degraded
     collect_reasons: list[str]    # 이름 없는 사유(개수만)
     deleted: list[str]            # 지운 과제 이름. 게시 기록에 쓰지 않는다
-    keep: frozenset[str]          # 남길 과제 이름(설정·암묵 과제 - 이번 제외). Lightsail 정리가 같은 집합을 쓴다
     collect_seconds: float = 0.0  # 수집에 든 시간(S3 업로드 시간에서 뺀다)
 
 
@@ -850,12 +862,12 @@ def _projects_to_delete(base: Path, keep: frozenset[str], excluded: list[str]) -
 
 def publish_index(s3, bucket: str, mirror: Path, prefix: str, env: dict) -> IndexOutcome:
     """게시의 인덱스 단계(S13과 인덱스 전용 게시가 같이 쓴다). 접두 잠금과 미러 잠금은 호출자가 잡는다.
-    1) 미러 동기화 2) 수집 3) 지울 과제를 정하고 미러에서 지움 4) 재생성 5) S3에서 지움 6) 업로드(no-cache, 누출 게이트)."""
+    1) 미러 동기화(접두 범위) 2) 수집 3) 지울 과제를 정하고 미러에서 지움 4) 재생성 5) S3에서 지움 6) 업로드(no-cache, 누출 게이트)."""
     from td import dashboard_config
     from td.site import index
     mirror = Path(mirror)
     base = mirror / prefix if prefix else mirror
-    sync_mirror(s3, bucket, mirror)
+    sync_mirror(s3, bucket, mirror, prefix)
     cfg = dashboard_config.resolve(env, Path(env.get("TD_ROOT") or REPO_ROOT), site_prefix=prefix)
     if prefix == "" and cfg.path is None:
         # 운영 루트를 설정 파일 없는(빈) 설정으로 정리하면 설정의 과제 디렉터리가 모두 지워진다. 어떤 삭제보다 먼저 멈춘다.
@@ -863,6 +875,8 @@ def publish_index(s3, bucket: str, mirror: Path, prefix: str, env: dict) -> Inde
     collect_started = time.monotonic()
     collected = run_collect(env, cfg, base)
     collect_seconds = time.monotonic() - collect_started
+    if any(project.repo for project in cfg.projects):
+        progress(f"수집 끝: {collected['status']}, {collect_seconds:.1f}초")
     excluded = [name for name in collected["excluded"] if dashboard_config.NAME_PATTERN.fullmatch(name)]
     keep = _keep_names(base, cfg, excluded)
     deleted = _projects_to_delete(base, keep, excluded)
@@ -884,7 +898,8 @@ def publish_index(s3, bucket: str, mirror: Path, prefix: str, env: dict) -> Inde
             collected_files.append(target)
     uploads = [*written, *collected_files]
     upload_files(s3, bucket, mirror, uploads, env)
-    return IndexOutcome(uploads, collected["status"], list(collected["reasons"]), deleted, keep, collect_seconds)
+    progress(f"인덱스 업로드 끝: 파일 {len(uploads)}개, 지운 과제 {len(deleted)}개")
+    return IndexOutcome(uploads, collected["status"], list(collected["reasons"]), deleted, collect_seconds)
 
 
 # --- 오케스트레이션 -----------------------------------------------------------------------------
@@ -905,24 +920,15 @@ class Publication:
         self.lock: Lock | None = None
         self.attempt_id = uuid.uuid4().hex[:12]
         self.hosts: dict = {"s3": {"status": "failed", "reason": "not reached"},
-                            "cloudfront": {"status": "skipped", "reason": "not reached"},
-                            "lightsail": {"status": "skipped", "reason": "not reached"}}
+                            "cloudfront": {"status": "skipped", "reason": "not reached"}}
         self.size_bytes = 0
         self.upload_seconds = 0.0
-        self.rsync_seconds: float | None = None
-        self.mem_before: int | None = None
-        self.mem_after: int | None = None
         self.sealed_before = False  # 이번 시도 전에 이미 _COMPLETE가 있었다
-        key, ip = env.get("TD_SSH_KEY_PATH"), env.get("TD_LIGHTSAIL_IP")
-        self.ssh_target = f"ubuntu@{ip}" if ip else None
-        self.ssh_key = key
         self.min_free = int(float(env.get("TD_MIN_FREE_GB", "2")) * GIB)
-        self.lightsail_preflight_error: str | None = None
         self.render_warnings: list[dict] = []  # 렌더 기록(render.json)의 navMissing: 공통 띠를 넣지 못한 리포트
         # 테스트 전용: 객체마다 잠깐 멈춰 SIGINT/SIGKILL을 끼워 넣는다(운영 실행은 TD_SITE_PREFIX가 없어 무시된다).
         self.pause = float(env.get("TD_PUBLISH_PAUSE_SEC", "0") or 0) if env.get("TD_SITE_PREFIX") else 0.0
-        self.index_outcome: IndexOutcome | None = None  # 인덱스 단계 결과(지운 과제는 Lightsail 단계가 쓴다)
-        self.rsync_runs = True                          # Lightsail에 run 디렉터리도 싣는다(인덱스 전용 게시는 False)
+        self.index_outcome: IndexOutcome | None = None  # 인덱스 단계 결과(지운 과제는 무효화 경로에 쓴다)
         self.caller_reference = run_id                  # CloudFront 무효화의 CallerReference 머리
 
     def inject(self, point: str) -> None:
@@ -930,25 +936,14 @@ class Publication:
             raise InjectedFailure(f"injected failure (TD_FAIL_STAGE=S13:{point})")
 
     def result(self, status: str, reason: str | None) -> dict:
-        timing = {"uploadSeconds": round(self.upload_seconds, 2),
-                  "rsyncSeconds": None if self.rsync_seconds is None else round(self.rsync_seconds, 2),
-                  "memBeforeMb": self.mem_before, "memAfterMb": self.mem_after}
+        timing = {"uploadSeconds": round(self.upload_seconds, 2)}
         return build_result(status, reason, self.hosts, timing, self.size_bytes)
 
     # -- 단계 ----------------------------------------------------------------------------------
     def preflight(self) -> None:
+        """로컬 디스크 여유만 본다(원격 서버 점검은 없다: 게시 대상은 S3 + CloudFront뿐이다)."""
         self.mirror.parent.mkdir(parents=True, exist_ok=True)
         check_free_space("로컬", shutil.disk_usage(self.mirror.parent).free, self.min_free)
-        if not (self.ssh_target and self.ssh_key):
-            self.lightsail_preflight_error = "TD_LIGHTSAIL_IP/TD_SSH_KEY_PATH가 설정돼 있지 않다"
-            return
-        try:
-            self.mem_before = server_mem_available_mb(self.ssh_target, self.ssh_key)
-            free = server_free_bytes(self.ssh_target, self.ssh_key)
-        except (PublishError, ValueError) as exc:
-            self.lightsail_preflight_error = f"서버 사전 점검 실패: {exc}"  # 서버에 닿지 않는 것은 Lightsail만의 실패(degraded)
-            return
-        check_free_space("Lightsail 서버", free, self.min_free)  # 닿는데 모자라면 rsync 전에 S13 failed
 
     def render(self) -> Manifest:
         from td.site import pages
@@ -975,6 +970,7 @@ class Publication:
             if problems:
                 raise ContentConflict("이미 게시된 run과 내용이 다르다(업로드하지 않음): " + "; ".join(problems[:5]))
             stats = UploadStats(0, len(manifest.entries), 0.0)
+            progress(f"이미 봉인된 run: 업로드 없이 검증만 했다(객체 {len(manifest.entries)}개)")
         else:
             stats = upload_run(self.s3, self.bucket, manifest, inject=self.inject, pause=self.pause,
                                deadline=time.monotonic() + S3_TIMEOUT)
@@ -1007,67 +1003,9 @@ class Publication:
                 paths = list(dict.fromkeys([*paths, f"/{self.prefix}projects/*"]))  # 지운 과제 페이지도 캐시에서 뺀다
             invalidation = invalidate(self.cf, self.distribution_id, paths, self.caller_reference)
             self.hosts["cloudfront"] = {"status": "passed", "invalidationId": invalidation, "paths": len(paths)}
+            progress(f"CloudFront 무효화 요청: 경로 {len(paths)}개")
         except Exception as exc:  # noqa: BLE001 - 무효화 실패는 degraded(인덱스는 no-cache라 곧 갱신된다)
             self.hosts["cloudfront"] = {"status": "failed", "reason": f"invalidation: {type(exc).__name__}: {exc_text(exc, 200, self.env)}"}
-
-    def _prune_lightsail_projects(self) -> str | None:
-        """Lightsail `/srv/dashboard/<접두>projects/` 바로 아래를 원격에서 나열하고, 이름 문법에 맞으면서 남길 과제(IndexOutcome.keep)가
-        아닌 디렉터리를 하나씩 지운다. 매 게시 원격 목록에서 정하므로, 앞선 게시가 지우지 못한 디렉터리도 다음 게시가 다시 지운다.
-        남길 집합을 정하지 못했으면(인덱스 단계 전 실패) 아무것도 지우지 않는다.
-        문법에 맞지 않는 이름은 건드리지 않고 개수만 담은 경고 문장을 돌려준다. 나열·삭제 실패는 개수만 담은 PublishError
-        (원격 오류 문구에는 경로, 곧 과제 이름이 들어 있어 게시 기록에 쓰지 않고 표준 오류에만 낸다)."""
-        from td.dashboard_config import NAME_PATTERN
-        if self.index_outcome is None:
-            return None
-        directory = f"{DASH_DIR}{self.prefix}projects"
-        try:
-            listing = ssh_output(self.ssh_target, self.ssh_key, lightsail_list_command(self.prefix))
-        except PublishError as exc:
-            print(f"[td] Lightsail 과제 목록 조회 실패: {exc}", file=sys.stderr)
-            raise PublishError("Lightsail 과제 목록 조회 실패") from None
-        unsafe, failures = 0, 0
-        for entry in (item for item in listing.split("\0") if item):
-            name = entry[len(directory) + 1:] if entry.startswith(directory + "/") else None
-            if name is None or not NAME_PATTERN.fullmatch(name):
-                unsafe += 1
-                continue
-            if name in self.index_outcome.keep:
-                continue
-            try:
-                ssh_output(self.ssh_target, self.ssh_key, lightsail_remove_command(self.prefix, name))
-            except PublishError as exc:
-                failures += 1
-                print(f"[td] Lightsail 과제 디렉터리 삭제 실패({name}): {exc}", file=sys.stderr)
-        if failures:
-            raise PublishError(f"Lightsail 과제 디렉터리 삭제 실패 {failures}개")
-        if unsafe:
-            print(f"[td] Lightsail: 이름 문법에 맞지 않는 과제 디렉터리 {unsafe}개는 건드리지 않았다", file=sys.stderr)
-            return f"이름 문법에 맞지 않는 과제 디렉터리 {unsafe}개는 건드리지 않았다"
-        return None
-
-    def lightsail_phase(self) -> None:
-        prune_error: PublishError | None = None
-        warning: str | None = None
-        try:
-            self.inject("lightsail")
-            if self.lightsail_preflight_error:
-                raise PublishError(self.lightsail_preflight_error)
-            try:
-                warning = self._prune_lightsail_projects()
-            except PublishError as exc:
-                prune_error = exc  # 정리가 실패해도 나머지 파일은 싣는다(다음 게시가 원격 목록에서 다시 지운다)
-            rsync_started = time.monotonic()
-            rsync_lightsail(self.mirror, self.ssh_target, self.ssh_key, RSYNC_TIMEOUT, runs=self.rsync_runs)
-            self.rsync_seconds = time.monotonic() - rsync_started
-            try:
-                self.mem_after = server_mem_available_mb(self.ssh_target, self.ssh_key)
-            except (PublishError, ValueError):
-                self.mem_after = None  # 메모리 측정 실패는 게시 실패가 아니다
-            if prune_error is not None:
-                raise prune_error
-            self.hosts["lightsail"] = {"status": "passed", **({"warning": warning} if warning else {})}
-        except (PublishError, OSError) as exc:
-            self.hosts["lightsail"] = {"status": "failed", "reason": exc_text(exc, 300, self.env)}
 
     def _qualitative_path(self) -> Path:
         candidate = Path(self.env.get("TD_ROOT", ".")) / "infra" / "hosting-qualitative.yaml"
@@ -1095,8 +1033,8 @@ class Publication:
                                         "reason": f"{previous}; {problem}" if previous else problem}
 
     def hosting_phase(self) -> None:
-        """게시 직후 두 호스트의 TTFB·홈 전송을 재고 hosting.json/hosting.html을 접두 루트에 올린다(no-cache, 명시 무효화).
-        Lightsail 쪽은 이어지는 log_phase의 rsync가 함께 싣는다. TTFB 성공 표본 부족이나 측정 오류는 hosts.hosting=failed(degraded)이고
+        """게시 직후 reports 호스트(S3 + CloudFront)의 TTFB·홈 전송을 재고 hosting.json/hosting.html을 접두 루트에 올린다
+        (no-cache, 명시 무효화). TTFB 성공 표본 부족이나 측정 오류는 hosts.hosting=failed(degraded)이고
         사유에 예외 문구를 담는다. 측정이 불가능해도 hosting.html(측정 없음 안내)은 남겨 홈 링크가 끊기지 않게 한다."""
         from td import hosting as hosting_mod
         if not self.measure_hosting:
@@ -1107,12 +1045,13 @@ class Publication:
             if not domain:
                 raise PublishError("TD_DOMAIN이 설정돼 있지 않다")
             measures = {}
+            progress("호스팅 측정 시작")
             for name in hosting_mod.HOST_NAMES:
                 host = f"{name}.{domain}"
                 url = f"https://{host}/{self.prefix}index.html"
                 try:
-                    ip = hosting_mod.resolve_ip(host, domain)  # 항상 Route53 권한 응답으로 고정(두 호스트 비교 가능성)
-                    ttfb, home = (self.hosting_measurer or _measure_both)(url, ip)
+                    ip = hosting_mod.resolve_ip(host, domain)  # 항상 Route53 권한 응답으로 고정(로컬 리졸버의 NXDOMAIN 캐시 회피)
+                    ttfb, home = (self.hosting_measurer or _measure_host)(url, ip)
                     measures[name] = {"url": url, "ttfb": ttfb, "home": home, "pinned": True}
                 except Exception as exc:  # noqa: BLE001 - 이 호스트 표본은 모두 실패로 센다
                     errors.append(f"{name}: {type(exc).__name__}: {exc_text(exc, 200, self.env)}")
@@ -1127,6 +1066,7 @@ class Publication:
             if errors:
                 status, reason = "failed", "; ".join(x for x in (reason, *errors) if x)
             self.hosts["hosting"] = {"status": status, **({"reason": reason} if reason else {})}
+            progress(f"호스팅 측정 끝: {status}")
         except Exception as exc:  # noqa: BLE001 - 비교 측정이 게시 자체를 막지 않는다
             reason = f"hosting 측정/게시 실패: {type(exc).__name__}: {exc_text(exc, 200, self.env)}"
             self.hosts["hosting"] = {"status": "failed", "reason": reason}
@@ -1135,7 +1075,7 @@ class Publication:
             except Exception:  # noqa: BLE001 - 안내 페이지도 최선 노력
                 pass
 
-    # -- 기록(게시 기록 하나를 쓰고, Lightsail에 싣고, 그 경로를 무효화한다) ---------------------------------
+    # -- 기록(게시 기록 하나를 쓰고 그 경로를 무효화한다) -----------------------------------------------------
     def _write_result(self, result: dict, to_mirror: bool = True) -> None:
         """게시 기록을 쓴다(S13: `suts/<sut>/publish-log/<runId>.json`). IndexPublication은 이 훅과 _log_path만 바꾼다."""
         write_log(self.s3, self.bucket, self.mirror, self.prefix, self.sut, self.run_id, result, to_mirror=to_mirror,
@@ -1148,13 +1088,6 @@ class Publication:
     def log_phase(self) -> dict:
         status, reason = overall_status(self.hosts)
         self._write_result(self.result(status, reason))
-        if self.hosts["lightsail"]["status"] == "passed":
-            try:  # 방금 쓴 publish-log를 Lightsail에도 싣는다(run 페이지가 같은 호스트에서 읽는다)
-                rsync_lightsail(self.mirror, self.ssh_target, self.ssh_key, RSYNC_TIMEOUT, runs=False)
-            except PublishError as exc:
-                self.hosts["lightsail"] = {"status": "failed", "reason": f"publish-log 동기화: {exc_text(exc, 300, self.env)}"[:300]}
-                status, reason = overall_status(self.hosts)
-                self._write_result(self.result(status, reason))
         self.invalidate_log()
         status, reason = overall_status(self.hosts)
         return self.result(status, reason)
@@ -1167,17 +1100,11 @@ class Publication:
         except Exception as exc:  # noqa: BLE001
             self.hosts["cloudfront"] = {"status": "failed", "reason": f"publish-log invalidation: {type(exc).__name__}: {exc_text(exc, 200, self.env)}"}
         status, reason = overall_status(self.hosts)
-        self.rewrite_log(self.result(status, reason), reinvalidate=False, locked=True)
+        self.rewrite_log(self.result(status, reason), reinvalidate=False)
 
-    def rewrite_log(self, result: dict, reinvalidate: bool = True, locked: bool = False) -> None:
-        """이미 게시한 publish-log를 고쳐 쓴 뒤 Lightsail에도 다시 싣고, 그 경로 하나를 다시 무효화한다(각 단계 최선 노력)."""
+    def rewrite_log(self, result: dict, reinvalidate: bool = True) -> None:
+        """이미 게시한 publish-log를 고쳐 쓰고 그 경로 하나를 다시 무효화한다(각 단계 최선 노력)."""
         self._write_result(result)
-        if self.hosts["lightsail"]["status"] == "passed" and self.ssh_target and self.ssh_key:
-            try:
-                with contextlib.nullcontext() if locked else mirror_lock(self.work_dir):  # flock은 재진입 불가
-                    rsync_lightsail(self.mirror, self.ssh_target, self.ssh_key, RSYNC_TIMEOUT, runs=False)
-            except PublishError as exc:
-                print(f"[td] publish-log 재동기화(Lightsail) 실패: {exc}", file=sys.stderr)
         if reinvalidate:
             try:
                 invalidate(self.cf, self.distribution_id, [self._log_path()], self.caller_reference)
@@ -1196,20 +1123,19 @@ class Publication:
 
     # -- 실행 ----------------------------------------------------------------------------------
     def steps(self) -> dict:
-        """사전 점검 뒤의 단계: 렌더 → 접두 잠금 → run 업로드 → (미러 잠금 안에서) 인덱스·무효화·Lightsail·호스팅·기록."""
+        """사전 점검 뒤의 단계: 렌더 → 접두 잠금 → run 업로드 → (미러 잠금 안에서) 인덱스·무효화·호스팅·기록."""
         manifest = self.render()
         self.lock = acquire_lock(self.s3, self.bucket, self.prefix, self.attempt_id)
         self.s3_phase(manifest)
         with mirror_lock(self.work_dir):
             written = self.index_phase()
             self.cloudfront_phase(written)
-            self.lightsail_phase()
             self.hosting_phase()
             return self.log_phase()
 
     def execute(self) -> dict:
         global _TIMINGS
-        _TIMINGS = {"uploadSeconds": None, "rsyncSeconds": None, "memBeforeMb": None, "memAfterMb": None}
+        _TIMINGS = {"uploadSeconds": None}
         release_warning = ""
         try:
             self.hooks.check_allowed(self.env)
@@ -1302,12 +1228,11 @@ def write_index_log(s3, bucket: str, mirror, prefix: str, result: dict, env: dic
 
 
 class IndexPublication(Publication):
-    """`td.publish index-only`: 접두 잠금 → 미러 잠금 → publish_index → 무효화 → Lightsail(원격 목록 기준 정리, 인덱스 rsync) → 기록.
+    """`td.publish index-only`: 접두 잠금 → 미러 잠금 → publish_index → 무효화 → 기록.
     잠금·신호·해제와 기록 쓰기 순서는 Publication을 그대로 쓰고 기록 훅(_write_result, _log_path)만 바꾼다. run을 만들지 않는다."""
 
     def __init__(self, env: dict, s3=None, cf=None):
         super().__init__("", "index", ".", env, s3, cf, measure_hosting=False)
-        self.rsync_runs = False
         self.caller_reference = f"index-{self.attempt_id}"
 
     def steps(self) -> dict:
@@ -1315,7 +1240,6 @@ class IndexPublication(Publication):
         with mirror_lock(self.work_dir):
             written = self.index_phase()
             self.cloudfront_phase(written)
-            self.lightsail_phase()
             return self.log_phase()
 
     def _write_result(self, result: dict, to_mirror: bool = True) -> None:

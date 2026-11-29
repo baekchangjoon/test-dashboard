@@ -132,6 +132,7 @@ def test_site_js_shows_publish_log_or_graceful_absence(publish_log_server, brows
         assert "게시 결과 없음" in page.locator("#publish-result").inner_text()  # 로그 없음 -> 404 -> 유지
         log_dir = root / "suts/petclinic/publish-log"
         log_dir.mkdir(parents=True)
+        # 2026-11-29 이전 모양의 publish-log(lightsail 호스트 포함)도 그대로 보여 준다(뒤 호환 읽기)
         (log_dir / f"{R2}.json").write_text(json.dumps({"status": "degraded", "reason": "lightsail 실패", "hosts": {"s3": "ok", "lightsail": {"status": "failed"}}}))
         page.goto(url)
         page.wait_for_function("document.querySelector('#publish-result li')")

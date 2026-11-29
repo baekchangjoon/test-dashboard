@@ -13,6 +13,7 @@ def test_req124_run_page(tmp_path, browser):
     run_id = RUN_PATH.rstrip("/").split("/")[-1]
     log_dir = site / "suts/pet/publish-log"
     log_dir.mkdir(parents=True)
+    # 2026-11-29 이전 모양의 publish-log(lightsail 호스트 포함)도 그대로 보여 준다(뒤 호환 읽기)
     (log_dir / f"{run_id}.json").write_text(json.dumps(
         {"status": "degraded", "reason": "lightsail: 실패", "hosts": {"s3": {"status": "passed"}, "lightsail": {"status": "failed"}}}))
     with serve(site) as url:

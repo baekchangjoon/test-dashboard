@@ -12,6 +12,7 @@ import signal
 import stat
 import subprocess
 import sys
+import time
 import uuid
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -750,9 +751,6 @@ class BaselineSite:
     def url(self, path: str) -> str:
         return f"https://reports.{self.domain}/{self.prefix}{path}"
 
-    def dash_url(self, path: str) -> str:
-        return f"https://dash.{self.domain}/{self.prefix}{path}"
-
     def get(self, path: str, host: str = "reports") -> tuple[int, bytes]:
         from helpers import https_get
         return https_get(f"{host}.{self.domain}", self.domain, f"/{self.prefix}{path}")
@@ -813,7 +811,7 @@ def bucket(infra_outputs) -> str:
 
 
 class Publisher:
-    """local run 디렉터리를 만들고 실제 S13-publish.sh를 돌린다(TD_SITE_PREFIX=_test/<sessionId>/, 실제 S3·CloudFront·Lightsail)."""
+    """local run 디렉터리를 만들고 실제 S13-publish.sh를 돌린다(TD_SITE_PREFIX=_test/<sessionId>/, 실제 S3·CloudFront)."""
 
     def __init__(self, base: Path, site_prefix: str):
         self.base = base
@@ -854,16 +852,17 @@ def publisher(tmp_path_factory, site_prefix) -> Publisher:
 
 @pytest.fixture(scope="session")
 def published_runs(publisher, site_prefix):
-    """세션 접두에 실제로 두 run을 게시한다(REQ-044/047/048/068/071이 공유). dict(sut, runs=[(runId, run_dir, result)...])."""
+    """세션 접두에 실제로 두 run을 게시한다(REQ-044/047/068/071/320~322가 공유). dict(sut, runs=[(runId, run_dir, result)...], started)."""
     sut = "td-pub"
     runs = []
+    started = time.time()
     for _ in range(2):
         run_id, run_dir = publisher.new_run(sut)
         done = publisher.s13(run_dir)
         runs.append((run_id, run_dir, done))
     for run_id, run_dir, done in runs:
         assert done.returncode == 0, f"S13 실패: {done.stderr[-1500:]}"
-    return {"sut": sut, "runs": runs, "prefix": site_prefix}
+    return {"sut": sut, "runs": runs, "prefix": site_prefix, "started": started}
 
 
 # --- S02 bbtg 스테이지 하네스(Task 16) --------------------------------------------------------------

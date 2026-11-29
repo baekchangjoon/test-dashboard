@@ -539,11 +539,6 @@ def test_req047_baseline_static_host_crawl(prod_published, local_env):
     test_req047_static_host_crawl(prod_published, local_env, prod_published["prefix"])
 
 
-def test_req048_baseline_lightsail_crawl(prod_published, local_env, s3_client, bucket):
-    from test_hosting import test_req048_lightsail_crawl
-    test_req048_lightsail_crawl(prod_published, local_env, prod_published["prefix"], s3_client, bucket)
-
-
 def test_req071_baseline_publish_status_files(prod_published, s3_client, bucket, local_env):
     from test_publish import test_req071_publish_status_files
     test_req071_publish_status_files(prod_published, s3_client, bucket, prod_published["prefix"], local_env)
@@ -566,7 +561,7 @@ def test_req049_baseline_home_sut_run_pages(baseline_run, second_run, local_env)
     domain = local_env["TD_DOMAIN"]
     prefix = baseline_run.prefix
     top = second_run.stage("S09")["top10"][0]["name"]
-    for host in (f"reports.{domain}", f"dash.{domain}"):
+    for host in (f"reports.{domain}",):  # dash(Lightsail)는 2026-11-29부터 게시하지 않는다
         status, home = helpers.https_get(host, domain, f"/{prefix}index.html")
         home = home.decode()
         assert status == 200, host
@@ -672,7 +667,7 @@ def test_req139_production_site_paths(baseline_site, browser):
     walk = [f"projects/{baseline_site.project}/index.html", baseline_site.run_path + "index.html",
             baseline_site.run_path + "hotspot/hotspots.html", baseline_site.run_path + "tia/tia.html",
             f"suts/{baseline_site.sut}/index.html"]
-    for host in ("reports", "dash"):
+    for host in ("reports",):  # dash(Lightsail)는 2026-11-29부터 게시하지 않는다
         statuses = {p: baseline_site.get(p, host=host)[0] for p in walk}
         assert all(code == 200 for code in statuses.values()), (host, statuses)
         assert baseline_site.get("_design/home-repos/", host=host)[0] != 200, host
@@ -682,7 +677,7 @@ def test_req139_production_site_paths(baseline_site, browser):
     # 띠의 SUT 링크: run 페이지와 띠를 끼운 리포트에서 `a.tdnav-sut`의 href를 읽어 그 주소를 따라가면 과제 페이지에 닿는다
     project_path = f"projects/{baseline_site.project}/index.html"
     landing_path = f"suts/{baseline_site.sut}/index.html"
-    for host, page_url in (("reports", baseline_site.url), ("dash", baseline_site.dash_url)):
+    for host, page_url in (("reports", baseline_site.url),):
         for report in ("index.html", "hotspot/hotspots.html"):
             source = baseline_site.run_path + report
             status, body = baseline_site.get(source, host=host)
