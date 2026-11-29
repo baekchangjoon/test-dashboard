@@ -5,6 +5,7 @@
 - 대상 SUT: `baekchangjoon/spring-petclinic` fork, 기준 커밋 `b6f9393`
 - 근거 run: 최종 운영 기준 run `20261120-125628Z-b6f9393-manual-c5748158`(이하 "기준 run")과 두 번째 run `20261120-131022Z-b6f9393-manual-036c288d`
 - 게시 위치: `https://reports.dev-temp-mail.com/`(S3+CloudFront), `https://dash.dev-temp-mail.com/`(Lightsail). 두 곳의 내용은 같다.
+- 개정 노트(2026-11-29): 이후 Lightsail 게시를 중단해 지금 파이프라인은 S3 + CloudFront(reports 호스트)에만 게시한다. dash 호스트는 마지막 게시 상태로 고정돼 있고 갱신되지 않는다. 이 문서의 결과와 수치(두 호스트 비교 포함)는 작성 시점의 기록이라 고치지 않는다.
 
 이 문서의 숫자는 모두 기준 run의 산출물(`run.json`, `S08/coverage.json`, `S12/compare/compare.json`, `S06/bundles/*`, `S03/ontology-jqa.json`, `S05/*`)과 저장소 파일(`suts/petclinic/*.yaml`, `prompts/bdd-gen.md`)에서 직접 읽었다. 추론이나 추정이 들어간 문장에는 "추정"이라고 적었다.
 
@@ -71,7 +72,7 @@
 | S10 tia | 실제 최근 커밋 범위로 테스트 영향 분석 | `tia.html` |
 | S11 sonar | SonarQube 스캔(run마다 토큰을 만들고 끝나면 폐기) | `sonar.html` |
 | S12 compare | arm 비교와 판정 | `compare.json`, `compare.html` |
-| S13 publish | 사이트를 렌더링하고 S3·Lightsail에 원자적으로 게시 | 게시 사이트, `publish-log/<runId>.json` |
+| S13 publish | 사이트를 렌더링하고 S3·Lightsail에 원자적으로 게시(2026-11-29부터 S3 + CloudFront만) | 게시 사이트, `publish-log/<runId>.json` |
 
 ### 2.2 규모
 
