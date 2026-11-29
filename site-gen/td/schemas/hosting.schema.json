@@ -1,6 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "호스팅 비교 데이터(<prefix>hosting.json)",
+  "title": "호스팅 측정 데이터(<prefix>hosting.json)",
+  "description": "2026-11-29부터 새 문서는 reports(S3 + CloudFront) 호스트 하나만 담고 memory를 쓰지 않는다. dash(Lightsail)와 memory는 그 전에 게시된 문서를 읽기 위해 선택 항목으로 남긴다.",
   "type": "object",
   "required": ["schemaVersion", "generatedAt", "runId", "sut", "hosts"],
   "additionalProperties": false,
@@ -11,7 +12,7 @@
     "sut": {"type": "string", "minLength": 1},
     "hosts": {
       "type": "object",
-      "required": ["reports", "dash"],
+      "required": ["reports"],
       "additionalProperties": false,
       "properties": {
         "reports": {"$ref": "#/$defs/host"},
@@ -30,7 +31,7 @@
         "label": {"$ref": "#/$defs/text"},
         "quantitative": {
           "type": "object",
-          "required": ["deploy", "ttfb", "homeTransfer", "memory", "connection"],
+          "required": ["deploy", "ttfb", "homeTransfer", "connection"],
           "additionalProperties": false,
           "properties": {
             "deploy": {

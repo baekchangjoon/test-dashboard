@@ -1,8 +1,10 @@
-"""호스팅 비교(S13): TTFB·홈 전송 측정, hosting.json 조립과 스키마, hosting.html 렌더링.
+"""호스팅 측정(S13): TTFB·홈 전송 측정, hosting.json 조립과 스키마, hosting.html 렌더링.
 
 설계 §13.8. 측정은 게시 직후 로컬에서 하고, 결과는 `<prefix>hosting.json`/`hosting.html`(no-cache)로 게시한다.
+측정 대상은 S3 + CloudFront(reports 호스트) 하나다. Lightsail(dash 호스트)은 2026-11-29에 게시를 중단해 재지 않는다.
+그 전에 게시된 hosting.json에는 `dash` 호스트와 `memory`가 있을 수 있어 스키마와 화면은 그 모양도 읽는다(새 문서에는 없다).
 TTFB 정의: 새 연결(TCP+TLS 포함)을 맺고 요청을 보낸 시각부터 응답 상태줄과 헤더를 받은 시각(첫 응답 바이트)까지.
-방금 만든 DNS 이름은 로컬 리졸버가 NXDOMAIN을 캐시할 수 있고 리졸버마다 응답도 달라, 두 호스트 모두 항상 Route53 권한 응답의
+방금 만든 DNS 이름은 로컬 리졸버가 NXDOMAIN을 캐시할 수 있고 리졸버마다 응답도 달라, 항상 Route53 권한 응답의
 A 레코드 IP로 연결을 고정해 측정한다(TLS 검증과 SNI, Host 헤더는 호스트 이름 기준 그대로). IP 값은 게시하지 않고
 고정했다는 사실과 출처(`route53-authoritative`)만 hosting.json에 남긴다.
 """
@@ -22,7 +24,7 @@ TIMEOUT_SECONDS = 10
 MIN_OK_SAMPLES = 7  # 이보다 성공 표본이 적으면 중앙값은 null이고 S13은 degraded다
 SCHEMA_PATH = Path(__file__).parent / "schemas" / "hosting.schema.json"
 QUALITATIVE_PATH = Path(__file__).resolve().parents[2] / "infra" / "hosting-qualitative.yaml"
-HOST_NAMES = ("reports", "dash")
+HOST_NAMES = ("reports",)
 
 
 @dataclass(frozen=True)
@@ -160,7 +162,6 @@ def load_qualitative(path=QUALITATIVE_PATH) -> dict:
 
 DEPLOY_BASIS = {
     "reports": "S3 업로드 시작부터 인덱스 재생성 업로드까지(조건부 PUT, 검증, _COMPLETE 포함)",
-    "dash": "미러에서 Lightsail로 rsync 두 번(새 파일, 인덱스)에 걸린 시간",
 }
 HOME_BASIS = ("홈 HTML을 끝까지 받는 데 걸린 시간의 단일 표본(중앙값이 아님, 새 연결). "
               "본문 읽기가 중간에 실패하면 실패로 세어 값이 없다.")
@@ -169,13 +170,10 @@ HOME_BASIS = ("홈 HTML을 끝까지 받는 데 걸린 시간의 단일 표본(�
 def build_document(*, sut: str, run_id: str, generated_at: str, measures: dict, timings: dict, qualitative: dict,
                    n: int = SAMPLES, timeout: float = TIMEOUT_SECONDS) -> dict:
     """호스트별 측정(`measures[name] = {url, ttfb: Ttfb, home: HomeTransfer}`), 게시 timings, 정성 yaml을 hosting.json으로 합친다."""
-    deploy_seconds = {"reports": timings.get("uploadSeconds"), "dash": timings.get("rsyncSeconds")}
+    deploy_seconds = {"reports": timings.get("uploadSeconds")}
     hosts: dict = {}
     for name in HOST_NAMES:
         measured, ttfb, home = measures[name], measures[name]["ttfb"], measures[name]["home"]
-        memory = None
-        if name == "dash":
-            memory = {"beforeMb": timings.get("memBeforeMb"), "afterMb": timings.get("memAfterMb"), "unit": "MB", "metric": "available"}
         info = qualitative["hosts"][name]
         hosts[name] = {
             "label": info["label"],
@@ -186,7 +184,6 @@ def build_document(*, sut: str, run_id: str, generated_at: str, measures: dict, 
                 "homeTransfer": {"ms": None if home.ms is None else round(home.ms, 1), "unit": "ms", "bytes": home.bytes,
                                  "url": measured["url"], "basis": HOME_BASIS},
                 "connection": {"pinned": bool(measured.get("pinned")), "source": PIN_SOURCE if measured.get("pinned") else None},
-                "memory": memory,
             },
             "qualitative": {"cost": info["cost"], "operations": info["operations"], "failureScope": info["failureScope"]},
         }
@@ -196,8 +193,8 @@ def build_document(*, sut: str, run_id: str, generated_at: str, measures: dict, 
 def measurement_status(doc: dict) -> tuple[str, str | None]:
     """TTFB 중앙값이 null인 호스트가 있으면 ("failed", 사유). S13은 이를 degraded로 반영한다."""
     problems = []
-    for name in HOST_NAMES:
-        ttfb = doc["hosts"][name]["quantitative"]["ttfb"]
+    for name, host in doc["hosts"].items():
+        ttfb = host["quantitative"]["ttfb"]
         if ttfb["medianMs"] is None:
             problems.append(f"{name} TTFB 성공 표본 {ttfb['ok']}/{ttfb['samples']} (<{MIN_OK_SAMPLES})")
     return ("failed", "; ".join(problems)) if problems else ("passed", None)

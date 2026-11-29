@@ -1,14 +1,15 @@
 {% extends "base_v2.html.j2" %}
-{% block title %}호스팅 방식 비교{% endblock %}
-{% block crumbs %}<a href="index.html"><strong>test-dashboard</strong></a><span class="crumb"><b>호스팅 방식 비교</b></span>{% endblock %}
+{% block title %}호스팅 측정{% endblock %}
+{% block crumbs %}<a href="index.html"><strong>test-dashboard</strong></a><span class="crumb"><b>호스팅 측정</b></span>{% endblock %}
 {% macro num(value, digits) %}{% if value is none %}측정 실패{% else %}{{ ("%." ~ digits ~ "f")|format(value) }}{% endif %}{% endmacro %}
 {% block content %}
-<h1>호스팅 방식 비교</h1>
+<h1>호스팅 측정</h1>
 {% if not doc %}
 <p class="note">측정 없음{% if reason %}: {{ reason }}{% endif %}. 다음 게시에서 다시 측정한다.</p>
 {% else %}
 <p class="muted">run {{ doc.runId }} ({{ doc.sut }}) 게시 직후 {{ doc.generatedAt }}에 측정했다. 정량값은 이 게시의 측정이고, 정성값은 <code>infra/hosting-qualitative.yaml</code>에서 온다.</p>
-<h2>정량 비교</h2>
+{% if "dash" not in doc.hosts %}<p class="note" id="hosting-scope">게시 대상은 S3 + CloudFront 하나다. Lightsail(dash 호스트) 게시는 2026-11-29에 중단해 더 재지 않는다.</p>{% endif %}
+<h2>정량값</h2>
 <div class="scroll"><table>
   <thead><tr><th>항목</th>{% for name, host in doc.hosts.items() %}<th>{{ host.label }}</th>{% endfor %}</tr></thead>
   <tbody>
@@ -19,10 +20,12 @@
     <tr><th>홈 HTML 전송(ms)</th>{% for name, host in doc.hosts.items() %}{% set h = host.quantitative.homeTransfer %}<td class="num" data-host="{{ name }}" data-field="home">{{ num(h.ms, 1) }} ms{% if h.bytes is not none %} ({{ h.bytes }} B){% endif %}</td>{% endfor %}</tr>
     <tr><th>홈 전송 기준</th>{% for name, host in doc.hosts.items() %}<td class="muted">{{ host.quantitative.homeTransfer.basis }}</td>{% endfor %}</tr>
     <tr><th>연결 고정</th>{% for name, host in doc.hosts.items() %}{% set c = host.quantitative.connection %}<td class="muted">{% if c.pinned %}Route53 권한 응답 A 레코드로 고정({{ c.source }}){% else %}고정 없음{% endif %}</td>{% endfor %}</tr>
-    <tr><th>서버 available 메모리(MB), 게시 전 / 후</th>{% for name, host in doc.hosts.items() %}{% set m = host.quantitative.memory %}<td class="num" data-host="{{ name }}" data-field="memory">{% if m is none %}해당 없음(서버 없음){% else %}{{ m.beforeMb if m.beforeMb is not none else "—" }} MB / {{ m.afterMb if m.afterMb is not none else "—" }} MB{% endif %}</td>{% endfor %}</tr>
+{% if doc.hosts.values()|selectattr("quantitative.memory", "defined")|selectattr("quantitative.memory")|list %}
+    <tr><th>서버 available 메모리(MB), 게시 전 / 후</th>{% for name, host in doc.hosts.items() %}{% set m = host.quantitative.memory %}<td class="num" data-host="{{ name }}" data-field="memory">{% if not m %}해당 없음(서버 없음){% else %}{{ m.beforeMb if m.beforeMb is not none else "—" }} MB / {{ m.afterMb if m.afterMb is not none else "—" }} MB{% endif %}</td>{% endfor %}</tr>
+{% endif %}
   </tbody>
 </table></div>
-<h2>정성 비교</h2>
+<h2>정성값</h2>
 <div class="cards">
 {% for name, host in doc.hosts.items() %}{% set q = host.qualitative %}
   <div class="card" data-host="{{ name }}">
