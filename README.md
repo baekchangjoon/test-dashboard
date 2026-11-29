@@ -53,6 +53,43 @@ pipeline/run-all.sh petclinic --only S00,S01,S08                      # 지정�
 docker ps -a --filter label=test-run
 ```
 
+## 결정적 생성(det arm)과 조합 시각화
+
+LLM을 부르지 않고 bbtg 조건식과 jQA 그래프에서 얻은 값만으로 테스트 케이스를 만들고, 그 조합을 한 화면에서 따라가려면 `det` arm을 함께 돌린다.
+
+```bash
+TD_SITE_PREFIX=_test/det-try/ pipeline/run-all.sh petclinic --arms base,jqa,owl,det                 # 기본: 2-way pairwise
+TD_SITE_PREFIX=_test/det-try3/ pipeline/run-all.sh petclinic --arms base,jqa,owl,det --det-pairwise-order 3   # 3-way
+```
+
+- 처음 det를 돌릴 때 S00이 고정 커밋의 PICT를 소스에서 빌드한다(`clang++`, `make` 필요, 몇 초). 빌드에 실패해도 run은 계속되고 det는 pairwise 없이 `degraded`로 끝난다.
+- LLM arm은 같은 입력이면 저장소의 스냅샷(`e2e/generated/<sut>/<arm>/`)을 다시 쓴다. det는 매번 코드로 다시 계산하지만 같은 입력이면 결과가 바이트 단위로 같다.
+
+결과는 run 페이지의 "arm 비교 판정"(`compare/compare.html`)과 "det 조합 시각화"(`compare/det.html`)에 있다.
+
+### `det.html` 읽는 법
+
+| 영역 | 보여 주는 것 | 읽는 법 |
+|---|---|---|
+| 요약 | 엔드포인트·필드·클래스 수, 덮인 클래스, 2-way 쌍 덮임, 모델 밖 케이스 수 | "덮인 쌍 / 전체 쌍"이 조합 관점의 덮음률이다 |
+| 추적 그래프 | 출처(bbtg가 코드에서 뽑은 조건식, 그래프 노드) → 필드 클래스 → 케이스 | 엔드포인트를 고르고 노드를 누르면 오른쪽에 조건식 원문, 기대 상태, 관측 상태가 나온다. 점선 노드는 생성 불가 슬롯이다 |
+| 클래스 격자 | 필드(행) × 클래스(칸). 클래스는 "유효" 1개와 조건식에서 나온 위반·분기·count 클래스다 | 기호: ✓ 통과 케이스가 덮음, ✗ 실패 케이스만 덮음, ○ 실행 안 된 케이스만 덮음, ⊘ 생성 불가 슬롯만 있음(사유 표시), · 비어 있음 |
+| 2-way 히트맵 | 필드 쌍마다 클래스 조합을 동시에 가진 케이스 수 | 0인 칸이 아직 시험하지 않은 조합이다. 위반×위반 칸은 마스킹(첫 위반에서 거부) 때문에 일부러 만들지 않는다 |
+| 모델 밖 케이스 | 인증, 없는 id, 빈 본문, 필터 결과 없음처럼 필드 클래스로 나타낼 수 없는 케이스 | 격자·히트맵 집계에는 들어가지 않는다 |
+| 생성 불가 목록 | 만들 수 없었던 슬롯과 사유(상태 전이 미상, 피연산자 미해결 등) | 다음에 보강할 입력이 무엇인지 알려 준다 |
+
+원본 데이터는 같은 디렉터리의 `det-viz.json`이다.
+
+### pairwise 결과를 읽을 때
+
+- pairwise 케이스(규칙 `pairwise`)는 유효한 후보 값끼리만 조합한다. 위반 클래스는 기존처럼 한 케이스에 하나만 넣는다.
+- 비교 화면의 det 결과 표에 "pairwise"와 `덮인 상호작용 / 실현 가능 상호작용`이 나온다. 실현 가능 상호작용은 오류 조건을 피하면서 실제로 만들 수 있는 값 조합만 센 것이다.
+- 분기가 필드별 단일 조건으로 이루어진 SUT에서는 pairwise를 더해도 라인·브랜치 커버리지가 그대로일 수 있다(petclinic에서 0.00%p). 이때 pairwise가 주는 것은 커버리지가 아니라 "모든 유효 조합 쌍이 한 번은 실행된다"는 보장이다. 자세한 해석은 백서 9.7절에 있다.
+
+### 같은 작업 디렉터리에서 동시에 돌리지 않는다
+
+`pipeline/run-all.sh`와 전체 수용 테스트(`pytest tests/acceptance`)를 같은 저장소 디렉터리에서 동시에 돌리지 않는다. 둘이 `work/tools`의 도구와 SUT 작업 디렉터리를 함께 써서 bbtg 출력이 깨질 수 있고, 그러면 LLM arm의 입력 해시가 바뀌어 스냅샷 대신 Claude 생성이 다시 일어난다.
+
 ## 대시보드 과제와 화면
 
 ### 사이트 구성
@@ -139,16 +176,16 @@ S13과 `publish-index.sh`는 같은 접두에서 같은 게시 잠금을 잡는�
 | `jq`, `git`, `rsync`, `ssh` | 단계 스크립트, Lightsail 미러 |
 | Terraform | `infra/static/apply.sh` |
 | AWS 자격 증명(boto3가 읽는 기본 자격) | S3 업로드, CloudFront 무효화, Route53 조회 |
-| `gh` CLI 로그인(`gh auth login`) | 비공개 저장소 `baekchangjoon/bbtg`를 받는다(S00). 게시할 때 과제의 GitHub 값을 읽는다 |
+| `gh` CLI 로그인(`gh auth login`) | 게시할 때 과제의 GitHub 값(Actions, 검사 결과)을 읽는다. 파이프라인 실행(S00~S12)에는 필요 없다 |
 | Xcode Command Line Tools(`clang++`, `make`) | det arm을 요청할 때만 필요하다. S00이 고정한 PICT를 빌드한다 |
 | `claude` CLI 로그인 | S05·S06 생성(`pipeline/config.yaml`의 `llm.model`, `TD_LLM_MODEL`로 바꿀 수 있다) |
 | Lightsail 서버 SSH 키(`TD_SSH_KEY_PATH`) | dash 사이트 게시, Sonar 토큰 관리(S11, 게시할 때의 수집) |
 
 `aws` CLI는 쓰지 않는다. 모든 AWS 호출은 boto3로 한다.
 
-### 재현성 한계: bbtg는 비공개 저장소다
+### 외부 도구 고정
 
-S00은 `tools.pin.yaml`에 고정한 커밋의 bbtg를 `gh`로 받는다. 이 저장소에 접근 권한이 없으면 S00이 실패하고 run 전체가 중단된다(종료 코드 1). 같은 결과를 재현하려면 저장소 접근 권한이 필요하다. 생성 입력에 들어가는 bbtg 산출물은 정제된 형태로 각 run의 `S06/bundles/<arm>/`에 보존되므로, 권한이 없어도 기존 run의 입력은 확인할 수 있다.
+S00은 `tools.pin.yaml`에 고정한 버전·커밋으로 도구를 받는다. bbtg(`baekchangjoon/bbtg`), TIA, hotspot, PICT(det arm을 요청했을 때만)는 모두 공개 저장소에서 https로 받으므로 별도 권한이 필요 없다. 고정 커밋이 원격에 없거나 내려받기에 실패하면 S00이 실패하고 run 전체가 중단된다(종료 코드 1).
 
 ## 단계
 
