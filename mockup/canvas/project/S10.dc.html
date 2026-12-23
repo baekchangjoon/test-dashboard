@@ -1,0 +1,269 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>대담한 안 10: 원인 흐름 (목업)</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0;background:#f4f6f9}
+a{color:#2a78d6}a:hover{color:#1d5aa6}
+.viz{position:relative}
+.viz [data-k]{transition:opacity .2s}
+.viz.hov [data-k]:not(.hl){opacity:.25}
+.viz.filt [data-k]:not(.fl){opacity:.07}
+.viz.filt.hov [data-k].fl:not(.hl){opacity:.45}
+.viz rect.hl,.viz circle.hl,.viz path.hl{stroke:#131a24;stroke-width:1.8}
+.viz.dk rect.hl,.viz.dk circle.hl,.viz.dk path.hl{stroke:#ffffff}
+[data-ft],[data-open],[data-scrollto],[data-clearfilter],[data-toggle]{cursor:pointer}
+.viz:not(.t-est) .only-est{display:none}.viz.t-est .no-est{display:none}
+.tgl{font:600 12.5px system-ui;border:1px solid #8490a0;background:#ffffff;color:#465263;border-radius:999px;padding:4px 12px}.tgl[aria-pressed="true"]{background:#465263;color:#ffffff}
+.tipbox{position:absolute;left:0;top:0;display:none;pointer-events:none;z-index:9;max-width:300px;background:#131a24;color:#ffffff;font-size:12px;line-height:1.45;padding:7px 10px;border-radius:8px;box-shadow:0 6px 20px rgba(0,0,0,.25);white-space:pre-line}
+.fbadge{font:600 12px system-ui;color:#ffffff;background:#2a78d6;border:0;border-radius:999px;padding:4px 10px}
+@keyframes pop{from{opacity:0;transform:scale(.35)}}
+@keyframes edge{0%,100%{stroke-opacity:.2}50%{stroke-opacity:.85}}
+@keyframes fop{0%,100%{opacity:1}50%{opacity:.6}}
+@keyframes rin{from{opacity:0;transform:translateX(-14px)}}
+@keyframes fin{from{opacity:0}}
+@keyframes ring{0%,100%{box-shadow:0 0 0 0 rgba(207,61,61,0)}50%{box-shadow:0 0 0 2px rgba(207,61,61,.4)}}
+.rin{animation:rin .5s cubic-bezier(.2,.8,.2,1) backwards}
+.fin{animation:fin .6s ease-out backwards}
+.ringb{animation:ring 2.6s ease-in-out infinite}
+.pop{animation:pop .5s cubic-bezier(.2,.8,.2,1) backwards}
+.rbg{fill:transparent}
+.viz g.hl .rbg{fill:#e8f1fc}
+.viz.soft.hov [data-k]:not(.hl){opacity:.5}
+.viz.soft.filt [data-k]:not(.fl){opacity:.12}
+.k-crit{fill:#fbe3e3}.k-warn{fill:#fbefd3}.k-good{fill:#dcf1e6}.k-none{fill:#ffffff;stroke:#c3cad4;stroke-dasharray:3 2;stroke-width:1.2}.k-hatch{fill:url(#hatch)}
+.k-seq0{fill:#eef2f7}.k-seq1{fill:#d6e4f5}.k-seq2{fill:#a9c7ec}.k-seq3{fill:#5f95d8}.k-seq4{fill:#2a63b0}
+.tk{text-anchor:middle;font:600 12px ui-monospace,Menlo,monospace}
+.t-crit{fill:#9f2323}.t-warn{fill:#6e4a00}.t-good{fill:#0d5c3a}.t-none{fill:#6b7686}.t-hatch{fill:#465263}.t-seq0{fill:#465263}.t-seq1{fill:#1f3f66}.t-seq2{fill:#16325a}.t-seq3,.t-seq4{fill:#ffffff}
+.tp{text-anchor:middle;font-size:12px;fill:#a3acb9}
+.tn{font-size:12.5px;font-weight:600;fill:#131a24}
+.ts{text-anchor:middle;font-size:11px;font-weight:600}
+@keyframes grow{from{transform:scaleY(0)}}
+@keyframes breathe{0%,100%{fill-opacity:.3}50%{fill-opacity:.6}}
+@keyframes dp{50%{transform:scale(1.7)}}
+.dotp{transform-box:fill-box;transform-origin:center;animation:dp 1.2s ease-in-out 1.2s 2 backwards}
+.wk.hl{fill-opacity:.14;stroke:none}
+@keyframes spin{to{stroke-dashoffset:-28}}
+@keyframes sweep{to{transform:rotate(360deg)}}
+.ent{transform-box:fill-box;transform-origin:center;animation:pop .55s cubic-bezier(.2,.8,.2,1) backwards}
+.blink{stroke:#5c1010;stroke-width:1.5;animation:edge 2.6s ease-in-out infinite}
+.dk .blink{stroke:#ffd0d0}
+.ent.blink{animation:pop .55s cubic-bezier(.2,.8,.2,1) backwards,edge 2.6s ease-in-out .9s infinite}
+.blinkf{animation:fop 2.6s ease-in-out infinite}
+.grow{transform-box:fill-box;transform-origin:50% 100%;animation:grow 1s cubic-bezier(.2,.8,.2,1) backwards}
+.breathe{animation:none}
+.pulse{animation:spin 8s linear infinite}
+.sweep{transform-box:fill-box;transform-origin:center;animation:sweep 12s linear infinite}
+@media (prefers-reduced-motion:reduce){.ent,.blink,.ent.blink,.blinkf,.grow,.breathe,.pulse,.sweep,.dotp,.rin,.fin,.ringb,.pop{animation:none!important}.viz [data-k]{transition:none}}
+</style>
+</helmet>
+<div data-scroller="1" style="box-sizing: border-box; height: 100vh; overflow-y: auto; overscroll-behavior-y: contain; background: #f4f6f9; color: #131a24; font-family: 'Pretendard','Apple SD Gothic Neo','Malgun Gothic',system-ui,sans-serif; font-size: 14px; line-height: 1.5">
+<header style="background: #ffffff; border-bottom: 1px solid #d9dfe7">
+<div style="max-width: 1320px; margin: 0 auto; padding: 10px 24px; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px">
+<strong style="font-size: 15px">test-dashboard</strong>
+<nav aria-label="보기" style="display: flex; flex-wrap: wrap; align-items: center; gap: 4px; font-size: 12px"><span style="color: #6b7686; margin-right: 2px">지금 20개:</span><a href="Main.dc.html" style="padding: 2px 8px; border-radius: 999px; border: 1px solid #d9dfe7; color: #465263; text-decoration: none">히트맵</a><a href="Map.dc.html" style="padding: 2px 8px; border-radius: 999px; border: 1px solid #d9dfe7; color: #465263; text-decoration: none">지형도</a><a href="Ring.dc.html" style="padding: 2px 8px; border-radius: 999px; border: 1px solid #d9dfe7; color: #465263; text-decoration: none">품질 링</a><span style="color: #6b7686; margin: 0 2px 0 8px">수백 개 10안:</span><a href="S01.dc.html" title="점 격자 벽" style="padding: 2px 8px; border-radius: 999px; border: 1px solid #d9dfe7; color: #465263; text-decoration: none">1</a><a href="S02.dc.html" title="위험 가중 원 지형도" style="padding: 2px 8px; border-radius: 999px; border: 1px solid #d9dfe7; color: #465263; text-decoration: none">2</a><a href="S03.dc.html" title="트리맵" style="padding: 2px 8px; border-radius: 999px; border: 1px solid #d9dfe7; color: #465263; text-decoration: none">3</a><a href="S04.dc.html" title="선버스트(집계)" style="padding: 2px 8px; border-radius: 999px; border: 1px solid #d9dfe7; color: #465263; text-decoration: none">4</a><a href="S05.dc.html" title="위험 레이더" style="padding: 2px 8px; border-radius: 999px; border: 1px solid #d9dfe7; color: #465263; text-decoration: none">5</a><a href="S06.dc.html" title="벌집 영토도" style="padding: 2px 8px; border-radius: 999px; border: 1px solid #d9dfe7; color: #465263; text-decoration: none">6</a><a href="S07.dc.html" title="위험 × 활동 사분면" style="padding: 2px 8px; border-radius: 999px; border: 1px solid #d9dfe7; color: #465263; text-decoration: none">7</a><a href="S08.dc.html" title="분류별 CI 성공률 군집" style="padding: 2px 8px; border-radius: 999px; border: 1px solid #d9dfe7; color: #465263; text-decoration: none">8</a><a href="S09.dc.html" title="12주 흐름" style="padding: 2px 8px; border-radius: 999px; border: 1px solid #d9dfe7; color: #465263; text-decoration: none">9</a><span aria-current="page" style="padding: 2px 8px; border-radius: 999px; background: #2a78d6; color: #ffffff; font-weight: 700">10</span><span style="color: #6b7686; margin: 0 2px 0 8px">히트맵 420개:</span><a href="H01.dc.html" style="padding: 2px 8px; border-radius: 999px; border: 1px solid #d9dfe7; color: #465263; text-decoration: none">A</a><a href="H02.dc.html" style="padding: 2px 8px; border-radius: 999px; border: 1px solid #d9dfe7; color: #465263; text-decoration: none">B</a><a href="H03.dc.html" style="padding: 2px 8px; border-radius: 999px; border: 1px solid #d9dfe7; color: #465263; text-decoration: none">C</a><span style="color: #6b7686; margin: 0 2px 0 8px">범위 모호:</span><a href="V01.dc.html" style="padding: 2px 8px; border-radius: 999px; border: 1px solid #d9dfe7; color: #465263; text-decoration: none">트리맵</a><a href="V02.dc.html" style="padding: 2px 8px; border-radius: 999px; border: 1px solid #d9dfe7; color: #465263; text-decoration: none">히트맵</a></nav>
+<span style="margin-left: auto; font-size: 12px; color: #6e4a00; background: #fbefd3; border-radius: 6px; padding: 3px 10px">합성 데이터: 과제 420개 · 분류 6개 · org 3개</span>
+</div>
+</header>
+<main ref="{{ setRoot }}" class="viz" style="max-width: 1320px; margin: 0 auto; padding: 20px 24px 48px; display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-start">
+<div class="tipbox" data-tipbox="1" aria-hidden="true"></div>
+<section aria-label="원인 흐름" style="flex: 999 1 720px; min-width: 0; background: #ffffff; border: 1px solid #d9dfe7; border-radius: 14px; padding: 16px 18px; display: flex; flex-direction: column; gap: 10px">
+<div style="display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 12px">
+<h1 style="margin: 0; font-size: 17px; color: #131a24">10. 원인 흐름</h1><span style="font-size: 11.5px; font-weight: 700; color: #6e4a00; background: #fbefd3; border-radius: 6px; padding: 2px 8px">피드백: 눈 아픔</span>
+<span style="font-size: 12.5px; color: #5b6676">분류에서 걸린 규칙으로 흐르는 띠. 띠 두께 = 과제 수.</span>
+</div>
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; font-size: 12.5px; color: #465263"><span>위험 <b style="color: #9f2323; font-size: 15px" data-count="33">33</b> · 주의 <b style="color: #9a6a00; font-size: 15px" data-count="73">73</b> · 과제 <b style="font-size: 15px" data-count="420">420</b></span><span style="color: #6b7686">마우스를 올리거나 탭하면 강조 · 분류 이름이나 범례를 누르면 거르기</span><button type="button" class="fbadge" data-clearfilter="1" style="display: none"></button></div>
+<div style="max-width: 900px; width: 100%; margin: 0 auto"><svg role="img" aria-label="분류에서 문제 원인으로 가는 흐름" viewBox="0 0 900 600" style="width: 100%; height: auto; display: block"><path d="M164,574.8 C432.0,574.8 432.0,574.8 700,574.8 L700,580.0 C432.0,580.0 432.0,580.0 164,580.0 Z" fill="#7a5200" fill-opacity="0.38" class="ent" style="animation-delay: 364.8ms" data-k="tag:infra c:down r:infra/down" data-hk="r:infra/down" data-tip="인프라·플랫폼 → CI 나빠지는 중: 과제 2개"></path><path d="M164,564.5 C432.0,564.5 432.0,457.2 700,457.2 L700,467.5 C432.0,467.5 432.0,574.8 164,574.8 Z" fill="#c98a12" fill-opacity="0.38" class="ent" style="animation-delay: 355.2ms" data-k="tag:infra c:vuln r:infra/vuln" data-hk="r:infra/vuln" data-tip="인프라·플랫폼 → 취약점 있음: 과제 4개"></path><path d="M164,562.0 C432.0,562.0 432.0,288.0 700,288.0 L700,290.5 C432.0,290.5 432.0,564.5 164,564.5 Z" fill="#e3a52c" fill-opacity="0.38" class="ent" style="animation-delay: 345.6ms" data-k="tag:infra c:rate r:infra/rate" data-hk="r:infra/rate" data-tip="인프라·플랫폼 → CI 성공률 90% 미만: 과제 1개"></path><path d="M164,556.8 C432.0,556.8 432.0,48.4 700,48.4 L700,53.5 C432.0,53.5 432.0,562.0 164,562.0 Z" fill="#d93a3a" fill-opacity="0.38" class="ent breathe" style="animation-delay: 336.0ms" data-k="tag:infra c:gate r:infra/gate" data-hk="r:infra/gate" data-tip="인프라·플랫폼 → Sonar 게이트 실패: 과제 2개"></path><path d="M164,524.2 C432.0,524.2 432.0,554.2 700,554.2 L700,574.8 C432.0,574.8 432.0,544.8 164,544.8 Z" fill="#7a5200" fill-opacity="0.38" class="ent" style="animation-delay: 326.4ms" data-k="tag:ai-devtools c:down r:ai-devtools/down" data-hk="r:ai-devtools/down" data-tip="AI·개발 생산성 → CI 나빠지는 중: 과제 8개"></path><path d="M164,511.3 C432.0,511.3 432.0,444.3 700,444.3 L700,457.2 C432.0,457.2 432.0,524.2 164,524.2 Z" fill="#c98a12" fill-opacity="0.38" class="ent" style="animation-delay: 316.8ms" data-k="tag:ai-devtools c:vuln r:ai-devtools/vuln" data-hk="r:ai-devtools/vuln" data-tip="AI·개발 생산성 → 취약점 있음: 과제 5개"></path><path d="M164,498.4 C432.0,498.4 432.0,275.1 700,275.1 L700,288.0 C432.0,288.0 432.0,511.3 164,511.3 Z" fill="#e3a52c" fill-opacity="0.38" class="ent" style="animation-delay: 307.2ms" data-k="tag:ai-devtools c:rate r:ai-devtools/rate" data-hk="r:ai-devtools/rate" data-tip="AI·개발 생산성 → CI 성공률 90% 미만: 과제 5개"></path><path d="M164,481.3 C432.0,481.3 432.0,549.1 700,549.1 L700,554.2 C432.0,554.2 432.0,486.4 164,486.4 Z" fill="#7a5200" fill-opacity="0.38" class="ent" style="animation-delay: 297.6ms" data-k="tag:sut-testbeds c:down r:sut-testbeds/down" data-hk="r:sut-testbeds/down" data-tip="테스트 대상·샘플 → CI 나빠지는 중: 과제 2개"></path><path d="M164,458.1 C432.0,458.1 432.0,421.1 700,421.1 L700,444.3 C432.0,444.3 432.0,481.3 164,481.3 Z" fill="#c98a12" fill-opacity="0.38" class="ent" style="animation-delay: 288.0ms" data-k="tag:sut-testbeds c:vuln r:sut-testbeds/vuln" data-hk="r:sut-testbeds/vuln" data-tip="테스트 대상·샘플 → 취약점 있음: 과제 9개"></path><path d="M164,434.9 C432.0,434.9 432.0,251.9 700,251.9 L700,275.1 C432.0,275.1 432.0,458.1 164,458.1 Z" fill="#e3a52c" fill-opacity="0.38" class="ent" style="animation-delay: 278.4ms" data-k="tag:sut-testbeds c:rate r:sut-testbeds/rate" data-hk="r:sut-testbeds/rate" data-tip="테스트 대상·샘플 → CI 성공률 90% 미만: 과제 9개"></path><path d="M164,432.3 C432.0,432.3 432.0,45.8 700,45.8 L700,48.4 C432.0,48.4 432.0,434.9 164,434.9 Z" fill="#d93a3a" fill-opacity="0.38" class="ent breathe" style="animation-delay: 268.8ms" data-k="tag:sut-testbeds c:gate r:sut-testbeds/gate" data-hk="r:sut-testbeds/gate" data-tip="테스트 대상·샘플 → Sonar 게이트 실패: 과제 1개"></path><path d="M164,394.5 C432.0,394.5 432.0,523.3 700,523.3 L700,549.1 C432.0,549.1 432.0,420.3 164,420.3 Z" fill="#7a5200" fill-opacity="0.38" class="ent" style="animation-delay: 259.2ms" data-k="tag:test-suites c:down r:test-suites/down" data-hk="r:test-suites/down" data-tip="테스트 스위트 → CI 나빠지는 중: 과제 10개"></path><path d="M164,373.9 C432.0,373.9 432.0,400.5 700,400.5 L700,421.1 C432.0,421.1 432.0,394.5 164,394.5 Z" fill="#c98a12" fill-opacity="0.38" class="ent" style="animation-delay: 249.6ms" data-k="tag:test-suites c:vuln r:test-suites/vuln" data-hk="r:test-suites/vuln" data-tip="테스트 스위트 → 취약점 있음: 과제 8개"></path><path d="M164,343.0 C432.0,343.0 432.0,220.9 700,220.9 L700,251.9 C432.0,251.9 432.0,373.9 164,373.9 Z" fill="#e3a52c" fill-opacity="0.38" class="ent" style="animation-delay: 240.0ms" data-k="tag:test-suites c:rate r:test-suites/rate" data-hk="r:test-suites/rate" data-tip="테스트 스위트 → CI 성공률 90% 미만: 과제 12개"></path><path d="M164,340.4 C432.0,340.4 432.0,126.5 700,126.5 L700,129.1 C432.0,129.1 432.0,343.0 164,343.0 Z" fill="#8f2020" fill-opacity="0.38" class="ent breathe" style="animation-delay: 230.4ms" data-k="tag:test-suites c:check r:test-suites/check" data-hk="r:test-suites/check" data-tip="테스트 스위트 → 최신 커밋 검사 실패: 과제 1개"></path><path d="M164,330.1 C432.0,330.1 432.0,96.4 700,96.4 L700,106.7 C432.0,106.7 432.0,340.4 164,340.4 Z" fill="#b52d2d" fill-opacity="0.38" class="ent breathe" style="animation-delay: 220.8ms" data-k="tag:test-suites c:cifail r:test-suites/cifail" data-hk="r:test-suites/cifail" data-tip="테스트 스위트 → 최근 CI 실패: 과제 4개"></path><path d="M164,317.2 C432.0,317.2 432.0,32.9 700,32.9 L700,45.8 C432.0,45.8 432.0,330.1 164,330.1 Z" fill="#d93a3a" fill-opacity="0.38" class="ent breathe" style="animation-delay: 211.2ms" data-k="tag:test-suites c:gate r:test-suites/gate" data-hk="r:test-suites/gate" data-tip="테스트 스위트 → Sonar 게이트 실패: 과제 5개"></path><path d="M164,289.7 C432.0,289.7 432.0,507.8 700,507.8 L700,523.3 C432.0,523.3 432.0,305.2 164,305.2 Z" fill="#7a5200" fill-opacity="0.38" class="ent" style="animation-delay: 201.6ms" data-k="tag:services c:down r:services/down" data-hk="r:services/down" data-tip="서비스 백엔드 → CI 나빠지는 중: 과제 6개"></path><path d="M164,269.1 C432.0,269.1 432.0,379.9 700,379.9 L700,400.5 C432.0,400.5 432.0,289.7 164,289.7 Z" fill="#c98a12" fill-opacity="0.38" class="ent" style="animation-delay: 192.0ms" data-k="tag:services c:vuln r:services/vuln" data-hk="r:services/vuln" data-tip="서비스 백엔드 → 취약점 있음: 과제 8개"></path><path d="M164,238.2 C432.0,238.2 432.0,190.0 700,190.0 L700,220.9 C432.0,220.9 432.0,269.1 164,269.1 Z" fill="#e3a52c" fill-opacity="0.38" class="ent" style="animation-delay: 182.4ms" data-k="tag:services c:rate r:services/rate" data-hk="r:services/rate" data-tip="서비스 백엔드 → CI 성공률 90% 미만: 과제 12개"></path><path d="M164,222.7 C432.0,222.7 432.0,81.0 700,81.0 L700,96.4 C432.0,96.4 432.0,238.2 164,238.2 Z" fill="#b52d2d" fill-opacity="0.38" class="ent breathe" style="animation-delay: 172.8ms" data-k="tag:services c:cifail r:services/cifail" data-hk="r:services/cifail" data-tip="서비스 백엔드 → 최근 CI 실패: 과제 6개"></path><path d="M164,182.4 C432.0,182.4 432.0,479.5 700,479.5 L700,507.8 C432.0,507.8 432.0,210.7 164,210.7 Z" fill="#7a5200" fill-opacity="0.38" class="ent" style="animation-delay: 163.2ms" data-k="tag:quality-tools c:down r:quality-tools/down" data-hk="r:quality-tools/down" data-tip="품질 도구 → CI 나빠지는 중: 과제 11개"></path><path d="M164,105.1 C432.0,105.1 432.0,302.5 700,302.5 L700,379.9 C432.0,379.9 432.0,182.4 164,182.4 Z" fill="#c98a12" fill-opacity="0.38" class="ent" style="animation-delay: 153.6ms" data-k="tag:quality-tools c:vuln r:quality-tools/vuln" data-hk="r:quality-tools/vuln" data-tip="품질 도구 → 취약점 있음: 과제 30개"></path><path d="M164,56.1 C432.0,56.1 432.0,141.1 700,141.1 L700,190.0 C432.0,190.0 432.0,105.1 164,105.1 Z" fill="#e3a52c" fill-opacity="0.38" class="ent" style="animation-delay: 144.0ms" data-k="tag:quality-tools c:rate r:quality-tools/rate" data-hk="r:quality-tools/rate" data-tip="품질 도구 → CI 성공률 90% 미만: 과제 19개"></path><path d="M164,48.4 C432.0,48.4 432.0,118.7 700,118.7 L700,126.5 C432.0,126.5 432.0,56.1 164,56.1 Z" fill="#8f2020" fill-opacity="0.38" class="ent breathe" style="animation-delay: 134.4ms" data-k="tag:quality-tools c:check r:quality-tools/check" data-hk="r:quality-tools/check" data-tip="품질 도구 → 최신 커밋 검사 실패: 과제 3개"></path><path d="M164,32.9 C432.0,32.9 432.0,65.5 700,65.5 L700,81.0 C432.0,81.0 432.0,48.4 164,48.4 Z" fill="#b52d2d" fill-opacity="0.38" class="ent breathe" style="animation-delay: 124.8ms" data-k="tag:quality-tools c:cifail r:quality-tools/cifail" data-hk="r:quality-tools/cifail" data-tip="품질 도구 → 최근 CI 실패: 과제 6개"></path><path d="M164,20.0 C432.0,20.0 432.0,20.0 700,20.0 L700,32.9 C432.0,32.9 432.0,32.9 164,32.9 Z" fill="#d93a3a" fill-opacity="0.38" class="ent breathe" style="animation-delay: 115.2ms" data-k="tag:quality-tools c:gate r:quality-tools/gate" data-hk="r:quality-tools/gate" data-tip="품질 도구 → Sonar 게이트 실패: 과제 5개"></path><rect x="150" y="20.0" width="14" height="190.7" fill="#334155" data-ft="tag:quality-tools" data-hk="tag:quality-tools" data-ftlabel="품질 도구" data-tip="품질 도구: 걸린 규칙 74건"/><text data-ft="tag:quality-tools" data-hk="tag:quality-tools" data-ftlabel="품질 도구" style="cursor: pointer" x="142" y="119.4" text-anchor="end" font-size="12.5" font-weight="700" fill="#131a24">품질 도구 <tspan font-weight="500" fill="#5b6676">74</tspan></text><rect x="150" y="222.7" width="14" height="82.5" fill="#334155" data-ft="tag:services" data-hk="tag:services" data-ftlabel="서비스 백엔드" data-tip="서비스 백엔드: 걸린 규칙 32건"/><text data-ft="tag:services" data-hk="tag:services" data-ftlabel="서비스 백엔드" style="cursor: pointer" x="142" y="268.0" text-anchor="end" font-size="12.5" font-weight="700" fill="#131a24">서비스 백엔드 <tspan font-weight="500" fill="#5b6676">32</tspan></text><rect x="150" y="317.2" width="14" height="103.1" fill="#334155" data-ft="tag:test-suites" data-hk="tag:test-suites" data-ftlabel="테스트 스위트" data-tip="테스트 스위트: 걸린 규칙 40건"/><text data-ft="tag:test-suites" data-hk="tag:test-suites" data-ftlabel="테스트 스위트" style="cursor: pointer" x="142" y="372.7" text-anchor="end" font-size="12.5" font-weight="700" fill="#131a24">테스트 스위트 <tspan font-weight="500" fill="#5b6676">40</tspan></text><rect x="150" y="432.3" width="14" height="54.1" fill="#334155" data-ft="tag:sut-testbeds" data-hk="tag:sut-testbeds" data-ftlabel="테스트 대상·샘플" data-tip="테스트 대상·샘플: 걸린 규칙 21건"/><text data-ft="tag:sut-testbeds" data-hk="tag:sut-testbeds" data-ftlabel="테스트 대상·샘플" style="cursor: pointer" x="142" y="463.4" text-anchor="end" font-size="12.5" font-weight="700" fill="#131a24">테스트 대상·샘플 <tspan font-weight="500" fill="#5b6676">21</tspan></text><rect x="150" y="498.4" width="14" height="46.4" fill="#334155" data-ft="tag:ai-devtools" data-hk="tag:ai-devtools" data-ftlabel="AI·개발 생산성" data-tip="AI·개발 생산성: 걸린 규칙 18건"/><text data-ft="tag:ai-devtools" data-hk="tag:ai-devtools" data-ftlabel="AI·개발 생산성" style="cursor: pointer" x="142" y="525.6" text-anchor="end" font-size="12.5" font-weight="700" fill="#131a24">AI·개발 생산성 <tspan font-weight="500" fill="#5b6676">18</tspan></text><rect x="150" y="556.8" width="14" height="23.2" fill="#334155" data-ft="tag:infra" data-hk="tag:infra" data-ftlabel="인프라·플랫폼" data-tip="인프라·플랫폼: 걸린 규칙 9건"/><text data-ft="tag:infra" data-hk="tag:infra" data-ftlabel="인프라·플랫폼" style="cursor: pointer" x="142" y="572.4" text-anchor="end" font-size="12.5" font-weight="700" fill="#131a24">인프라·플랫폼 <tspan font-weight="500" fill="#5b6676">9</tspan></text><rect x="700" y="20.0" width="14" height="33.5" fill="#d93a3a" data-ft="c:gate" data-hk="c:gate" data-ftlabel="Sonar 게이트 실패" data-tip="Sonar 게이트 실패: 13건"/><text data-ft="c:gate" data-hk="c:gate" data-ftlabel="Sonar 게이트 실패" x="722" y="40.8" font-size="12.5" font-weight="700" fill="#131a24">Sonar 게이트 실패 <tspan font-weight="500" fill="#5b6676" data-count="13">13</tspan></text><rect x="700" y="65.5" width="14" height="41.2" fill="#b52d2d" data-ft="c:cifail" data-hk="c:cifail" data-ftlabel="최근 CI 실패" data-tip="최근 CI 실패: 16건"/><text data-ft="c:cifail" data-hk="c:cifail" data-ftlabel="최근 CI 실패" x="722" y="90.1" font-size="12.5" font-weight="700" fill="#131a24">최근 CI 실패 <tspan font-weight="500" fill="#5b6676" data-count="16">16</tspan></text><rect x="700" y="118.7" width="14" height="10.3" fill="#8f2020" data-ft="c:check" data-hk="c:check" data-ftlabel="최신 커밋 검사 실패" data-tip="최신 커밋 검사 실패: 4건"/><text data-ft="c:check" data-hk="c:check" data-ftlabel="최신 커밋 검사 실패" x="722" y="127.9" font-size="12.5" font-weight="700" fill="#131a24">최신 커밋 검사 실패 <tspan font-weight="500" fill="#5b6676" data-count="4">4</tspan></text><rect x="700" y="141.1" width="14" height="149.5" fill="#e3a52c" data-ft="c:rate" data-hk="c:rate" data-ftlabel="CI 성공률 90% 미만" data-tip="CI 성공률 90% 미만: 58건"/><text data-ft="c:rate" data-hk="c:rate" data-ftlabel="CI 성공률 90% 미만" x="722" y="219.8" font-size="12.5" font-weight="700" fill="#131a24">CI 성공률 90% 미만 <tspan font-weight="500" fill="#5b6676" data-count="58">58</tspan></text><rect x="700" y="302.5" width="14" height="164.9" fill="#c98a12" data-ft="c:vuln" data-hk="c:vuln" data-ftlabel="취약점 있음" data-tip="취약점 있음: 64건"/><text data-ft="c:vuln" data-hk="c:vuln" data-ftlabel="취약점 있음" x="722" y="389.0" font-size="12.5" font-weight="700" fill="#131a24">취약점 있음 <tspan font-weight="500" fill="#5b6676" data-count="64">64</tspan></text><rect x="700" y="479.5" width="14" height="100.5" fill="#7a5200" data-ft="c:down" data-hk="c:down" data-ftlabel="CI 나빠지는 중" data-tip="CI 나빠지는 중: 39건"/><text data-ft="c:down" data-hk="c:down" data-ftlabel="CI 나빠지는 중" x="722" y="533.7" font-size="12.5" font-weight="700" fill="#131a24">CI 나빠지는 중 <tspan font-weight="500" fill="#5b6676" data-count="39">39</tspan></text></svg></div>
+</section>
+<aside aria-label="평가" style="flex: 1 1 300px; min-width: 0; display: flex; flex-direction: column; gap: 10px">
+<div style="background: #ffffff; border: 1px solid #d9dfe7; border-radius: 12px; padding: 10px 14px; display: flex; flex-direction: column; gap: 4px; font-size: 13px"><b style="font-size: 12.5px; color: #5b6676">5초 안에 답하는 것</b><span style="color: #131a24">문제 대부분이 무엇 때문인가</span></div>
+<div style="background: #ffffff; border: 1px solid #d9dfe7; border-radius: 12px; padding: 10px 14px; display: flex; flex-direction: column; gap: 4px; font-size: 13px"><b style="font-size: 12.5px; color: #5b6676">수백 개일 때</b><span style="color: #131a24">원인이 6개로 고정돼 과제 수와 무관하다.</span></div>
+<div style="background: #ffffff; border: 1px solid #d9dfe7; border-radius: 12px; padding: 10px 14px; display: flex; flex-direction: column; gap: 4px; font-size: 13px"><b style="font-size: 12.5px; color: #5b6676">드릴다운과 org</b><span style="color: #131a24">띠를 누르면 그 분류·원인의 과제 목록. org는 왼쪽에 기둥 하나 더(3단 흐름).</span></div>
+<div style="background: #ffffff; border: 1px solid #d9dfe7; border-radius: 12px; padding: 10px 14px; display: flex; flex-direction: column; gap: 4px; font-size: 13px"><b style="font-size: 12.5px; color: #5b6676">주의할 점</b><span style="color: #131a24">과제 하나가 여러 원인에 걸려 합계가 과제 수보다 크다. 위험과 주의의 무게 차이가 두께에 안 드러난다.</span></div>
+<div style="background: #ffffff; border: 1px solid #d9dfe7; border-radius: 12px; padding: 10px 14px; display: flex; flex-direction: column; gap: 4px; font-size: 13px"><b style="font-size: 12.5px; color: #5b6676">구현</b><span style="color: #131a24">중간 · 서버 SVG · 1~2일</span></div>
+<div style="background: #ffffff; border: 1px solid #d9dfe7; border-radius: 12px; padding: 10px 14px; display: flex; flex-direction: column; gap: 6px"><b style="font-size: 12.5px; color: #5b6676">범례 · 누르면 그 상태만</b><div style="display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 12px; color: #465263"><span data-ft="st:crit" data-hk="st:crit" data-ftlabel="위험"><i style="display: inline-block; width: 11px; height: 11px; border-radius: 3px; background: #d93a3a; vertical-align: -1px"></i> 위험</span><span data-ft="st:warn" data-hk="st:warn" data-ftlabel="주의"><i style="display: inline-block; width: 11px; height: 11px; border-radius: 3px; background: #e3a52c; vertical-align: -1px"></i> 주의</span><span data-ft="st:good" data-hk="st:good" data-ftlabel="양호"><i style="display: inline-block; width: 11px; height: 11px; border-radius: 3px; background: #a9d5bd; vertical-align: -1px"></i> 양호(일부러 옅게)</span><span data-ft="st:none" data-hk="st:none" data-ftlabel="측정 없음"><i style="display: inline-block; width: 11px; height: 11px; border-radius: 3px; border: 1px solid #9aa3af; vertical-align: -1px"></i> 측정 없음</span></div><b style="font-size: 12.5px; color: #5b6676; margin-top: 4px">org · 누르면 그 org만</b><div style="display: flex; flex-wrap: wrap; gap: 6px"><span data-ft="org:org-a" data-hk="org:org-a" data-ftlabel="org A" style="padding: 2px 10px; border-radius: 999px; border: 1px solid #c3cad4; font-size: 12px; color: #465263; background: #ffffff">org A</span><span data-ft="org:org-b" data-hk="org:org-b" data-ftlabel="org B" style="padding: 2px 10px; border-radius: 999px; border: 1px solid #c3cad4; font-size: 12px; color: #465263; background: #ffffff">org B</span><span data-ft="org:org-c" data-hk="org:org-c" data-ftlabel="org C" style="padding: 2px 10px; border-radius: 999px; border: 1px solid #c3cad4; font-size: 12px; color: #465263; background: #ffffff">org C</span></div></div>
+</aside>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":890}}'>
+class Component extends DCLogic {
+renderVals() {
+return { setRoot: this.sr || (this.sr = (el) => { this.root = el; }) };
+}
+componentDidMount() {
+const root = this.root;
+if (!root) return;
+const tip = root.querySelector('[data-tipbox]');
+const badge = root.querySelector('[data-clearfilter]');
+const reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+let cur = null; let pinned = false; let pinnedEl = null; let filt = null; let ptype = 'mouse';
+const sel = (k) => '[data-k~="' + k.replace(/"/g, '') + '"]';
+const hl = (key) => {
+if (key === cur) return;
+root.querySelectorAll('.hl').forEach((n) => n.classList.remove('hl'));
+cur = key;
+if (key) { root.querySelectorAll(sel(key)).forEach((n) => n.classList.add('hl')); root.classList.add('hov'); }
+else root.classList.remove('hov');
+};
+const show = (t, x, y) => {
+if (!tip) return;
+const r = root.getBoundingClientRect();
+tip.textContent = t; tip.style.display = 'block';
+let left = x - r.left + 14; const top = y - r.top + 16;
+if (left + tip.offsetWidth > r.width - 8) left = Math.max(4, x - r.left - tip.offsetWidth - 14);
+tip.style.transform = 'translate(' + left + 'px,' + top + 'px)';
+};
+const hide = () => { if (tip) tip.style.display = 'none'; };
+const keyOf = (t) => t.getAttribute('data-hk') || (t.getAttribute('data-k') || '').split(' ')[0];
+const filters = {}; const labels = {};
+const setFilter = (key, label) => {
+root.querySelectorAll('.fl').forEach((n) => n.classList.remove('fl'));
+if (key === null) { Object.keys(filters).forEach((ns) => { delete filters[ns]; }); }
+else { const ns = key.split(':')[0]; if (filters[ns] === key) delete filters[ns]; else { filters[ns] = key; labels[key] = label || key; } }
+const keys = Object.values(filters);
+filt = keys.length ? keys.join(' ') : null;
+if (keys.length) {
+root.querySelectorAll('[data-k]').forEach((n) => { const ks = (n.getAttribute('data-k') || '').split(' '); if (keys.every((k) => ks.indexOf(k) >= 0)) n.classList.add('fl'); });
+root.classList.add('filt');
+} else root.classList.remove('filt');
+root.querySelectorAll('[data-ft]').forEach((n) => n.setAttribute('aria-pressed', keys.indexOf(n.getAttribute('data-ft')) >= 0 ? 'true' : 'false'));
+if (badge) { badge.style.display = keys.length ? 'inline-block' : 'none'; badge.textContent = keys.length ? ('거르는 중: ' + keys.map((k) => labels[k]).join(' + ') + '  ✕') : ''; }
+};
+this.onMove = (e) => {
+if (pinned && e.pointerType !== 'mouse') return;
+const t = e.target.closest ? e.target.closest('[data-tip],[data-hk]') : null;
+if (!t) { if (!pinned) { hl(null); hide(); } return; }
+pinned = false;
+hl(keyOf(t));
+const tx = t.getAttribute('data-tip');
+if (tx) show(tx, e.clientX, e.clientY); else hide();
+};
+this.onDown = (e) => { ptype = e.pointerType || 'mouse'; };
+this.onLeave = () => { if (!pinned) { hl(null); hide(); } };
+this.onClick = (e) => {
+const sg = e.target.closest('[data-seg]');
+if (sg) { const cls = sg.getAttribute('data-seg'); const on = sg.getAttribute('data-val') === '1'; root.classList.toggle(cls, on); root.querySelectorAll('[data-seg="' + cls + '"]').forEach((b) => b.setAttribute('aria-pressed', ((b.getAttribute('data-val') === '1') === on) ? 'true' : 'false')); return; }
+const lk = e.target.closest('a[href][data-tip],[data-go][data-tip]');
+if (lk && ptype !== 'mouse' && pinnedEl !== lk) { e.preventDefault(); pinned = true; pinnedEl = lk; hl(keyOf(lk)); show(lk.getAttribute('data-tip'), e.clientX, e.clientY); return; }
+const gb = e.target.closest('[data-back]');
+if (gb && this.back) { e.preventDefault(); this.back(); return; }
+const gg = e.target.closest('[data-go]');
+if (gg && this.go) { e.preventDefault(); pinned = false; pinnedEl = null; hl(null); hide(); this.go(gg.getAttribute('data-go')); return; }
+const g = e.target.closest('[data-toggle]');
+if (g) { const on = root.classList.toggle(g.getAttribute('data-toggle')); g.setAttribute('aria-pressed', on ? 'true' : 'false'); g.textContent = on ? g.getAttribute('data-on') : g.getAttribute('data-off'); return; }
+const c = e.target.closest('[data-clearfilter]');
+if (c) { setFilter(null, ''); return; }
+const f = e.target.closest('[data-ft]');
+if (f) { setFilter(f.getAttribute('data-ft'), f.getAttribute('data-ftlabel')); }
+const s = e.target.closest('[data-scrollto]');
+if (s) { const box = root.querySelector('[data-scrollbox]'); if (box) { const u = +box.getAttribute('data-units') || 0; const k = (u && box.scrollHeight) ? box.scrollHeight / u : 1; box.scrollTo({ top: +s.getAttribute('data-scrollto') * k, behavior: reduce ? 'auto' : 'smooth' }); } }
+const o = e.target.closest('[data-open]');
+if (o) { const d = root.querySelector('#' + o.getAttribute('data-open')); if (d) { d.open = true; d.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' }); } }
+const t = e.target.closest('[data-tip]');
+if (t && ptype !== 'mouse') { pinned = true; hl(keyOf(t)); show(t.getAttribute('data-tip'), e.clientX, e.clientY); }
+else if (!t && !f && ptype !== 'mouse') { pinned = false; pinnedEl = null; hl(null); hide(); }
+};
+root.addEventListener('pointermove', this.onMove);
+root.addEventListener('pointerleave', this.onLeave);
+root.addEventListener('click', this.onClick);
+root.addEventListener('pointerdown', this.onDown);
+const box = root.querySelector('[data-scrollbox]');
+const view = root.querySelector('[data-mmview]');
+if (box && view) {
+const ratio = +view.getAttribute('data-ratio');
+this.onScroll = () => { const u = +box.getAttribute('data-units') || 0; const k = (u && box.scrollHeight) ? u / box.scrollHeight : 1; view.setAttribute('y', String(box.scrollTop * k * ratio)); view.setAttribute('height', String(box.clientHeight * k * ratio)); };
+this.onScroll();
+box.addEventListener('scroll', this.onScroll);
+this.box = box;
+}
+const scroller = root.closest('[data-scroller]');
+this.scroller = scroller;
+this.onWheel = (e) => {
+if (e.ctrlKey || e.metaKey) return;
+const ax = Math.abs(e.deltaX), ay = Math.abs(e.deltaY);
+if (scroller && e.defaultPrevented && ay > ax) { scroller.scrollTop += e.deltaMode === 1 ? e.deltaY * 16 : e.deltaY; }
+if (this.back && ax > ay * 1.5) {
+const now = e.timeStamp;
+if (!this.swAt || now - this.swAt > 400) { this.swX = 0; }
+this.swAt = now; this.swX += e.deltaX;
+if (this.swX < -160 && (!this.swDone || now - this.swDone > 900) && this.cur && this.cur !== 'home') { this.swDone = now; this.swX = 0; this.back(); }
+}
+};
+root.addEventListener('wheel', this.onWheel, { passive: true });
+const views = root.querySelectorAll('[data-view]');
+if (views.length) {
+const pos = {}; const stack = []; let hashMode = true;
+const parse = (h) => { const r = decodeURIComponent((h || '').replace(/^#[/]?/, '')); return r || 'home'; };
+const fill = (name) => {
+const src = root.querySelector('[data-pj^="' + name.replace(/"/g, '') + '|"]');
+if (!src) return;
+const f = src.getAttribute('data-pj').split('|');
+const set = (k, v) => root.querySelectorAll('[data-f="' + k + '"]').forEach((n) => { n.textContent = v; });
+set('name', f[0]); set('stl', f[1]); set('head', f[2]); set('lede', f[3]); set('rate', f[4]); set('rsub', f[5]); set('gate', f[6]); set('cov', f[7]); set('vuln', f[8]); set('bugs', f[9]);
+root.querySelectorAll('[data-fst]').forEach((n) => { n.className = 'st s-' + f[11]; });
+root.querySelectorAll('[data-fgate]').forEach((n) => { n.className = 'card kpi ' + (f[6] === '실패' ? 's-crit' : f[6] === '통과' ? 's-good' : ''); });
+root.querySelectorAll('[data-fvuln]').forEach((n) => { n.className = 'card kpi ' + (f[8] === '—' ? '' : (+f[8] > 0 ? 's-warn' : 's-good')); });
+const hs = f[10];
+root.querySelectorAll('[data-h]').forEach((n) => { const k = +n.getAttribute('data-h'); n.style.display = k < hs.length ? '' : 'none'; n.className = hs[k] === '0' ? 'f' : ''; });
+root.querySelectorAll('[data-fhist]').forEach((n) => { n.style.display = hs.length ? '' : 'none'; });
+};
+const show = (route) => {
+if (this.cur && scroller) pos[this.cur] = scroller.scrollTop;
+const parts = route.split('/'); const v = parts[0]; const arg = parts.slice(1).join('/');
+let el = root.querySelector('[data-view="' + route.replace(/"/g, '') + '"]') || root.querySelector('[data-view="' + v + '"]') || root.querySelector('[data-view="home"]');
+views.forEach((n) => { n.style.display = n === el ? 'flex' : 'none'; });
+const actual = el.getAttribute('data-view');
+if (actual === 'proj') fill(arg);
+root.querySelectorAll('[data-seg-route]').forEach((b) => b.setAttribute('aria-pressed', b.getAttribute('data-seg-route') === actual ? 'true' : 'false'));
+this.cur = actual === 'proj' ? route : actual;
+hl(null); hide(); pinned = false; pinnedEl = null;
+if (scroller) scroller.scrollTop = pos[this.cur] || 0;
+};
+this.go = (route) => {
+const target = route === 'home' ? '#/' : '#/' + route;
+let ok = false;
+if (hashMode) { try { location.hash = target; ok = parse(location.hash) === route; } catch (err) { ok = false; } }
+if (!ok) { hashMode = false; stack.push(this.cur || 'home'); show(route); }
+};
+this.back = () => {
+if (!hashMode) { if (stack.length) show(stack.pop()); return; }
+if (this.cur && this.cur !== 'home') { try { history.back(); } catch (err) { show('home'); } }
+};
+this.onHash = () => { if (hashMode) show(parse(location.hash)); };
+window.addEventListener('hashchange', this.onHash);
+this.onAux = (e) => { if (!hashMode && e.button === 3) { e.preventDefault(); this.back(); } };
+window.addEventListener('mouseup', this.onAux);
+this.onKey = (e) => { if (e.altKey && e.key === 'ArrowLeft' && !hashMode) { this.back(); } if (e.key === 'Enter' && e.target.closest && e.target.closest('[data-go]')) { this.go(e.target.closest('[data-go]').getAttribute('data-go')); } };
+root.addEventListener('keydown', this.onKey);
+show(parse(location.hash));
+}
+if (!reduce) {
+const nums = root.querySelectorAll('[data-count]');
+const t0 = performance.now();
+const step = (t) => {
+const k = Math.min(1, (t - t0) / 1100); const ease = 1 - Math.pow(1 - k, 3);
+nums.forEach((el) => { el.textContent = Math.round(+el.getAttribute('data-count') * ease).toLocaleString(); });
+if (k < 1) this.raf = requestAnimationFrame(step);
+};
+if (nums.length) this.raf = requestAnimationFrame(step);
+}
+}
+componentWillUnmount() {
+const root = this.root;
+if (this.raf) cancelAnimationFrame(this.raf);
+if (root) { root.removeEventListener('pointermove', this.onMove); root.removeEventListener('pointerleave', this.onLeave); root.removeEventListener('click', this.onClick); root.removeEventListener('pointerdown', this.onDown); }
+if (this.box) this.box.removeEventListener('scroll', this.onScroll);
+if (root) root.removeEventListener('wheel', this.onWheel);
+if (this.onHash) { window.removeEventListener('hashchange', this.onHash); window.removeEventListener('mouseup', this.onAux); root.removeEventListener('keydown', this.onKey); }
+}
+}
+</script>
+</body>
+</html>

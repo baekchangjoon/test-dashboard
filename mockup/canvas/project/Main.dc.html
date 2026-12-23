@@ -1,0 +1,299 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>test-dashboard 첫 화면 (태그별 분류 목업)</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0;background:#f4f6f9}
+a{color:#2a78d6}a:hover{color:#1d5aa6}
+.hm{width:100%;border-collapse:separate;border-spacing:0;overflow:clip}
+.hm th[scope="col"]{font-size:11.5px;font-weight:600;color:#5b6676;text-align:center;padding:6px 4px;border-bottom:1px solid #d9dfe7;white-space:nowrap}
+.hm th[scope="col"]:first-child{text-align:left}
+.hm tbody td,.hm tbody th{padding:3px 3px;border-bottom:1px solid #eef1f5}
+.hm tbody tr:last-child td,.hm tbody tr:last-child th{border-bottom:0}
+.hm tbody tr:hover td,.hm tbody tr:hover th{background:#f7f9fc}
+.hm .cell{height:26px;border-radius:6px;font:600 12.5px/26px ui-monospace,SFMono-Regular,Menlo,monospace;text-align:center;font-variant-numeric:tabular-nums}
+.hm .cell.empty{border:1.5px dashed #c3cad4;color:#6b7686;line-height:23px;font-weight:500}
+.hm .cell.hatch{background:repeating-linear-gradient(135deg,#eef2f7 0 5px,#dfe5ee 5px 10px);color:#465263}
+.hm .nm{text-align:left;font-weight:600;font-size:13px;white-space:nowrap}
+.dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:8px;vertical-align:1px}
+.dot.s-crit{background:#cf3d3d}.dot.s-warn{background:#b97a00;border-radius:2px}.dot.s-good{background:#16855a}.dot.s-none{border:2px solid #8490a0;width:5px;height:5px}
+.st{display:inline-block;font-size:11.5px;font-weight:600;padding:2px 8px;border-radius:999px;border:1px solid}
+.st.s-crit{color:#9f2323;border-color:#cf3d3d}.st.s-warn{color:#6e4a00;border-color:#b97a00}.st.s-good{color:#0d5c3a;border-color:#16855a}.st.s-none{color:#5b6676;border-color:#a3acb9}
+.pipe{margin-left:6px;font-size:10.5px;font-weight:600;color:#2a63b0;background:#e8f0fb;border-radius:4px;padding:1px 5px;vertical-align:1px}
+.dim{color:#a3acb9;font-weight:400}
+.act{display:inline-block;width:8px;height:8px;border-radius:50%;background:#2a78d6;vertical-align:1px}
+summary{cursor:pointer;list-style:none}summary::-webkit-details-marker{display:none}
+.tg[open] .car{transform:rotate(90deg)}
+.tagcard{text-decoration:none;color:#131a24}.tagcard:hover{border-color:#2a78d6!important}
+</style>
+</helmet>
+<div style="box-sizing: border-box; min-height: 100vh; background: #f4f6f9; color: #131a24; font-family: 'Pretendard','Apple SD Gothic Neo','Malgun Gothic',system-ui,sans-serif; font-size: 14px; line-height: 1.5">
+<header style="background: #ffffff; border-bottom: 1px solid #d9dfe7">
+<div style="max-width: 1320px; margin: 0 auto; padding: 12px 24px; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px">
+<strong style="font-size: 15px">test-dashboard</strong>
+<nav aria-label="분류 기준" style="display: flex; gap: 4px; font-size: 12.5px">
+<span style="padding: 3px 10px; border-radius: 999px; border: 1px dashed #c3cad4; color: #8490a0" title="org 정보가 들어오면 켜집니다">org별 (준비 중)</span>
+<span style="padding: 3px 10px; border-radius: 999px; background: #131a24; color: #ffffff; font-weight: 600">태그별</span>
+<span style="padding: 3px 10px; border-radius: 999px; border: 1px solid #d9dfe7; color: #465263">전체</span>
+</nav>
+<nav aria-label="보기 방식" style="display: flex; gap: 4px; font-size: 12.5px"><span aria-current="page" style="padding: 3px 10px; border-radius: 999px; background: #2a78d6; color: #ffffff; font-weight: 600">히트맵</span><a href="Map.dc.html" style="padding: 3px 10px; border-radius: 999px; border: 1px solid #d9dfe7; color: #465263; text-decoration: none">지형도</a><a href="Ring.dc.html" style="padding: 3px 10px; border-radius: 999px; border: 1px solid #d9dfe7; color: #465263; text-decoration: none">품질 링</a><a href="S01.dc.html" style="padding: 3px 10px; border-radius: 999px; border: 1px solid #2a78d6; color: #2a78d6; text-decoration: none; font-weight: 600">수백 개 규모 10안 →</a></nav>
+<span style="font-size: 12.5px; color: #6b7686">org baekchangjoon · 과제 20개 · 데이터 기준 2026-11-21</span>
+<span style="margin-left: auto; font-size: 12px; color: #6e4a00; background: #fbefd3; border-radius: 6px; padding: 3px 10px">목업: 태그는 임의 분류, 값은 설계 시안의 2026-11-21 데이터</span>
+</div>
+</header>
+<main style="max-width: 1320px; margin: 0 auto; padding: 20px 24px 48px; display: flex; flex-direction: column; gap: 16px">
+
+<section aria-label="전체 상태" style="background: #ffffff; border: 1px solid #d9dfe7; border-radius: 12px; padding: 14px 18px; display: flex; flex-wrap: wrap; align-items: center; gap: 10px 20px">
+<h1 style="margin: 0; font-size: 15px; font-weight: 700">전체</h1>
+<div role="img" aria-label="과제 20개: 위험 5, 주의 6, 측정 없음 2, 양호 7" style="flex: 1 1 420px"><div aria-hidden="true" style="display: flex; gap: 2px"><span title="위험 5" style="flex: 5 1 0; height: 28px; border-radius: 3px; background: #cf3d3d; color: #ffffff; font: 700 11px/28px system-ui; text-align: center; box-sizing: border-box">5</span><span title="주의 6" style="flex: 6 1 0; height: 28px; border-radius: 3px; background: #b97a00; color: #ffffff; font: 700 11px/28px system-ui; text-align: center; box-sizing: border-box">6</span><span title="측정 없음 2" style="flex: 2 1 0; height: 28px; border-radius: 3px; background: #ffffff; border: 1.5px dashed #a3acb9; color: #465263; font: 700 11px/28px system-ui; text-align: center; box-sizing: border-box">2</span><span title="양호 7" style="flex: 7 1 0; height: 28px; border-radius: 3px; background: #16855a; color: #ffffff; font: 700 11px/28px system-ui; text-align: center; box-sizing: border-box">7</span></div></div>
+<span style="font-size: 13px; color: #465263">위험 5개는 모두 <b>품질 도구</b>(3)와 <b>테스트 스위트</b>(2)</span>
+</section>
+
+<section aria-label="태그별 요약" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px">
+<a class="tagcard" href="#tag-quality-tools" style="background: #ffffff; border: 1px solid #d9dfe7; border-top: 4px solid #cf3d3d; border-radius: 12px; padding: 12px 14px; display: flex; flex-direction: column; gap: 8px">
+<div style="display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px 8px"><b style="font-size: 15px">품질 도구</b><span style="font-size: 11.5px; color: #6b7686; white-space: nowrap">과제 8 · 레포 15</span></div>
+<div aria-hidden="true" style="display: flex; gap: 2px"><span title="위험 3" style="flex: 3 1 0; height: 18px; border-radius: 3px; background: #cf3d3d; color: #ffffff; font: 700 11px/18px system-ui; text-align: center; box-sizing: border-box">3</span><span title="주의 3" style="flex: 3 1 0; height: 18px; border-radius: 3px; background: #b97a00; color: #ffffff; font: 700 11px/18px system-ui; text-align: center; box-sizing: border-box">3</span><span title="측정 없음 1" style="flex: 1 1 0; height: 18px; border-radius: 3px; background: #ffffff; border: 1.5px dashed #a3acb9; color: #465263; font: 700 11px/18px system-ui; text-align: center; box-sizing: border-box">1</span><span title="양호 1" style="flex: 1 1 0; height: 18px; border-radius: 3px; background: #16855a; color: #ffffff; font: 700 11px/18px system-ui; text-align: center; box-sizing: border-box">1</span></div>
+<span style="font-size: 12px; color: #465263">위험 3 · 주의 3 · 측정 없음 1 · 양호 1</span>
+<div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; font-size: 11.5px; color: #6b7686; border-top: 1px solid #eef1f5; padding-top: 8px">
+<div style="display: flex; flex-direction: column; gap: 2px"><span>CI 성공률</span><span style="font-size: 13.5px; color: #131a24"><b>94.5%</b></span></div>
+<div style="display: flex; flex-direction: column; gap: 2px"><span>게이트 통과</span><span style="font-size: 13.5px; color: #131a24"><b style="background: #fbe3e3; color: #9f2323; border-radius: 5px; padding: 0 6px">4 / 7</b></span></div>
+<div style="display: flex; flex-direction: column; gap: 2px"><span>취약점</span><span style="font-size: 13.5px; color: #131a24"><b style="background: #fbefd3; color: #6e4a00; border-radius: 5px; padding: 0 6px">22</b></span></div>
+</div>
+</a><a class="tagcard" href="#tag-test-suites" style="background: #ffffff; border: 1px solid #d9dfe7; border-top: 4px solid #cf3d3d; border-radius: 12px; padding: 12px 14px; display: flex; flex-direction: column; gap: 8px">
+<div style="display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px 8px"><b style="font-size: 15px">테스트 스위트</b><span style="font-size: 11.5px; color: #6b7686; white-space: nowrap">과제 3 · 레포 10</span></div>
+<div aria-hidden="true" style="display: flex; gap: 2px"><span title="위험 2" style="flex: 2 1 0; height: 18px; border-radius: 3px; background: #cf3d3d; color: #ffffff; font: 700 11px/18px system-ui; text-align: center; box-sizing: border-box">2</span><span title="양호 1" style="flex: 1 1 0; height: 18px; border-radius: 3px; background: #16855a; color: #ffffff; font: 700 11px/18px system-ui; text-align: center; box-sizing: border-box">1</span></div>
+<span style="font-size: 12px; color: #465263">위험 2 · 양호 1</span>
+<div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; font-size: 11.5px; color: #6b7686; border-top: 1px solid #eef1f5; padding-top: 8px">
+<div style="display: flex; flex-direction: column; gap: 2px"><span>CI 성공률</span><span style="font-size: 13.5px; color: #131a24"><b style="background: #fbefd3; color: #6e4a00; border-radius: 5px; padding: 0 6px">78.6%</b></span></div>
+<div style="display: flex; flex-direction: column; gap: 2px"><span>게이트 통과</span><span style="font-size: 13.5px; color: #131a24"><b style="background: #fbe3e3; color: #9f2323; border-radius: 5px; padding: 0 6px">2 / 3</b></span></div>
+<div style="display: flex; flex-direction: column; gap: 2px"><span>취약점</span><span style="font-size: 13.5px; color: #131a24"><b>0</b></span></div>
+</div>
+</a><a class="tagcard" href="#tag-sut-testbeds" style="background: #ffffff; border: 1px solid #d9dfe7; border-top: 4px solid #b97a00; border-radius: 12px; padding: 12px 14px; display: flex; flex-direction: column; gap: 8px">
+<div style="display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px 8px"><b style="font-size: 15px">테스트 대상·샘플</b><span style="font-size: 11.5px; color: #6b7686; white-space: nowrap">과제 2 · 레포 19</span></div>
+<div aria-hidden="true" style="display: flex; gap: 2px"><span title="주의 2" style="flex: 2 1 0; height: 18px; border-radius: 3px; background: #b97a00; color: #ffffff; font: 700 11px/18px system-ui; text-align: center; box-sizing: border-box">2</span></div>
+<span style="font-size: 12px; color: #465263">주의 2</span>
+<div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; font-size: 11.5px; color: #6b7686; border-top: 1px solid #eef1f5; padding-top: 8px">
+<div style="display: flex; flex-direction: column; gap: 2px"><span>CI 성공률</span><span style="font-size: 13.5px; color: #131a24"><b style="background: #fbefd3; color: #6e4a00; border-radius: 5px; padding: 0 6px">65.0%</b></span></div>
+<div style="display: flex; flex-direction: column; gap: 2px"><span>게이트 통과</span><span style="font-size: 13.5px; color: #131a24"><b>2 / 2</b></span></div>
+<div style="display: flex; flex-direction: column; gap: 2px"><span>취약점</span><span style="font-size: 13.5px; color: #131a24"><b style="background: #fbefd3; color: #6e4a00; border-radius: 5px; padding: 0 6px">18</b></span></div>
+</div>
+</a><a class="tagcard" href="#tag-ai-devtools" style="background: #ffffff; border: 1px solid #d9dfe7; border-top: 4px solid #b97a00; border-radius: 12px; padding: 12px 14px; display: flex; flex-direction: column; gap: 8px">
+<div style="display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px 8px"><b style="font-size: 15px">AI·개발 생산성</b><span style="font-size: 11.5px; color: #6b7686; white-space: nowrap">과제 5 · 레포 12</span></div>
+<div aria-hidden="true" style="display: flex; gap: 2px"><span title="주의 1" style="flex: 1 1 0; height: 18px; border-radius: 3px; background: #b97a00; color: #ffffff; font: 700 11px/18px system-ui; text-align: center; box-sizing: border-box">1</span><span title="측정 없음 1" style="flex: 1 1 0; height: 18px; border-radius: 3px; background: #ffffff; border: 1.5px dashed #a3acb9; color: #465263; font: 700 11px/18px system-ui; text-align: center; box-sizing: border-box">1</span><span title="양호 3" style="flex: 3 1 0; height: 18px; border-radius: 3px; background: #16855a; color: #ffffff; font: 700 11px/18px system-ui; text-align: center; box-sizing: border-box">3</span></div>
+<span style="font-size: 12px; color: #465263">주의 1 · 측정 없음 1 · 양호 3</span>
+<div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; font-size: 11.5px; color: #6b7686; border-top: 1px solid #eef1f5; padding-top: 8px">
+<div style="display: flex; flex-direction: column; gap: 2px"><span>CI 성공률</span><span style="font-size: 13.5px; color: #131a24"><b>96.1%</b></span></div>
+<div style="display: flex; flex-direction: column; gap: 2px"><span>게이트 통과</span><span style="font-size: 13.5px; color: #131a24"><b>4 / 4</b></span></div>
+<div style="display: flex; flex-direction: column; gap: 2px"><span>취약점</span><span style="font-size: 13.5px; color: #131a24"><b style="background: #fbefd3; color: #6e4a00; border-radius: 5px; padding: 0 6px">2</b></span></div>
+</div>
+</a><a class="tagcard" href="#tag-infra-misc" style="background: #ffffff; border: 1px solid #d9dfe7; border-top: 4px solid #16855a; border-radius: 12px; padding: 12px 14px; display: flex; flex-direction: column; gap: 8px">
+<div style="display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px 8px"><b style="font-size: 15px">인프라·개인·기타</b><span style="font-size: 11.5px; color: #6b7686; white-space: nowrap">과제 2 · 레포 16</span></div>
+<div aria-hidden="true" style="display: flex; gap: 2px"><span title="양호 2" style="flex: 2 1 0; height: 18px; border-radius: 3px; background: #16855a; color: #ffffff; font: 700 11px/18px system-ui; text-align: center; box-sizing: border-box">2</span></div>
+<span style="font-size: 12px; color: #465263">양호 2</span>
+<div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; font-size: 11.5px; color: #6b7686; border-top: 1px solid #eef1f5; padding-top: 8px">
+<div style="display: flex; flex-direction: column; gap: 2px"><span>CI 성공률</span><span style="font-size: 13.5px; color: #131a24"><b>100.0%</b></span></div>
+<div style="display: flex; flex-direction: column; gap: 2px"><span>게이트 통과</span><span style="font-size: 13.5px; color: #131a24"><b>2 / 2</b></span></div>
+<div style="display: flex; flex-direction: column; gap: 2px"><span>취약점</span><span style="font-size: 13.5px; color: #131a24"><b>0</b></span></div>
+</div>
+</a>
+</section>
+
+<div style="display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-start">
+<section aria-label="태그별 과제" style="flex: 999 1 720px; min-width: 0; display: flex; flex-direction: column; gap: 10px">
+<div style="display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 6px 16px">
+<h2 style="margin: 0; font-size: 15px; font-weight: 700">태그별 과제 × 지표</h2>
+<span style="font-size: 12px; color: #5b6676"><b style="color: #0d5c3a">✓</b> 양호 · <b style="color: #9f2323">✕</b> 위험 · <b style="color: #6e4a00">숫자</b> 주의 · ↓↑ 최근 5회 추세 · 파란 진하기는 판정 없음 · ○ 값 없음 · ● 14일 안 변경</span>
+</div>
+<details class="tg" id="tag-quality-tools" open style="border: 1px solid #d9dfe7; border-radius: 10px; background: #ffffff">
+<summary style="display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; padding: 10px 14px">
+<span class="car" aria-hidden="true" style="color: #6b7686; display: inline-block; width: 12px">▸</span>
+<b style="font-size: 14px; min-width: 130px">품질 도구</b>
+<span style="flex: 1 1 160px; max-width: 260px"><div aria-hidden="true" style="display: flex; gap: 2px"><span title="위험 3" style="flex: 3 1 0; height: 10px; border-radius: 3px; background: #cf3d3d; color: #ffffff; font: 700 11px/10px system-ui; text-align: center; box-sizing: border-box"></span><span title="주의 3" style="flex: 3 1 0; height: 10px; border-radius: 3px; background: #b97a00; color: #ffffff; font: 700 11px/10px system-ui; text-align: center; box-sizing: border-box"></span><span title="측정 없음 1" style="flex: 1 1 0; height: 10px; border-radius: 3px; background: #ffffff; border: 1.5px dashed #a3acb9; color: #465263; font: 700 11px/10px system-ui; text-align: center; box-sizing: border-box"></span><span title="양호 1" style="flex: 1 1 0; height: 10px; border-radius: 3px; background: #16855a; color: #ffffff; font: 700 11px/10px system-ui; text-align: center; box-sizing: border-box"></span></div></span>
+<span style="font-size: 12.5px; color: #465263">위험 3 · 주의 3 · 측정 없음 1 · 양호 1</span>
+<span style="margin-left: auto; font-size: 12px; color: #6b7686">과제 8개 · 재사용할 수 있는 테스트·분석 도구</span>
+</summary>
+<div style="overflow-x: auto; padding: 0 12px 10px">
+<table class="hm" style="min-width: 760px">
+<thead><tr>
+<th scope="col" style="width: 26%">과제</th>
+<th scope="col" style="width: 9%">상태</th>
+<th scope="col" style="width: 7.5%">최근 CI</th>
+<th scope="col" style="width: 8%">CI 성공률</th>
+<th scope="col" style="width: 7.5%">CI 추세</th>
+<th scope="col" style="width: 8%">Sonar 게이트</th>
+<th scope="col" style="width: 7.5%">취약점</th>
+<th scope="col" style="width: 7.5%">버그</th>
+<th scope="col" style="width: 9%">커버리지</th>
+<th scope="col" style="width: 10%">최근 변경</th>
+</tr></thead>
+<tbody>
+<tr><th scope="row" class="nm"><span class="dot s-crit" aria-hidden="true"></span><span class="pn">graph-rag-test-generator</span></th><td class="c" title="위험: Sonar 품질 게이트 실패 · Sonar 취약점 2건"><span class="st s-crit">위험</span></td><td class="c" title="최신 실행 성공"><div class="cell" style="background: #dcf1e6; color: #0d5c3a">✓</div></td><td class="c" title="CI 성공률 90.0% (27 / 30회), 기준 90%"><div class="cell" style="background: #dcf1e6; color: #0d5c3a">90%</div></td><td class="c" title="최근 5회 성공 100%, 이전 25회 88%"><div class="cell"><span class="dim">→</span></div></td><td class="c" title="Sonar 품질 게이트 실패"><div class="cell" style="background: #fbe3e3; color: #9f2323">✕</div></td><td class="c" title="Sonar 취약점 2건, 1건 이상이면 주의"><div class="cell" style="background: #fbefd3; color: #6e4a00">2</div></td><td class="c" title="Sonar 버그 36건(판정 기준 없음, 많을수록 진함)"><div class="cell" style="background: #2a63b0; color: #ffffff">36</div></td><td class="c" title="Sonar 커버리지 67.9%(판정 기준 없음, 높을수록 진함)"><div class="cell" style="background: #5f95d8; color: #ffffff">68%</div></td><td class="c" title="최근 푸시 2026-09-01"><div class="cell"><span class="dim">·</span></div></td></tr>
+<tr><th scope="row" class="nm"><span class="dot s-crit" aria-hidden="true"></span><span class="pn">hotspot-analysis</span></th><td class="c" title="위험: Sonar 품질 게이트 실패"><span class="st s-crit">위험</span></td><td class="c" title="최신 실행 성공"><div class="cell" style="background: #dcf1e6; color: #0d5c3a">✓</div></td><td class="c" title="CI 성공률 100.0% (30 / 30회), 기준 90%"><div class="cell" style="background: #dcf1e6; color: #0d5c3a">100%</div></td><td class="c" title="최근 5회 성공 100%, 이전 25회 100%"><div class="cell"><span class="dim">→</span></div></td><td class="c" title="Sonar 품질 게이트 실패"><div class="cell" style="background: #fbe3e3; color: #9f2323">✕</div></td><td class="c" title="Sonar 취약점 0건"><div class="cell" style="background: #dcf1e6; color: #0d5c3a">0</div></td><td class="c" title="Sonar 버그 2건(판정 기준 없음, 많을수록 진함)"><div class="cell" style="background: #d6e4f5; color: #1f3f66">2</div></td><td class="c" title="Sonar 커버리지 88.9%(판정 기준 없음, 높을수록 진함)"><div class="cell" style="background: #2a63b0; color: #ffffff">89%</div></td><td class="c" title="최근 푸시 2026-11-20(14일 안)"><div class="cell"><span class="act" aria-label="최근 14일 안에 변경"></span></div></td></tr>
+<tr><th scope="row" class="nm"><span class="dot s-crit" aria-hidden="true"></span><span class="pn">test-impact-analysis</span></th><td class="c" title="위험: Sonar 품질 게이트 실패"><span class="st s-crit">위험</span></td><td class="c" title="최신 실행 성공"><div class="cell" style="background: #dcf1e6; color: #0d5c3a">✓</div></td><td class="c" title="CI 성공률 90.0% (27 / 30회), 기준 90%"><div class="cell" style="background: #dcf1e6; color: #0d5c3a">90%</div></td><td class="c" title="최근 5회 성공 60%, 이전 25회 96%"><div class="cell" style="background: #fbe3e3; color: #9f2323">↓</div></td><td class="c" title="Sonar 품질 게이트 실패"><div class="cell" style="background: #fbe3e3; color: #9f2323">✕</div></td><td class="c" title="Sonar 취약점 0건"><div class="cell" style="background: #dcf1e6; color: #0d5c3a">0</div></td><td class="c" title="Sonar 버그 0건(판정 기준 없음, 많을수록 진함)"><div class="cell" style="background: #eef2f7; color: #465263">0</div></td><td class="c" title="Sonar 커버리지 87.7%(판정 기준 없음, 높을수록 진함)"><div class="cell" style="background: #2a63b0; color: #ffffff">88%</div></td><td class="c" title="최근 푸시 2026-11-20(14일 안)"><div class="cell"><span class="act" aria-label="최근 14일 안에 변경"></span></div></td></tr>
+<tr><th scope="row" class="nm"><span class="dot s-warn" aria-hidden="true"></span><span class="pn">ManualTestCoverageMeasurement</span></th><td class="c" title="주의: Sonar 취약점 5건"><span class="st s-warn">주의</span></td><td class="c" title="최신 실행 성공"><div class="cell" style="background: #dcf1e6; color: #0d5c3a">✓</div></td><td class="c" title="표본 부족: 최근 1회 중 1회 성공(5회 미만은 판정 안 함)"><div class="cell empty">1회</div></td><td class="c" title="이력 6회 미만: 추세 없음"><div class="cell"><span class="dim">·</span></div></td><td class="c" title="Sonar 품질 게이트 통과"><div class="cell" style="background: #dcf1e6; color: #0d5c3a">✓</div></td><td class="c" title="Sonar 취약점 5건, 1건 이상이면 주의"><div class="cell" style="background: #fbefd3; color: #6e4a00">5</div></td><td class="c" title="Sonar 버그 26건(판정 기준 없음, 많을수록 진함)"><div class="cell" style="background: #2a63b0; color: #ffffff">26</div></td><td class="c" title="Sonar 커버리지 0.0%: 커버리지 리포트를 보내지 않았을 수 있음"><div class="cell hatch">0%</div></td><td class="c" title="최근 푸시 2026-08-07"><div class="cell"><span class="dim">·</span></div></td></tr>
+<tr><th scope="row" class="nm"><span class="dot s-warn" aria-hidden="true"></span><span class="pn">parallel-per-test-coverage</span></th><td class="c" title="주의: Sonar 취약점 7건"><span class="st s-warn">주의</span></td><td class="c" title="최근 CI 기록 없음"><div class="cell empty">○</div></td><td class="c" title="CI 실행 없음"><div class="cell empty">○</div></td><td class="c" title="이력 6회 미만: 추세 없음"><div class="cell"><span class="dim">·</span></div></td><td class="c" title="Sonar 품질 게이트 통과"><div class="cell" style="background: #dcf1e6; color: #0d5c3a">✓</div></td><td class="c" title="Sonar 취약점 7건, 1건 이상이면 주의"><div class="cell" style="background: #fbefd3; color: #6e4a00">7</div></td><td class="c" title="Sonar 버그 22건(판정 기준 없음, 많을수록 진함)"><div class="cell" style="background: #5f95d8; color: #ffffff">22</div></td><td class="c" title="Sonar 커버리지 6.3%(판정 기준 없음, 높을수록 진함)"><div class="cell" style="background: #d6e4f5; color: #1f3f66">6%</div></td><td class="c" title="최근 푸시 2026-09-26"><div class="cell"><span class="dim">·</span></div></td></tr>
+<tr><th scope="row" class="nm"><span class="dot s-warn" aria-hidden="true"></span><span class="pn">sonarqube-ai-agent</span></th><td class="c" title="주의: Sonar 취약점 8건"><span class="st s-warn">주의</span></td><td class="c" title="최신 실행 성공"><div class="cell" style="background: #dcf1e6; color: #0d5c3a">✓</div></td><td class="c" title="CI 성공률 100.0% (17 / 17회), 기준 90%"><div class="cell" style="background: #dcf1e6; color: #0d5c3a">100%</div></td><td class="c" title="최근 5회 성공 100%, 이전 12회 100%"><div class="cell"><span class="dim">→</span></div></td><td class="c" title="Sonar 품질 게이트 통과"><div class="cell" style="background: #dcf1e6; color: #0d5c3a">✓</div></td><td class="c" title="Sonar 취약점 8건, 1건 이상이면 주의"><div class="cell" style="background: #fbefd3; color: #6e4a00">8</div></td><td class="c" title="Sonar 버그 23건(판정 기준 없음, 많을수록 진함)"><div class="cell" style="background: #5f95d8; color: #ffffff">23</div></td><td class="c" title="Sonar 커버리지 0.0%: 커버리지 리포트를 보내지 않았을 수 있음"><div class="cell hatch">0%</div></td><td class="c" title="최근 푸시 2026-08-07"><div class="cell"><span class="dim">·</span></div></td></tr>
+<tr><th scope="row" class="nm"><span class="dot s-none" aria-hidden="true"></span><span class="pn">test-dashboard</span></th><td class="c" title="측정 없음: CI와 Sonar 기록이 모두 없음"><span class="st s-none">측정 없음</span></td><td class="c" title="최근 CI 기록 없음"><div class="cell empty">○</div></td><td class="c" title="CI 실행 없음"><div class="cell empty">○</div></td><td class="c" title="이력 6회 미만: 추세 없음"><div class="cell"><span class="dim">·</span></div></td><td class="c" title="Sonar 연결 없음"><div class="cell empty">○</div></td><td class="c" title="Sonar 연결 없음"><div class="cell empty">○</div></td><td class="c" title="Sonar 연결 없음"><div class="cell empty">○</div></td><td class="c" title="커버리지 값 없음"><div class="cell empty">○</div></td><td class="c" title="최근 푸시 2026-11-21(14일 안)"><div class="cell"><span class="act" aria-label="최근 14일 안에 변경"></span></div></td></tr>
+<tr><th scope="row" class="nm"><span class="dot s-good" aria-hidden="true"></span><span class="pn">spring-chaos-harness</span></th><td class="c" title="양호"><span class="st s-good">양호</span></td><td class="c" title="최신 실행 성공"><div class="cell" style="background: #dcf1e6; color: #0d5c3a">✓</div></td><td class="c" title="표본 부족: 최근 2회 중 2회 성공(5회 미만은 판정 안 함)"><div class="cell empty">2회</div></td><td class="c" title="이력 6회 미만: 추세 없음"><div class="cell"><span class="dim">·</span></div></td><td class="c" title="Sonar 품질 게이트 통과"><div class="cell" style="background: #dcf1e6; color: #0d5c3a">✓</div></td><td class="c" title="Sonar 취약점 0건"><div class="cell" style="background: #dcf1e6; color: #0d5c3a">0</div></td><td class="c" title="Sonar 버그 0건(판정 기준 없음, 많을수록 진함)"><div class="cell" style="background: #eef2f7; color: #465263">0</div></td><td class="c" title="커버리지 값 없음"><div class="cell empty">○</div></td><td class="c" title="최근 푸시 2026-08-10"><div class="cell"><span class="dim">·</span></div></td></tr>
+</tbody>
+</table>
+</div>
+</details><details class="tg" id="tag-test-suites" open style="border: 1px solid #d9dfe7; border-radius: 10px; background: #ffffff">
+<summary style="display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; padding: 10px 14px">
+<span class="car" aria-hidden="true" style="color: #6b7686; display: inline-block; width: 12px">▸</span>
+<b style="font-size: 14px; min-width: 130px">테스트 스위트</b>
+<span style="flex: 1 1 160px; max-width: 260px"><div aria-hidden="true" style="display: flex; gap: 2px"><span title="위험 2" style="flex: 2 1 0; height: 10px; border-radius: 3px; background: #cf3d3d; color: #ffffff; font: 700 11px/10px system-ui; text-align: center; box-sizing: border-box"></span><span title="양호 1" style="flex: 1 1 0; height: 10px; border-radius: 3px; background: #16855a; color: #ffffff; font: 700 11px/10px system-ui; text-align: center; box-sizing: border-box"></span></div></span>
+<span style="font-size: 12.5px; color: #465263">위험 2 · 양호 1</span>
+<span style="margin-left: auto; font-size: 12px; color: #6b7686">과제 3개 · 특정 대상을 검증하는 테스트 묶음·PoC</span>
+</summary>
+<div style="overflow-x: auto; padding: 0 12px 10px">
+<table class="hm" style="min-width: 760px">
+<thead><tr>
+<th scope="col" style="width: 26%">과제</th>
+<th scope="col" style="width: 9%">상태</th>
+<th scope="col" style="width: 7.5%">최근 CI</th>
+<th scope="col" style="width: 8%">CI 성공률</th>
+<th scope="col" style="width: 7.5%">CI 추세</th>
+<th scope="col" style="width: 8%">Sonar 게이트</th>
+<th scope="col" style="width: 7.5%">취약점</th>
+<th scope="col" style="width: 7.5%">버그</th>
+<th scope="col" style="width: 9%">커버리지</th>
+<th scope="col" style="width: 10%">최근 변경</th>
+</tr></thead>
+<tbody>
+<tr><th scope="row" class="nm"><span class="dot s-crit" aria-hidden="true"></span><span class="pn">CEF-Browser-Playwright</span></th><td class="c" title="위험: 기본 브랜치의 최근 CI 실패"><span class="st s-crit">위험</span></td><td class="c" title="최신 실행 실패"><div class="cell" style="background: #fbe3e3; color: #9f2323">✕</div></td><td class="c" title="표본 부족: 최근 4회 중 1회 성공(5회 미만은 판정 안 함)"><div class="cell empty">4회</div></td><td class="c" title="이력 6회 미만: 추세 없음"><div class="cell"><span class="dim">·</span></div></td><td class="c" title="Sonar 품질 게이트 통과"><div class="cell" style="background: #dcf1e6; color: #0d5c3a">✓</div></td><td class="c" title="Sonar 취약점 0건"><div class="cell" style="background: #dcf1e6; color: #0d5c3a">0</div></td><td class="c" title="Sonar 버그 1건(판정 기준 없음, 많을수록 진함)"><div class="cell" style="background: #d6e4f5; color: #1f3f66">1</div></td><td class="c" title="Sonar 커버리지 0.0%: 커버리지 리포트를 보내지 않았을 수 있음"><div class="cell hatch">0%</div></td><td class="c" title="최근 푸시 2026-08-07"><div class="cell"><span class="dim">·</span></div></td></tr>
+<tr><th scope="row" class="nm"><span class="dot s-crit" aria-hidden="true"></span><span class="pn">MailosaurDemo</span></th><td class="c" title="위험: Sonar 품질 게이트 실패 · 최신 커밋의 검사 실패: build-and-test"><span class="st s-crit">위험</span></td><td class="c" title="최신 커밋 검사 실패: build-and-test"><div class="cell" style="background: #fbe3e3; color: #9f2323">✕</div></td><td class="c" title="표본 부족: 최근 2회 중 1회 성공(5회 미만은 판정 안 함)"><div class="cell empty">2회</div></td><td class="c" title="이력 6회 미만: 추세 없음"><div class="cell"><span class="dim">·</span></div></td><td class="c" title="Sonar 품질 게이트 실패"><div class="cell" style="background: #fbe3e3; color: #9f2323">✕</div></td><td class="c" title="Sonar 취약점 0건"><div class="cell" style="background: #dcf1e6; color: #0d5c3a">0</div></td><td class="c" title="Sonar 버그 0건(판정 기준 없음, 많을수록 진함)"><div class="cell" style="background: #eef2f7; color: #465263">0</div></td><td class="c" title="Sonar 커버리지 0.0%: 커버리지 리포트를 보내지 않았을 수 있음"><div class="cell hatch">0%</div></td><td class="c" title="최근 푸시 2026-08-07"><div class="cell"><span class="dim">·</span></div></td></tr>
+<tr><th scope="row" class="nm"><span class="dot s-good" aria-hidden="true"></span><span class="pn">mock-oauth2-server-poc</span></th><td class="c" title="양호"><span class="st s-good">양호</span></td><td class="c" title="최신 실행 성공"><div class="cell" style="background: #dcf1e6; color: #0d5c3a">✓</div></td><td class="c" title="CI 성공률 90.9% (20 / 22회), 기준 90%"><div class="cell" style="background: #dcf1e6; color: #0d5c3a">91%</div></td><td class="c" title="최근 5회 성공 60%, 이전 17회 100%"><div class="cell" style="background: #fbe3e3; color: #9f2323">↓</div></td><td class="c" title="Sonar 품질 게이트 통과"><div class="cell" style="background: #dcf1e6; color: #0d5c3a">✓</div></td><td class="c" title="Sonar 취약점 0건"><div class="cell" style="background: #dcf1e6; color: #0d5c3a">0</div></td><td class="c" title="Sonar 버그 1건(판정 기준 없음, 많을수록 진함)"><div class="cell" style="background: #d6e4f5; color: #1f3f66">1</div></td><td class="c" title="Sonar 커버리지 0.0%: 커버리지 리포트를 보내지 않았을 수 있음"><div class="cell hatch">0%</div></td><td class="c" title="최근 푸시 2026-08-07"><div class="cell"><span class="dim">·</span></div></td></tr>
+</tbody>
+</table>
+</div>
+</details><details class="tg" id="tag-sut-testbeds" style="border: 1px solid #d9dfe7; border-radius: 10px; background: #ffffff">
+<summary style="display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; padding: 10px 14px">
+<span class="car" aria-hidden="true" style="color: #6b7686; display: inline-block; width: 12px">▸</span>
+<b style="font-size: 14px; min-width: 130px">테스트 대상·샘플</b>
+<span style="flex: 1 1 160px; max-width: 260px"><div aria-hidden="true" style="display: flex; gap: 2px"><span title="주의 2" style="flex: 2 1 0; height: 10px; border-radius: 3px; background: #b97a00; color: #ffffff; font: 700 11px/10px system-ui; text-align: center; box-sizing: border-box"></span></div></span>
+<span style="font-size: 12.5px; color: #465263">주의 2</span>
+<span style="margin-left: auto; font-size: 12px; color: #6b7686">과제 2개 · 도구를 검증하는 SUT·샘플 앱</span>
+</summary>
+<div style="overflow-x: auto; padding: 0 12px 10px">
+<table class="hm" style="min-width: 760px">
+<thead><tr>
+<th scope="col" style="width: 26%">과제</th>
+<th scope="col" style="width: 9%">상태</th>
+<th scope="col" style="width: 7.5%">최근 CI</th>
+<th scope="col" style="width: 8%">CI 성공률</th>
+<th scope="col" style="width: 7.5%">CI 추세</th>
+<th scope="col" style="width: 8%">Sonar 게이트</th>
+<th scope="col" style="width: 7.5%">취약점</th>
+<th scope="col" style="width: 7.5%">버그</th>
+<th scope="col" style="width: 9%">커버리지</th>
+<th scope="col" style="width: 10%">최근 변경</th>
+</tr></thead>
+<tbody>
+<tr><th scope="row" class="nm"><span class="dot s-warn" aria-hidden="true"></span><span class="pn">CEF-Browser</span></th><td class="c" title="주의: 최근 CI 11회 중 6회 실패"><span class="st s-warn">주의</span></td><td class="c" title="최신 실행 성공"><div class="cell" style="background: #dcf1e6; color: #0d5c3a">✓</div></td><td class="c" title="CI 성공률 45.5% (5 / 11회), 기준 90%"><div class="cell" style="background: #fbefd3; color: #6e4a00">45%</div></td><td class="c" title="최근 5회 성공 80%, 이전 6회 17%"><div class="cell" style="background: #dcf1e6; color: #0d5c3a">↑</div></td><td class="c" title="Sonar 품질 게이트 통과"><div class="cell" style="background: #dcf1e6; color: #0d5c3a">✓</div></td><td class="c" title="Sonar 취약점 0건"><div class="cell" style="background: #dcf1e6; color: #0d5c3a">0</div></td><td class="c" title="Sonar 버그 0건(판정 기준 없음, 많을수록 진함)"><div class="cell" style="background: #eef2f7; color: #465263">0</div></td><td class="c" title="커버리지 값 없음"><div class="cell empty">○</div></td><td class="c" title="최근 푸시 2026-08-07"><div class="cell"><span class="dim">·</span></div></td></tr>
+<tr><th scope="row" class="nm"><span class="dot s-warn" aria-hidden="true"></span><span class="pn">spring-petclinic</span><span class="pipe">파이프라인</span></th><td class="c" title="주의: 최근 CI 9회 중 1회 실패 · Sonar 취약점 18건"><span class="st s-warn">주의</span></td><td class="c" title="최신 실행 성공"><div class="cell" style="background: #dcf1e6; color: #0d5c3a">✓</div></td><td class="c" title="CI 성공률 88.9% (8 / 9회), 기준 90%"><div class="cell" style="background: #fbefd3; color: #6e4a00">89%</div></td><td class="c" title="최근 5회 성공 100%, 이전 4회 75%"><div class="cell" style="background: #dcf1e6; color: #0d5c3a">↑</div></td><td class="c" title="Sonar 품질 게이트 통과"><div class="cell" style="background: #dcf1e6; color: #0d5c3a">✓</div></td><td class="c" title="Sonar 취약점 18건, 1건 이상이면 주의"><div class="cell" style="background: #fbefd3; color: #6e4a00">18</div></td><td class="c" title="Sonar 버그 2건(판정 기준 없음, 많을수록 진함)"><div class="cell" style="background: #d6e4f5; color: #1f3f66">2</div></td><td class="c" title="Sonar 커버리지 57.1%(판정 기준 없음, 높을수록 진함)"><div class="cell" style="background: #a9c7ec; color: #16325a">57%</div></td><td class="c" title="최근 푸시 2026-08-07"><div class="cell"><span class="dim">·</span></div></td></tr>
+</tbody>
+</table>
+</div>
+</details><details class="tg" id="tag-ai-devtools" style="border: 1px solid #d9dfe7; border-radius: 10px; background: #ffffff">
+<summary style="display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; padding: 10px 14px">
+<span class="car" aria-hidden="true" style="color: #6b7686; display: inline-block; width: 12px">▸</span>
+<b style="font-size: 14px; min-width: 130px">AI·개발 생산성</b>
+<span style="flex: 1 1 160px; max-width: 260px"><div aria-hidden="true" style="display: flex; gap: 2px"><span title="주의 1" style="flex: 1 1 0; height: 10px; border-radius: 3px; background: #b97a00; color: #ffffff; font: 700 11px/10px system-ui; text-align: center; box-sizing: border-box"></span><span title="측정 없음 1" style="flex: 1 1 0; height: 10px; border-radius: 3px; background: #ffffff; border: 1.5px dashed #a3acb9; color: #465263; font: 700 11px/10px system-ui; text-align: center; box-sizing: border-box"></span><span title="양호 3" style="flex: 3 1 0; height: 10px; border-radius: 3px; background: #16855a; color: #ffffff; font: 700 11px/10px system-ui; text-align: center; box-sizing: border-box"></span></div></span>
+<span style="font-size: 12.5px; color: #465263">주의 1 · 측정 없음 1 · 양호 3</span>
+<span style="margin-left: auto; font-size: 12px; color: #6b7686">과제 5개 · 에이전트 스킬·메모리·지표 도구</span>
+</summary>
+<div style="overflow-x: auto; padding: 0 12px 10px">
+<table class="hm" style="min-width: 760px">
+<thead><tr>
+<th scope="col" style="width: 26%">과제</th>
+<th scope="col" style="width: 9%">상태</th>
+<th scope="col" style="width: 7.5%">최근 CI</th>
+<th scope="col" style="width: 8%">CI 성공률</th>
+<th scope="col" style="width: 7.5%">CI 추세</th>
+<th scope="col" style="width: 8%">Sonar 게이트</th>
+<th scope="col" style="width: 7.5%">취약점</th>
+<th scope="col" style="width: 7.5%">버그</th>
+<th scope="col" style="width: 9%">커버리지</th>
+<th scope="col" style="width: 10%">최근 변경</th>
+</tr></thead>
+<tbody>
+<tr><th scope="row" class="nm"><span class="dot s-warn" aria-hidden="true"></span><span class="pn">token-stats</span></th><td class="c" title="주의: Sonar 취약점 2건"><span class="st s-warn">주의</span></td><td class="c" title="최신 실행 성공"><div class="cell" style="background: #dcf1e6; color: #0d5c3a">✓</div></td><td class="c" title="CI 성공률 93.3% (14 / 15회), 기준 90%"><div class="cell" style="background: #dcf1e6; color: #0d5c3a">93%</div></td><td class="c" title="최근 5회 성공 80%, 이전 10회 100%"><div class="cell"><span class="dim">→</span></div></td><td class="c" title="Sonar 품질 게이트 통과"><div class="cell" style="background: #dcf1e6; color: #0d5c3a">✓</div></td><td class="c" title="Sonar 취약점 2건, 1건 이상이면 주의"><div class="cell" style="background: #fbefd3; color: #6e4a00">2</div></td><td class="c" title="Sonar 버그 32건(판정 기준 없음, 많을수록 진함)"><div class="cell" style="background: #2a63b0; color: #ffffff">32</div></td><td class="c" title="Sonar 커버리지 0.0%: 커버리지 리포트를 보내지 않았을 수 있음"><div class="cell hatch">0%</div></td><td class="c" title="최근 푸시 2026-08-07"><div class="cell"><span class="dim">·</span></div></td></tr>
+<tr><th scope="row" class="nm"><span class="dot s-none" aria-hidden="true"></span><span class="pn">humanize-sepia</span></th><td class="c" title="측정 없음: CI와 Sonar 기록이 모두 없음"><span class="st s-none">측정 없음</span></td><td class="c" title="최근 CI 기록 없음"><div class="cell empty">○</div></td><td class="c" title="CI 실행 없음"><div class="cell empty">○</div></td><td class="c" title="이력 6회 미만: 추세 없음"><div class="cell"><span class="dim">·</span></div></td><td class="c" title="Sonar 연결 없음"><div class="cell empty">○</div></td><td class="c" title="Sonar 연결 없음"><div class="cell empty">○</div></td><td class="c" title="Sonar 연결 없음"><div class="cell empty">○</div></td><td class="c" title="커버리지 값 없음"><div class="cell empty">○</div></td><td class="c" title="최근 푸시 2026-11-06"><div class="cell"><span class="dim">·</span></div></td></tr>
+<tr><th scope="row" class="nm"><span class="dot s-good" aria-hidden="true"></span><span class="pn">atlassian-browser-skills</span></th><td class="c" title="양호"><span class="st s-good">양호</span></td><td class="c" title="최신 실행 성공"><div class="cell" style="background: #dcf1e6; color: #0d5c3a">✓</div></td><td class="c" title="CI 성공률 92.6% (25 / 27회), 기준 90%"><div class="cell" style="background: #dcf1e6; color: #0d5c3a">93%</div></td><td class="c" title="최근 5회 성공 100%, 이전 22회 91%"><div class="cell"><span class="dim">→</span></div></td><td class="c" title="Sonar 품질 게이트 통과"><div class="cell" style="background: #dcf1e6; color: #0d5c3a">✓</div></td><td class="c" title="Sonar 취약점 0건"><div class="cell" style="background: #dcf1e6; color: #0d5c3a">0</div></td><td class="c" title="Sonar 버그 0건(판정 기준 없음, 많을수록 진함)"><div class="cell" style="background: #eef2f7; color: #465263">0</div></td><td class="c" title="Sonar 커버리지 0.0%: 커버리지 리포트를 보내지 않았을 수 있음"><div class="cell hatch">0%</div></td><td class="c" title="최근 푸시 2026-08-07"><div class="cell"><span class="dim">·</span></div></td></tr>
+<tr><th scope="row" class="nm"><span class="dot s-good" aria-hidden="true"></span><span class="pn">kn-estimator</span></th><td class="c" title="양호"><span class="st s-good">양호</span></td><td class="c" title="최신 실행 성공"><div class="cell" style="background: #dcf1e6; color: #0d5c3a">✓</div></td><td class="c" title="CI 성공률 100.0% (30 / 30회), 기준 90%"><div class="cell" style="background: #dcf1e6; color: #0d5c3a">100%</div></td><td class="c" title="최근 5회 성공 100%, 이전 25회 100%"><div class="cell"><span class="dim">→</span></div></td><td class="c" title="Sonar 품질 게이트 통과"><div class="cell" style="background: #dcf1e6; color: #0d5c3a">✓</div></td><td class="c" title="Sonar 취약점 0건"><div class="cell" style="background: #dcf1e6; color: #0d5c3a">0</div></td><td class="c" title="Sonar 버그 0건(판정 기준 없음, 많을수록 진함)"><div class="cell" style="background: #eef2f7; color: #465263">0</div></td><td class="c" title="Sonar 커버리지 91.6%(판정 기준 없음, 높을수록 진함)"><div class="cell" style="background: #2a63b0; color: #ffffff">92%</div></td><td class="c" title="최근 푸시 2026-08-10"><div class="cell"><span class="dim">·</span></div></td></tr>
+<tr><th scope="row" class="nm"><span class="dot s-good" aria-hidden="true"></span><span class="pn">VcsStatistics</span></th><td class="c" title="양호"><span class="st s-good">양호</span></td><td class="c" title="최신 실행 성공"><div class="cell" style="background: #dcf1e6; color: #0d5c3a">✓</div></td><td class="c" title="CI 성공률 96.7% (29 / 30회), 기준 90%"><div class="cell" style="background: #dcf1e6; color: #0d5c3a">97%</div></td><td class="c" title="최근 5회 성공 100%, 이전 25회 96%"><div class="cell"><span class="dim">→</span></div></td><td class="c" title="Sonar 품질 게이트 통과"><div class="cell" style="background: #dcf1e6; color: #0d5c3a">✓</div></td><td class="c" title="Sonar 취약점 0건"><div class="cell" style="background: #dcf1e6; color: #0d5c3a">0</div></td><td class="c" title="Sonar 버그 3건(판정 기준 없음, 많을수록 진함)"><div class="cell" style="background: #a9c7ec; color: #16325a">3</div></td><td class="c" title="Sonar 커버리지 0.0%: 커버리지 리포트를 보내지 않았을 수 있음"><div class="cell hatch">0%</div></td><td class="c" title="최근 푸시 2026-08-07"><div class="cell"><span class="dim">·</span></div></td></tr>
+</tbody>
+</table>
+</div>
+</details><details class="tg" id="tag-infra-misc" style="border: 1px solid #d9dfe7; border-radius: 10px; background: #ffffff">
+<summary style="display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; padding: 10px 14px">
+<span class="car" aria-hidden="true" style="color: #6b7686; display: inline-block; width: 12px">▸</span>
+<b style="font-size: 14px; min-width: 130px">인프라·개인·기타</b>
+<span style="flex: 1 1 160px; max-width: 260px"><div aria-hidden="true" style="display: flex; gap: 2px"><span title="양호 2" style="flex: 2 1 0; height: 10px; border-radius: 3px; background: #16855a; color: #ffffff; font: 700 11px/10px system-ui; text-align: center; box-sizing: border-box"></span></div></span>
+<span style="font-size: 12.5px; color: #465263">양호 2</span>
+<span style="margin-left: auto; font-size: 12px; color: #6b7686">과제 2개 · 배포, 프로필, 투자·참고용 레포</span>
+</summary>
+<div style="overflow-x: auto; padding: 0 12px 10px">
+<table class="hm" style="min-width: 760px">
+<thead><tr>
+<th scope="col" style="width: 26%">과제</th>
+<th scope="col" style="width: 9%">상태</th>
+<th scope="col" style="width: 7.5%">최근 CI</th>
+<th scope="col" style="width: 8%">CI 성공률</th>
+<th scope="col" style="width: 7.5%">CI 추세</th>
+<th scope="col" style="width: 8%">Sonar 게이트</th>
+<th scope="col" style="width: 7.5%">취약점</th>
+<th scope="col" style="width: 7.5%">버그</th>
+<th scope="col" style="width: 9%">커버리지</th>
+<th scope="col" style="width: 10%">최근 변경</th>
+</tr></thead>
+<tbody>
+<tr><th scope="row" class="nm"><span class="dot s-good" aria-hidden="true"></span><span class="pn">baekchangjoon</span></th><td class="c" title="양호"><span class="st s-good">양호</span></td><td class="c" title="최신 실행 성공"><div class="cell" style="background: #dcf1e6; color: #0d5c3a">✓</div></td><td class="c" title="표본 부족: 최근 1회 중 1회 성공(5회 미만은 판정 안 함)"><div class="cell empty">1회</div></td><td class="c" title="이력 6회 미만: 추세 없음"><div class="cell"><span class="dim">·</span></div></td><td class="c" title="Sonar 품질 게이트 통과"><div class="cell" style="background: #dcf1e6; color: #0d5c3a">✓</div></td><td class="c" title="Sonar 취약점 0건"><div class="cell" style="background: #dcf1e6; color: #0d5c3a">0</div></td><td class="c" title="Sonar 버그 0건(판정 기준 없음, 많을수록 진함)"><div class="cell" style="background: #eef2f7; color: #465263">0</div></td><td class="c" title="커버리지 값 없음"><div class="cell empty">○</div></td><td class="c" title="최근 푸시 2026-08-07"><div class="cell"><span class="dim">·</span></div></td></tr>
+<tr><th scope="row" class="nm"><span class="dot s-good" aria-hidden="true"></span><span class="pn">homebrew-tap</span></th><td class="c" title="양호"><span class="st s-good">양호</span></td><td class="c" title="최신 실행 성공"><div class="cell" style="background: #dcf1e6; color: #0d5c3a">✓</div></td><td class="c" title="표본 부족: 최근 1회 중 1회 성공(5회 미만은 판정 안 함)"><div class="cell empty">1회</div></td><td class="c" title="이력 6회 미만: 추세 없음"><div class="cell"><span class="dim">·</span></div></td><td class="c" title="Sonar 품질 게이트 통과"><div class="cell" style="background: #dcf1e6; color: #0d5c3a">✓</div></td><td class="c" title="Sonar 취약점 0건"><div class="cell" style="background: #dcf1e6; color: #0d5c3a">0</div></td><td class="c" title="Sonar 버그 0건(판정 기준 없음, 많을수록 진함)"><div class="cell" style="background: #eef2f7; color: #465263">0</div></td><td class="c" title="Sonar 커버리지 0.0%: 커버리지 리포트를 보내지 않았을 수 있음"><div class="cell hatch">0%</div></td><td class="c" title="최근 푸시 2026-08-07"><div class="cell"><span class="dim">·</span></div></td></tr>
+</tbody>
+</table>
+</div>
+</details>
+</section>
+
+<aside aria-label="주목할 곳" style="flex: 1 1 300px; min-width: 0; display: flex; flex-direction: column; gap: 12px">
+<h2 style="margin: 0; font-size: 15px; font-weight: 700">주목할 곳</h2>
+<div style="background: #ffffff; border: 1px solid #d9dfe7; border-radius: 12px; padding: 12px 14px; display: flex; flex-direction: column; gap: 8px">
+<div style="display: flex; align-items: center; gap: 8px"><span style="width: 24px; height: 24px; border-radius: 6px; background: #fbe3e3; color: #9f2323; font-weight: 700; text-align: center; line-height: 24px">↓</span><b style="font-size: 13px">나빠지는 곳</b></div>
+<div style="font-size: 13px"><b>test-impact-analysis</b> <span class="pipe" style="color: #465263; background: #eef1f5">품질 도구</span><br><span style="color: #465263">최근 CI 5회 중 2회 실패 (이전 96%)</span></div>
+<div style="font-size: 13px"><b>mock-oauth2-server-poc</b> <span class="pipe" style="color: #465263; background: #eef1f5">테스트 스위트</span><br><span style="color: #465263">최근 CI 5회 중 2회 실패 (이전 100%)</span></div>
+</div>
+<div style="background: #ffffff; border: 1px solid #d9dfe7; border-radius: 12px; padding: 12px 14px; display: flex; flex-direction: column; gap: 8px">
+<div style="display: flex; align-items: center; gap: 8px"><span style="width: 24px; height: 24px; border-radius: 6px; background: #fbe3e3; color: #9f2323; font-weight: 700; text-align: center; line-height: 24px">✕</span><b style="font-size: 13px">지금 깨진 곳</b></div>
+<div style="font-size: 13px"><b>CEF-Browser-Playwright</b> <span class="pipe" style="color: #465263; background: #eef1f5">테스트 스위트</span><br><span style="color: #465263">기본 브랜치 최신 CI 실패</span></div>
+<div style="font-size: 13px"><b>MailosaurDemo</b> <span class="pipe" style="color: #465263; background: #eef1f5">테스트 스위트</span><br><span style="color: #465263">최신 커밋 검사 실패 · 게이트 실패</span></div>
+</div>
+<div style="background: #ffffff; border: 1.5px dashed #c3cad4; border-radius: 12px; padding: 12px 14px; display: flex; flex-direction: column; gap: 8px">
+<div style="display: flex; align-items: center; gap: 8px"><span style="width: 24px; height: 24px; border-radius: 6px; background: #e8f0fb; color: #2a63b0; font-weight: 700; text-align: center; line-height: 24px">!</span><b style="font-size: 13px">릴리스 위험</b><span style="margin-left: auto; font-size: 11px; color: #6e4a00; background: #fbefd3; border-radius: 4px; padding: 1px 6px">대리값</span></div>
+<div style="font-size: 13px"><b>hotspot-analysis · test-impact-analysis</b> <span class="pipe" style="color: #465263; background: #eef1f5">품질 도구</span><br><span style="color: #465263">최근 14일 안에 바뀐 위험 과제 2개 (둘 다 Sonar 게이트 실패)</span></div>
+</div>
+<div style="background: #ffffff; border: 1px solid #d9dfe7; border-radius: 12px; padding: 12px 14px; font-size: 12.5px; color: #465263; display: flex; flex-direction: column; gap: 4px">
+<b style="color: #131a24; font-size: 13px">대시보드 밖 레포 52개</b>
+<span>태그는 붙였지만 dashboard.yaml에 등록되지 않아 값이 없습니다. 테스트 대상·샘플 17, 인프라·개인·기타 14, 품질 도구 7, 테스트 스위트 7, AI·개발 생산성 7</span>
+</div>
+</aside>
+</div>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1240}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>

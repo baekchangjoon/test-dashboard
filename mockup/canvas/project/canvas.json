@@ -1,0 +1,240 @@
+{
+ "v": 3,
+ "attachments": {},
+ "boards": {
+  "Main.dc.html": {
+   "expand": "fill",
+   "h": 1240,
+   "is_interactive": true,
+   "title": "첫 화면 (태그별 분류)",
+   "w": 1440,
+   "x": 0,
+   "y": 0
+  },
+  "Map.dc.html": {
+   "expand": "fill",
+   "h": 1080,
+   "is_interactive": true,
+   "title": "대안 1: 품질 지형도",
+   "w": 1440,
+   "x": 1520,
+   "y": 0
+  },
+  "Ring.dc.html": {
+   "expand": "fill",
+   "h": 1060,
+   "is_interactive": true,
+   "title": "대안 2: 품질 링",
+   "w": 1440,
+   "x": 3040,
+   "y": 0
+  },
+  "S01.dc.html": {
+   "expand": "fill",
+   "h": 890,
+   "is_interactive": true,
+   "title": "1. 점 격자 벽",
+   "w": 1440,
+   "x": 0,
+   "y": 1600
+  },
+  "S02.dc.html": {
+   "expand": "fill",
+   "h": 1088,
+   "is_interactive": true,
+   "title": "2. 위험 가중 원 지형도",
+   "w": 1440,
+   "x": 1520,
+   "y": 1600
+  },
+  "S03.dc.html": {
+   "expand": "fill",
+   "h": 904,
+   "is_interactive": true,
+   "title": "3. 트리맵",
+   "w": 1440,
+   "x": 3040,
+   "y": 1600
+  },
+  "S04.dc.html": {
+   "expand": "fill",
+   "h": 890,
+   "is_interactive": true,
+   "title": "4. 선버스트(집계)",
+   "w": 1440,
+   "x": 4560,
+   "y": 1600
+  },
+  "S05.dc.html": {
+   "expand": "fill",
+   "h": 1117,
+   "is_interactive": true,
+   "title": "5. 위험 레이더",
+   "w": 1440,
+   "x": 6080,
+   "y": 1600
+  },
+  "S06.dc.html": {
+   "expand": "fill",
+   "h": 890,
+   "is_interactive": true,
+   "title": "6. 벌집 영토도",
+   "w": 1440,
+   "x": 0,
+   "y": 2797
+  },
+  "S07.dc.html": {
+   "expand": "fill",
+   "h": 890,
+   "is_interactive": true,
+   "title": "7. 위험 × 활동 사분면",
+   "w": 1440,
+   "x": 1520,
+   "y": 2797
+  },
+  "S08.dc.html": {
+   "expand": "fill",
+   "h": 890,
+   "is_interactive": true,
+   "title": "8. 분류별 CI 성공률 군집",
+   "w": 1440,
+   "x": 3040,
+   "y": 2797
+  },
+  "S09.dc.html": {
+   "expand": "fill",
+   "h": 890,
+   "is_interactive": true,
+   "title": "9. 12주 흐름",
+   "w": 1440,
+   "x": 4560,
+   "y": 2797
+  },
+  "S10.dc.html": {
+   "expand": "fill",
+   "h": 890,
+   "is_interactive": true,
+   "title": "10. 원인 흐름",
+   "w": 1440,
+   "x": 6080,
+   "y": 2797
+  },
+  "H01.dc.html": {
+   "x": 0,
+   "y": 4100,
+   "w": 1440,
+   "h": 1300,
+   "title": "A. 히트맵 그대로 (420개)",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "H02.dc.html": {
+   "x": 1520,
+   "y": 4100,
+   "w": 1440,
+   "h": 2606,
+   "title": "B. 히트맵 요약 → 펼침",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "H03.dc.html": {
+   "x": 3040,
+   "y": 4100,
+   "w": 1440,
+   "h": 893,
+   "title": "C. 밀집 히트맵",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "V01.dc.html": {
+   "x": 4560,
+   "y": 4100,
+   "w": 1440,
+   "h": 1180,
+   "title": "범위 모호: 트리맵 3상태",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "V02.dc.html": {
+   "x": 6080,
+   "y": 4100,
+   "w": 1440,
+   "h": 3149,
+   "title": "범위 모호: 히트맵 B 3상태",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "P01.dc.html": {
+   "x": 0,
+   "y": -2400,
+   "w": 1440,
+   "h": 1900,
+   "title": "새 첫 화면 (점 격자 벽 · 지금 대시보드 · 분류 상세 · 과제 페이지)",
+   "expand": "fill",
+   "is_interactive": true
+  }
+ },
+ "createdOnFiles": {
+  "at": "2026-12-23T01:33:11Z",
+  "v": 1
+ },
+ "designSystems": [],
+ "launch": {
+  "file": "P01.dc.html",
+  "view": "focused"
+ },
+ "noteOrder": [
+  "scale",
+  "now",
+  "heat"
+ ],
+ "notes": {
+  "now": {
+   "kind": "title1",
+   "maxW": 4480,
+   "text": "지금 과제 20개로 그린 화면",
+   "w": 240,
+   "x": 0,
+   "y": -260
+  },
+  "scale": {
+   "kind": "title1",
+   "maxW": 7520,
+   "text": "수백 개 규모의 대담한 안 10가지 (합성 데이터 420개)",
+   "w": 240,
+   "x": 0,
+   "y": 1340
+  },
+  "heat": {
+   "x": 0,
+   "y": 3840,
+   "text": "처음 히트맵에 420개를 넣으면 (합성 데이터)",
+   "kind": "title1",
+   "maxW": 4480,
+   "w": 240
+  }
+ },
+ "order": [
+  "P01.dc.html",
+  "Main.dc.html",
+  "Map.dc.html",
+  "Ring.dc.html",
+  "S01.dc.html",
+  "S02.dc.html",
+  "S03.dc.html",
+  "S04.dc.html",
+  "S05.dc.html",
+  "S06.dc.html",
+  "S07.dc.html",
+  "S08.dc.html",
+  "S09.dc.html",
+  "S10.dc.html",
+  "H01.dc.html",
+  "H02.dc.html",
+  "H03.dc.html",
+  "V01.dc.html",
+  "V02.dc.html"
+ ],
+ "pages": [],
+ "title": "test-dashboard C 레벨 첫 화면 목업"
+}

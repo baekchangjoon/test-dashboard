@@ -1,0 +1,341 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>대담한 안 9: 12주 흐름 (목업)</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0;background:#f4f6f9}
+a{color:#2a78d6}a:hover{color:#1d5aa6}
+.viz{position:relative}
+.viz [data-k]{transition:opacity .2s}
+.viz.hov [data-k]:not(.hl){opacity:.25}
+.viz.filt [data-k]:not(.fl){opacity:.07}
+.viz.filt.hov [data-k].fl:not(.hl){opacity:.45}
+.viz rect.hl,.viz circle.hl,.viz path.hl{stroke:#131a24;stroke-width:1.8}
+.viz.dk rect.hl,.viz.dk circle.hl,.viz.dk path.hl{stroke:#ffffff}
+[data-ft],[data-open],[data-scrollto],[data-clearfilter],[data-toggle]{cursor:pointer}
+.viz:not(.t-est) .only-est{display:none}.viz.t-est .no-est{display:none}
+.tgl{font:600 12.5px system-ui;border:1px solid #8490a0;background:#ffffff;color:#465263;border-radius:999px;padding:4px 12px}.tgl[aria-pressed="true"]{background:#465263;color:#ffffff}
+.tipbox{position:absolute;left:0;top:0;display:none;pointer-events:none;z-index:9;max-width:300px;background:#131a24;color:#ffffff;font-size:12px;line-height:1.45;padding:7px 10px;border-radius:8px;box-shadow:0 6px 20px rgba(0,0,0,.25);white-space:pre-line}
+.fbadge{font:600 12px system-ui;color:#ffffff;background:#2a78d6;border:0;border-radius:999px;padding:4px 10px}
+@keyframes pop{from{opacity:0;transform:scale(.35)}}
+@keyframes edge{0%,100%{stroke-opacity:.2}50%{stroke-opacity:.85}}
+@keyframes fop{0%,100%{opacity:1}50%{opacity:.6}}
+@keyframes rin{from{opacity:0;transform:translateX(-14px)}}
+@keyframes fin{from{opacity:0}}
+@keyframes ring{0%,100%{box-shadow:0 0 0 0 rgba(207,61,61,0)}50%{box-shadow:0 0 0 2px rgba(207,61,61,.4)}}
+.rin{animation:rin .5s cubic-bezier(.2,.8,.2,1) backwards}
+.fin{animation:fin .6s ease-out backwards}
+.ringb{animation:ring 2.6s ease-in-out infinite}
+.pop{animation:pop .5s cubic-bezier(.2,.8,.2,1) backwards}
+.rbg{fill:transparent}
+.viz g.hl .rbg{fill:#e8f1fc}
+.viz.soft.hov [data-k]:not(.hl){opacity:.5}
+.viz.soft.filt [data-k]:not(.fl){opacity:.12}
+.k-crit{fill:#fbe3e3}.k-warn{fill:#fbefd3}.k-good{fill:#dcf1e6}.k-none{fill:#ffffff;stroke:#c3cad4;stroke-dasharray:3 2;stroke-width:1.2}.k-hatch{fill:url(#hatch)}
+.k-seq0{fill:#eef2f7}.k-seq1{fill:#d6e4f5}.k-seq2{fill:#a9c7ec}.k-seq3{fill:#5f95d8}.k-seq4{fill:#2a63b0}
+.tk{text-anchor:middle;font:600 12px ui-monospace,Menlo,monospace}
+.t-crit{fill:#9f2323}.t-warn{fill:#6e4a00}.t-good{fill:#0d5c3a}.t-none{fill:#6b7686}.t-hatch{fill:#465263}.t-seq0{fill:#465263}.t-seq1{fill:#1f3f66}.t-seq2{fill:#16325a}.t-seq3,.t-seq4{fill:#ffffff}
+.tp{text-anchor:middle;font-size:12px;fill:#a3acb9}
+.tn{font-size:12.5px;font-weight:600;fill:#131a24}
+.ts{text-anchor:middle;font-size:11px;font-weight:600}
+@keyframes grow{from{transform:scaleY(0)}}
+@keyframes breathe{0%,100%{fill-opacity:.3}50%{fill-opacity:.6}}
+@keyframes dp{50%{transform:scale(1.7)}}
+.dotp{transform-box:fill-box;transform-origin:center;animation:dp 1.2s ease-in-out 1.2s 2 backwards}
+.wk.hl{fill-opacity:.14;stroke:none}
+@keyframes spin{to{stroke-dashoffset:-28}}
+@keyframes sweep{to{transform:rotate(360deg)}}
+.ent{transform-box:fill-box;transform-origin:center;animation:pop .55s cubic-bezier(.2,.8,.2,1) backwards}
+.blink{stroke:#5c1010;stroke-width:1.5;animation:edge 2.6s ease-in-out infinite}
+.dk .blink{stroke:#ffd0d0}
+.ent.blink{animation:pop .55s cubic-bezier(.2,.8,.2,1) backwards,edge 2.6s ease-in-out .9s infinite}
+.blinkf{animation:fop 2.6s ease-in-out infinite}
+.grow{transform-box:fill-box;transform-origin:50% 100%;animation:grow 1s cubic-bezier(.2,.8,.2,1) backwards}
+.breathe{animation:none}
+.pulse{animation:spin 8s linear infinite}
+.sweep{transform-box:fill-box;transform-origin:center;animation:sweep 12s linear infinite}
+@media (prefers-reduced-motion:reduce){.ent,.blink,.ent.blink,.blinkf,.grow,.breathe,.pulse,.sweep,.dotp,.rin,.fin,.ringb,.pop{animation:none!important}.viz [data-k]{transition:none}}
+</style>
+</helmet>
+<div data-scroller="1" style="box-sizing: border-box; height: 100vh; overflow-y: auto; overscroll-behavior-y: contain; background: #f4f6f9; color: #131a24; font-family: 'Pretendard','Apple SD Gothic Neo','Malgun Gothic',system-ui,sans-serif; font-size: 14px; line-height: 1.5">
+<header style="background: #ffffff; border-bottom: 1px solid #d9dfe7">
+<div style="max-width: 1320px; margin: 0 auto; padding: 10px 24px; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px">
+<strong style="font-size: 15px">test-dashboard</strong>
+<nav aria-label="보기" style="display: flex; flex-wrap: wrap; align-items: center; gap: 4px; font-size: 12px"><span style="color: #6b7686; margin-right: 2px">지금 20개:</span><a href="Main.dc.html" style="padding: 2px 8px; border-radius: 999px; border: 1px solid #d9dfe7; color: #465263; text-decoration: none">히트맵</a><a href="Map.dc.html" style="padding: 2px 8px; border-radius: 999px; border: 1px solid #d9dfe7; color: #465263; text-decoration: none">지형도</a><a href="Ring.dc.html" style="padding: 2px 8px; border-radius: 999px; border: 1px solid #d9dfe7; color: #465263; text-decoration: none">품질 링</a><span style="color: #6b7686; margin: 0 2px 0 8px">수백 개 10안:</span><a href="S01.dc.html" title="점 격자 벽" style="padding: 2px 8px; border-radius: 999px; border: 1px solid #d9dfe7; color: #465263; text-decoration: none">1</a><a href="S02.dc.html" title="위험 가중 원 지형도" style="padding: 2px 8px; border-radius: 999px; border: 1px solid #d9dfe7; color: #465263; text-decoration: none">2</a><a href="S03.dc.html" title="트리맵" style="padding: 2px 8px; border-radius: 999px; border: 1px solid #d9dfe7; color: #465263; text-decoration: none">3</a><a href="S04.dc.html" title="선버스트(집계)" style="padding: 2px 8px; border-radius: 999px; border: 1px solid #d9dfe7; color: #465263; text-decoration: none">4</a><a href="S05.dc.html" title="위험 레이더" style="padding: 2px 8px; border-radius: 999px; border: 1px solid #d9dfe7; color: #465263; text-decoration: none">5</a><a href="S06.dc.html" title="벌집 영토도" style="padding: 2px 8px; border-radius: 999px; border: 1px solid #d9dfe7; color: #465263; text-decoration: none">6</a><a href="S07.dc.html" title="위험 × 활동 사분면" style="padding: 2px 8px; border-radius: 999px; border: 1px solid #d9dfe7; color: #465263; text-decoration: none">7</a><a href="S08.dc.html" title="분류별 CI 성공률 군집" style="padding: 2px 8px; border-radius: 999px; border: 1px solid #d9dfe7; color: #465263; text-decoration: none">8</a><span aria-current="page" style="padding: 2px 8px; border-radius: 999px; background: #2a78d6; color: #ffffff; font-weight: 700">9</span><a href="S10.dc.html" title="원인 흐름" style="padding: 2px 8px; border-radius: 999px; border: 1px solid #d9dfe7; color: #465263; text-decoration: none">10</a><span style="color: #6b7686; margin: 0 2px 0 8px">히트맵 420개:</span><a href="H01.dc.html" style="padding: 2px 8px; border-radius: 999px; border: 1px solid #d9dfe7; color: #465263; text-decoration: none">A</a><a href="H02.dc.html" style="padding: 2px 8px; border-radius: 999px; border: 1px solid #d9dfe7; color: #465263; text-decoration: none">B</a><a href="H03.dc.html" style="padding: 2px 8px; border-radius: 999px; border: 1px solid #d9dfe7; color: #465263; text-decoration: none">C</a><span style="color: #6b7686; margin: 0 2px 0 8px">범위 모호:</span><a href="V01.dc.html" style="padding: 2px 8px; border-radius: 999px; border: 1px solid #d9dfe7; color: #465263; text-decoration: none">트리맵</a><a href="V02.dc.html" style="padding: 2px 8px; border-radius: 999px; border: 1px solid #d9dfe7; color: #465263; text-decoration: none">히트맵</a></nav>
+<span style="margin-left: auto; font-size: 12px; color: #6e4a00; background: #fbefd3; border-radius: 6px; padding: 3px 10px">합성 데이터: 과제 420개 · 분류 6개 · org 3개</span>
+</div>
+</header>
+<main ref="{{ setRoot }}" class="viz" style="max-width: 1320px; margin: 0 auto; padding: 20px 24px 48px; display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-start">
+<div class="tipbox" data-tipbox="1" aria-hidden="true"></div>
+<section aria-label="12주 흐름" style="flex: 999 1 720px; min-width: 0; background: #ffffff; border: 1px solid #d9dfe7; border-radius: 14px; padding: 16px 18px; display: flex; flex-direction: column; gap: 10px">
+<div style="display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 12px">
+<h1 style="margin: 0; font-size: 17px; color: #131a24">9. 12주 흐름</h1><span style="font-size: 11.5px; font-weight: 700; color: #465263; background: #eef1f5; border-radius: 6px; padding: 2px 8px">피드백: 취향 아님</span>
+<span style="font-size: 12.5px; color: #5b6676">분류마다 위험·주의 과제 수가 12주 동안 어떻게 바뀌었나(합성 이력).</span>
+</div>
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; font-size: 12.5px; color: #465263"><span>위험 <b style="color: #9f2323; font-size: 15px" data-count="33">33</b> · 주의 <b style="color: #9a6a00; font-size: 15px" data-count="73">73</b> · 과제 <b style="font-size: 15px" data-count="420">420</b></span><span style="color: #6b7686">마우스를 올리거나 탭하면 강조 · 분류 이름이나 범례를 누르면 거르기</span><button type="button" class="fbadge" data-clearfilter="1" style="display: none"></button></div>
+<div style="max-width: 900px; width: 100%; margin: 0 auto"><svg role="img" aria-label="분류별 위험·주의 과제 수 12주 흐름" viewBox="0 0 870 440" style="width: 100%; height: auto; display: block"><rect x="0" y="20" width="270" height="150" fill="#f7f9fc"/><polygon class="grow" data-k="tag:quality-tools w:0 w:1 w:2 w:3 w:4 w:5 w:6 w:7 w:8 w:9 w:10 w:11" style="animation-delay: 0ms" points="0.0,95.0 24.5,87.1 49.1,79.2 73.6,75.3 98.2,63.4 122.7,59.5 147.3,55.5 171.8,51.6 196.4,39.7 220.9,35.8 245.5,23.9 270.0,20.0 270.0,114.7 245.5,114.7 220.9,122.6 196.4,130.5 171.8,138.4 147.3,142.4 122.7,146.3 98.2,150.3 73.6,158.2 49.1,162.1 24.5,166.1 0.0,170.0" fill="#e3a52c" fill-opacity="0.85"/><polygon class="grow" data-k="tag:quality-tools w:0 w:1 w:2 w:3 w:4 w:5 w:6 w:7 w:8 w:9 w:10 w:11" style="animation-delay: 200ms" points="0.0,170.0 24.5,166.1 49.1,162.1 73.6,158.2 98.2,150.3 122.7,146.3 147.3,142.4 171.8,138.4 196.4,130.5 220.9,122.6 245.5,114.7 270.0,114.7 270.0,170.0 0.0,170.0" fill="#d93a3a"/><rect x="0.0" y="20" width="12.3" height="150" fill="#2a78d6" fill-opacity="0" class="wk" data-k="w:0 tag:quality-tools" data-hk="w:0" data-tip="품질 도구 · 12주 전
+위험 0 · 주의 19"></rect><rect x="12.3" y="20" width="24.5" height="150" fill="#2a78d6" fill-opacity="0" class="wk" data-k="w:1 tag:quality-tools" data-hk="w:1" data-tip="품질 도구 · 11주 전
+위험 1 · 주의 20"></rect><rect x="36.8" y="20" width="24.5" height="150" fill="#2a78d6" fill-opacity="0" class="wk" data-k="w:2 tag:quality-tools" data-hk="w:2" data-tip="품질 도구 · 10주 전
+위험 2 · 주의 21"></rect><rect x="61.4" y="20" width="24.5" height="150" fill="#2a78d6" fill-opacity="0" class="wk" data-k="w:3 tag:quality-tools" data-hk="w:3" data-tip="품질 도구 · 9주 전
+위험 3 · 주의 21"></rect><rect x="85.9" y="20" width="24.5" height="150" fill="#2a78d6" fill-opacity="0" class="wk" data-k="w:4 tag:quality-tools" data-hk="w:4" data-tip="품질 도구 · 8주 전
+위험 5 · 주의 22"></rect><rect x="110.5" y="20" width="24.5" height="150" fill="#2a78d6" fill-opacity="0" class="wk" data-k="w:5 tag:quality-tools" data-hk="w:5" data-tip="품질 도구 · 7주 전
+위험 6 · 주의 22"></rect><rect x="135.0" y="20" width="24.5" height="150" fill="#2a78d6" fill-opacity="0" class="wk" data-k="w:6 tag:quality-tools" data-hk="w:6" data-tip="품질 도구 · 6주 전
+위험 7 · 주의 22"></rect><rect x="159.5" y="20" width="24.5" height="150" fill="#2a78d6" fill-opacity="0" class="wk" data-k="w:7 tag:quality-tools" data-hk="w:7" data-tip="품질 도구 · 5주 전
+위험 8 · 주의 22"></rect><rect x="184.1" y="20" width="24.5" height="150" fill="#2a78d6" fill-opacity="0" class="wk" data-k="w:8 tag:quality-tools" data-hk="w:8" data-tip="품질 도구 · 4주 전
+위험 10 · 주의 23"></rect><rect x="208.6" y="20" width="24.5" height="150" fill="#2a78d6" fill-opacity="0" class="wk" data-k="w:9 tag:quality-tools" data-hk="w:9" data-tip="품질 도구 · 3주 전
+위험 12 · 주의 22"></rect><rect x="233.2" y="20" width="24.5" height="150" fill="#2a78d6" fill-opacity="0" class="wk" data-k="w:10 tag:quality-tools" data-hk="w:10" data-tip="품질 도구 · 2주 전
+위험 14 · 주의 23"></rect><rect x="257.7" y="20" width="12.3" height="150" fill="#2a78d6" fill-opacity="0" class="wk" data-k="w:11 tag:quality-tools" data-hk="w:11" data-tip="품질 도구 · 1주 전 (이번 주)
+위험 14 · 주의 24"></rect><text data-ft="tag:quality-tools" data-hk="tag:quality-tools" data-ftlabel="품질 도구" style="cursor: pointer" x="0" y="12" font-size="12.5" font-weight="700" fill="#131a24">품질 도구</text><text x="270" y="12" text-anchor="end" font-size="12" font-weight="700" fill="#9f2323">위험 <tspan data-count="14">14</tspan> (↑14 / 12주)</text><text x="0" y="184" font-size="10" fill="#8490a0">12주 전</text><text x="270" y="184" text-anchor="end" font-size="10" fill="#8490a0">이번 주</text><rect x="300" y="20" width="270" height="150" fill="#f7f9fc"/><polygon class="grow" data-k="tag:services w:0 w:1 w:2 w:3 w:4 w:5 w:6 w:7 w:8 w:9 w:10 w:11" style="animation-delay: 120ms" points="300.0,83.2 324.5,87.1 349.1,91.1 373.6,83.2 398.2,87.1 422.7,83.2 447.3,83.2 471.8,83.2 496.4,83.2 520.9,87.1 545.5,83.2 570.0,87.1 570.0,146.3 545.5,146.3 520.9,146.3 496.4,146.3 471.8,142.4 447.3,146.3 422.7,142.4 398.2,146.3 373.6,146.3 349.1,150.3 324.5,150.3 300.0,150.3" fill="#e3a52c" fill-opacity="0.85"/><polygon class="grow" data-k="tag:services w:0 w:1 w:2 w:3 w:4 w:5 w:6 w:7 w:8 w:9 w:10 w:11" style="animation-delay: 320ms" points="300.0,150.3 324.5,150.3 349.1,150.3 373.6,146.3 398.2,146.3 422.7,142.4 447.3,146.3 471.8,142.4 496.4,146.3 520.9,146.3 545.5,146.3 570.0,146.3 570.0,170.0 300.0,170.0" fill="#d93a3a"/><rect x="300.0" y="20" width="12.3" height="150" fill="#2a78d6" fill-opacity="0" class="wk" data-k="w:0 tag:services" data-hk="w:0" data-tip="서비스 백엔드 · 12주 전
+위험 5 · 주의 17"></rect><rect x="312.3" y="20" width="24.5" height="150" fill="#2a78d6" fill-opacity="0" class="wk" data-k="w:1 tag:services" data-hk="w:1" data-tip="서비스 백엔드 · 11주 전
+위험 5 · 주의 16"></rect><rect x="336.8" y="20" width="24.5" height="150" fill="#2a78d6" fill-opacity="0" class="wk" data-k="w:2 tag:services" data-hk="w:2" data-tip="서비스 백엔드 · 10주 전
+위험 5 · 주의 15"></rect><rect x="361.4" y="20" width="24.5" height="150" fill="#2a78d6" fill-opacity="0" class="wk" data-k="w:3 tag:services" data-hk="w:3" data-tip="서비스 백엔드 · 9주 전
+위험 6 · 주의 16"></rect><rect x="385.9" y="20" width="24.5" height="150" fill="#2a78d6" fill-opacity="0" class="wk" data-k="w:4 tag:services" data-hk="w:4" data-tip="서비스 백엔드 · 8주 전
+위험 6 · 주의 15"></rect><rect x="410.5" y="20" width="24.5" height="150" fill="#2a78d6" fill-opacity="0" class="wk" data-k="w:5 tag:services" data-hk="w:5" data-tip="서비스 백엔드 · 7주 전
+위험 7 · 주의 15"></rect><rect x="435.0" y="20" width="24.5" height="150" fill="#2a78d6" fill-opacity="0" class="wk" data-k="w:6 tag:services" data-hk="w:6" data-tip="서비스 백엔드 · 6주 전
+위험 6 · 주의 16"></rect><rect x="459.5" y="20" width="24.5" height="150" fill="#2a78d6" fill-opacity="0" class="wk" data-k="w:7 tag:services" data-hk="w:7" data-tip="서비스 백엔드 · 5주 전
+위험 7 · 주의 15"></rect><rect x="484.1" y="20" width="24.5" height="150" fill="#2a78d6" fill-opacity="0" class="wk" data-k="w:8 tag:services" data-hk="w:8" data-tip="서비스 백엔드 · 4주 전
+위험 6 · 주의 16"></rect><rect x="508.6" y="20" width="24.5" height="150" fill="#2a78d6" fill-opacity="0" class="wk" data-k="w:9 tag:services" data-hk="w:9" data-tip="서비스 백엔드 · 3주 전
+위험 6 · 주의 15"></rect><rect x="533.2" y="20" width="24.5" height="150" fill="#2a78d6" fill-opacity="0" class="wk" data-k="w:10 tag:services" data-hk="w:10" data-tip="서비스 백엔드 · 2주 전
+위험 6 · 주의 16"></rect><rect x="557.7" y="20" width="12.3" height="150" fill="#2a78d6" fill-opacity="0" class="wk" data-k="w:11 tag:services" data-hk="w:11" data-tip="서비스 백엔드 · 1주 전 (이번 주)
+위험 6 · 주의 15"></rect><text data-ft="tag:services" data-hk="tag:services" data-ftlabel="서비스 백엔드" style="cursor: pointer" x="300" y="12" font-size="12.5" font-weight="700" fill="#131a24">서비스 백엔드</text><text x="570" y="12" text-anchor="end" font-size="12" font-weight="700" fill="#9f2323">위험 <tspan data-count="6">6</tspan> (↑1 / 12주)</text><text x="300" y="184" font-size="10" fill="#8490a0">12주 전</text><text x="570" y="184" text-anchor="end" font-size="10" fill="#8490a0">이번 주</text><rect x="600" y="20" width="270" height="150" fill="#f7f9fc"/><polygon class="grow" data-k="tag:test-suites w:0 w:1 w:2 w:3 w:4 w:5 w:6 w:7 w:8 w:9 w:10 w:11" style="animation-delay: 240ms" points="600.0,114.7 624.5,114.7 649.1,114.7 673.6,114.7 698.2,114.7 722.7,114.7 747.3,118.7 771.8,118.7 796.4,114.7 820.9,110.8 845.5,106.8 870.0,98.9 870.0,130.5 845.5,134.5 820.9,142.4 796.4,146.3 771.8,150.3 747.3,150.3 722.7,150.3 698.2,154.2 673.6,150.3 649.1,150.3 624.5,150.3 600.0,146.3" fill="#e3a52c" fill-opacity="0.85"/><polygon class="grow" data-k="tag:test-suites w:0 w:1 w:2 w:3 w:4 w:5 w:6 w:7 w:8 w:9 w:10 w:11" style="animation-delay: 440ms" points="600.0,146.3 624.5,150.3 649.1,150.3 673.6,150.3 698.2,154.2 722.7,150.3 747.3,150.3 771.8,150.3 796.4,146.3 820.9,142.4 845.5,134.5 870.0,130.5 870.0,170.0 600.0,170.0" fill="#d93a3a"/><rect x="600.0" y="20" width="12.3" height="150" fill="#2a78d6" fill-opacity="0" class="wk" data-k="w:0 tag:test-suites" data-hk="w:0" data-tip="테스트 스위트 · 12주 전
+위험 6 · 주의 8"></rect><rect x="612.3" y="20" width="24.5" height="150" fill="#2a78d6" fill-opacity="0" class="wk" data-k="w:1 tag:test-suites" data-hk="w:1" data-tip="테스트 스위트 · 11주 전
+위험 5 · 주의 9"></rect><rect x="636.8" y="20" width="24.5" height="150" fill="#2a78d6" fill-opacity="0" class="wk" data-k="w:2 tag:test-suites" data-hk="w:2" data-tip="테스트 스위트 · 10주 전
+위험 5 · 주의 9"></rect><rect x="661.4" y="20" width="24.5" height="150" fill="#2a78d6" fill-opacity="0" class="wk" data-k="w:3 tag:test-suites" data-hk="w:3" data-tip="테스트 스위트 · 9주 전
+위험 5 · 주의 9"></rect><rect x="685.9" y="20" width="24.5" height="150" fill="#2a78d6" fill-opacity="0" class="wk" data-k="w:4 tag:test-suites" data-hk="w:4" data-tip="테스트 스위트 · 8주 전
+위험 4 · 주의 10"></rect><rect x="710.5" y="20" width="24.5" height="150" fill="#2a78d6" fill-opacity="0" class="wk" data-k="w:5 tag:test-suites" data-hk="w:5" data-tip="테스트 스위트 · 7주 전
+위험 5 · 주의 9"></rect><rect x="735.0" y="20" width="24.5" height="150" fill="#2a78d6" fill-opacity="0" class="wk" data-k="w:6 tag:test-suites" data-hk="w:6" data-tip="테스트 스위트 · 6주 전
+위험 5 · 주의 8"></rect><rect x="759.5" y="20" width="24.5" height="150" fill="#2a78d6" fill-opacity="0" class="wk" data-k="w:7 tag:test-suites" data-hk="w:7" data-tip="테스트 스위트 · 5주 전
+위험 5 · 주의 8"></rect><rect x="784.1" y="20" width="24.5" height="150" fill="#2a78d6" fill-opacity="0" class="wk" data-k="w:8 tag:test-suites" data-hk="w:8" data-tip="테스트 스위트 · 4주 전
+위험 6 · 주의 8"></rect><rect x="808.6" y="20" width="24.5" height="150" fill="#2a78d6" fill-opacity="0" class="wk" data-k="w:9 tag:test-suites" data-hk="w:9" data-tip="테스트 스위트 · 3주 전
+위험 7 · 주의 8"></rect><rect x="833.2" y="20" width="24.5" height="150" fill="#2a78d6" fill-opacity="0" class="wk" data-k="w:10 tag:test-suites" data-hk="w:10" data-tip="테스트 스위트 · 2주 전
+위험 9 · 주의 7"></rect><rect x="857.7" y="20" width="12.3" height="150" fill="#2a78d6" fill-opacity="0" class="wk" data-k="w:11 tag:test-suites" data-hk="w:11" data-tip="테스트 스위트 · 1주 전 (이번 주)
+위험 10 · 주의 8"></rect><text data-ft="tag:test-suites" data-hk="tag:test-suites" data-ftlabel="테스트 스위트" style="cursor: pointer" x="600" y="12" font-size="12.5" font-weight="700" fill="#131a24">테스트 스위트</text><text x="870" y="12" text-anchor="end" font-size="12" font-weight="700" fill="#9f2323">위험 <tspan data-count="10">10</tspan> (↑4 / 12주)</text><text x="600" y="184" font-size="10" fill="#8490a0">12주 전</text><text x="870" y="184" text-anchor="end" font-size="10" fill="#8490a0">이번 주</text><rect x="0" y="230" width="270" height="150" fill="#f7f9fc"/><polygon class="grow" data-k="tag:sut-testbeds w:0 w:1 w:2 w:3 w:4 w:5 w:6 w:7 w:8 w:9 w:10 w:11" style="animation-delay: 360ms" points="0.0,305.0 24.5,308.9 49.1,312.9 73.6,305.0 98.2,301.1 122.7,301.1 147.3,305.0 171.8,308.9 196.4,316.8 220.9,316.8 245.5,316.8 270.0,316.8 270.0,376.1 245.5,372.1 220.9,368.2 196.4,364.2 171.8,360.3 147.3,356.3 122.7,352.4 98.2,352.4 73.6,356.3 49.1,360.3 24.5,360.3 0.0,352.4" fill="#e3a52c" fill-opacity="0.85"/><polygon class="grow" data-k="tag:sut-testbeds w:0 w:1 w:2 w:3 w:4 w:5 w:6 w:7 w:8 w:9 w:10 w:11" style="animation-delay: 560ms" points="0.0,352.4 24.5,360.3 49.1,360.3 73.6,356.3 98.2,352.4 122.7,352.4 147.3,356.3 171.8,360.3 196.4,364.2 220.9,368.2 245.5,372.1 270.0,376.1 270.0,380.0 0.0,380.0" fill="#d93a3a"/><rect x="0.0" y="230" width="12.3" height="150" fill="#2a78d6" fill-opacity="0" class="wk" data-k="w:0 tag:sut-testbeds" data-hk="w:0" data-tip="테스트 대상·샘플 · 12주 전
+위험 7 · 주의 12"></rect><rect x="12.3" y="230" width="24.5" height="150" fill="#2a78d6" fill-opacity="0" class="wk" data-k="w:1 tag:sut-testbeds" data-hk="w:1" data-tip="테스트 대상·샘플 · 11주 전
+위험 5 · 주의 13"></rect><rect x="36.8" y="230" width="24.5" height="150" fill="#2a78d6" fill-opacity="0" class="wk" data-k="w:2 tag:sut-testbeds" data-hk="w:2" data-tip="테스트 대상·샘플 · 10주 전
+위험 5 · 주의 12"></rect><rect x="61.4" y="230" width="24.5" height="150" fill="#2a78d6" fill-opacity="0" class="wk" data-k="w:3 tag:sut-testbeds" data-hk="w:3" data-tip="테스트 대상·샘플 · 9주 전
+위험 6 · 주의 13"></rect><rect x="85.9" y="230" width="24.5" height="150" fill="#2a78d6" fill-opacity="0" class="wk" data-k="w:4 tag:sut-testbeds" data-hk="w:4" data-tip="테스트 대상·샘플 · 8주 전
+위험 7 · 주의 13"></rect><rect x="110.5" y="230" width="24.5" height="150" fill="#2a78d6" fill-opacity="0" class="wk" data-k="w:5 tag:sut-testbeds" data-hk="w:5" data-tip="테스트 대상·샘플 · 7주 전
+위험 7 · 주의 13"></rect><rect x="135.0" y="230" width="24.5" height="150" fill="#2a78d6" fill-opacity="0" class="wk" data-k="w:6 tag:sut-testbeds" data-hk="w:6" data-tip="테스트 대상·샘플 · 6주 전
+위험 6 · 주의 13"></rect><rect x="159.5" y="230" width="24.5" height="150" fill="#2a78d6" fill-opacity="0" class="wk" data-k="w:7 tag:sut-testbeds" data-hk="w:7" data-tip="테스트 대상·샘플 · 5주 전
+위험 5 · 주의 13"></rect><rect x="184.1" y="230" width="24.5" height="150" fill="#2a78d6" fill-opacity="0" class="wk" data-k="w:8 tag:sut-testbeds" data-hk="w:8" data-tip="테스트 대상·샘플 · 4주 전
+위험 4 · 주의 12"></rect><rect x="208.6" y="230" width="24.5" height="150" fill="#2a78d6" fill-opacity="0" class="wk" data-k="w:9 tag:sut-testbeds" data-hk="w:9" data-tip="테스트 대상·샘플 · 3주 전
+위험 3 · 주의 13"></rect><rect x="233.2" y="230" width="24.5" height="150" fill="#2a78d6" fill-opacity="0" class="wk" data-k="w:10 tag:sut-testbeds" data-hk="w:10" data-tip="테스트 대상·샘플 · 2주 전
+위험 2 · 주의 14"></rect><rect x="257.7" y="230" width="12.3" height="150" fill="#2a78d6" fill-opacity="0" class="wk" data-k="w:11 tag:sut-testbeds" data-hk="w:11" data-tip="테스트 대상·샘플 · 1주 전 (이번 주)
+위험 1 · 주의 15"></rect><text data-ft="tag:sut-testbeds" data-hk="tag:sut-testbeds" data-ftlabel="테스트 대상·샘플" style="cursor: pointer" x="0" y="222" font-size="12.5" font-weight="700" fill="#131a24">테스트 대상·샘플</text><text x="270" y="222" text-anchor="end" font-size="12" font-weight="700" fill="#0d5c3a">위험 <tspan data-count="1">1</tspan> (↓6 / 12주)</text><text x="0" y="394" font-size="10" fill="#8490a0">12주 전</text><text x="270" y="394" text-anchor="end" font-size="10" fill="#8490a0">이번 주</text><rect x="300" y="230" width="270" height="150" fill="#f7f9fc"/><polygon class="grow" data-k="tag:ai-devtools w:0 w:1 w:2 w:3 w:4 w:5 w:6 w:7 w:8 w:9 w:10 w:11" style="animation-delay: 480ms" points="300.0,344.5 324.5,340.5 349.1,344.5 373.6,348.4 398.2,340.5 422.7,336.6 447.3,336.6 471.8,332.6 496.4,336.6 520.9,340.5 545.5,344.5 570.0,348.4 570.0,380.0 545.5,380.0 520.9,380.0 496.4,380.0 471.8,380.0 447.3,380.0 422.7,376.1 398.2,376.1 373.6,380.0 349.1,380.0 324.5,376.1 300.0,376.1" fill="#e3a52c" fill-opacity="0.85"/><polygon class="grow" data-k="tag:ai-devtools w:0 w:1 w:2 w:3 w:4 w:5 w:6 w:7 w:8 w:9 w:10 w:11" style="animation-delay: 680ms" points="300.0,376.1 324.5,376.1 349.1,380.0 373.6,380.0 398.2,376.1 422.7,376.1 447.3,380.0 471.8,380.0 496.4,380.0 520.9,380.0 545.5,380.0 570.0,380.0 570.0,380.0 300.0,380.0" fill="#d93a3a"/><rect x="300.0" y="230" width="12.3" height="150" fill="#2a78d6" fill-opacity="0" class="wk" data-k="w:0 tag:ai-devtools" data-hk="w:0" data-tip="AI·개발 생산성 · 12주 전
+위험 1 · 주의 8"></rect><rect x="312.3" y="230" width="24.5" height="150" fill="#2a78d6" fill-opacity="0" class="wk" data-k="w:1 tag:ai-devtools" data-hk="w:1" data-tip="AI·개발 생산성 · 11주 전
+위험 1 · 주의 9"></rect><rect x="336.8" y="230" width="24.5" height="150" fill="#2a78d6" fill-opacity="0" class="wk" data-k="w:2 tag:ai-devtools" data-hk="w:2" data-tip="AI·개발 생산성 · 10주 전
+위험 0 · 주의 9"></rect><rect x="361.4" y="230" width="24.5" height="150" fill="#2a78d6" fill-opacity="0" class="wk" data-k="w:3 tag:ai-devtools" data-hk="w:3" data-tip="AI·개발 생산성 · 9주 전
+위험 0 · 주의 8"></rect><rect x="385.9" y="230" width="24.5" height="150" fill="#2a78d6" fill-opacity="0" class="wk" data-k="w:4 tag:ai-devtools" data-hk="w:4" data-tip="AI·개발 생산성 · 8주 전
+위험 1 · 주의 9"></rect><rect x="410.5" y="230" width="24.5" height="150" fill="#2a78d6" fill-opacity="0" class="wk" data-k="w:5 tag:ai-devtools" data-hk="w:5" data-tip="AI·개발 생산성 · 7주 전
+위험 1 · 주의 10"></rect><rect x="435.0" y="230" width="24.5" height="150" fill="#2a78d6" fill-opacity="0" class="wk" data-k="w:6 tag:ai-devtools" data-hk="w:6" data-tip="AI·개발 생산성 · 6주 전
+위험 0 · 주의 11"></rect><rect x="459.5" y="230" width="24.5" height="150" fill="#2a78d6" fill-opacity="0" class="wk" data-k="w:7 tag:ai-devtools" data-hk="w:7" data-tip="AI·개발 생산성 · 5주 전
+위험 0 · 주의 12"></rect><rect x="484.1" y="230" width="24.5" height="150" fill="#2a78d6" fill-opacity="0" class="wk" data-k="w:8 tag:ai-devtools" data-hk="w:8" data-tip="AI·개발 생산성 · 4주 전
+위험 0 · 주의 11"></rect><rect x="508.6" y="230" width="24.5" height="150" fill="#2a78d6" fill-opacity="0" class="wk" data-k="w:9 tag:ai-devtools" data-hk="w:9" data-tip="AI·개발 생산성 · 3주 전
+위험 0 · 주의 10"></rect><rect x="533.2" y="230" width="24.5" height="150" fill="#2a78d6" fill-opacity="0" class="wk" data-k="w:10 tag:ai-devtools" data-hk="w:10" data-tip="AI·개발 생산성 · 2주 전
+위험 0 · 주의 9"></rect><rect x="557.7" y="230" width="12.3" height="150" fill="#2a78d6" fill-opacity="0" class="wk" data-k="w:11 tag:ai-devtools" data-hk="w:11" data-tip="AI·개발 생산성 · 1주 전 (이번 주)
+위험 0 · 주의 8"></rect><text data-ft="tag:ai-devtools" data-hk="tag:ai-devtools" data-ftlabel="AI·개발 생산성" style="cursor: pointer" x="300" y="222" font-size="12.5" font-weight="700" fill="#131a24">AI·개발 생산성</text><text x="570" y="222" text-anchor="end" font-size="12" font-weight="700" fill="#0d5c3a">위험 <tspan data-count="0">0</tspan> (↓1 / 12주)</text><text x="300" y="394" font-size="10" fill="#8490a0">12주 전</text><text x="570" y="394" text-anchor="end" font-size="10" fill="#8490a0">이번 주</text><rect x="600" y="230" width="270" height="150" fill="#f7f9fc"/><polygon class="grow" data-k="tag:infra w:0 w:1 w:2 w:3 w:4 w:5 w:6 w:7 w:8 w:9 w:10 w:11" style="animation-delay: 600ms" points="600.0,332.6 624.5,340.5 649.1,336.6 673.6,344.5 698.2,344.5 722.7,344.5 747.3,348.4 771.8,348.4 796.4,352.4 820.9,360.3 845.5,360.3 870.0,360.3 870.0,372.1 845.5,372.1 820.9,368.2 796.4,364.2 771.8,364.2 747.3,364.2 722.7,364.2 698.2,360.3 673.6,356.3 649.1,348.4 624.5,348.4 600.0,344.5" fill="#e3a52c" fill-opacity="0.85"/><polygon class="grow" data-k="tag:infra w:0 w:1 w:2 w:3 w:4 w:5 w:6 w:7 w:8 w:9 w:10 w:11" style="animation-delay: 800ms" points="600.0,344.5 624.5,348.4 649.1,348.4 673.6,356.3 698.2,360.3 722.7,364.2 747.3,364.2 771.8,364.2 796.4,364.2 820.9,368.2 845.5,372.1 870.0,372.1 870.0,380.0 600.0,380.0" fill="#d93a3a"/><rect x="600.0" y="230" width="12.3" height="150" fill="#2a78d6" fill-opacity="0" class="wk" data-k="w:0 tag:infra" data-hk="w:0" data-tip="인프라·플랫폼 · 12주 전
+위험 9 · 주의 3"></rect><rect x="612.3" y="230" width="24.5" height="150" fill="#2a78d6" fill-opacity="0" class="wk" data-k="w:1 tag:infra" data-hk="w:1" data-tip="인프라·플랫폼 · 11주 전
+위험 8 · 주의 2"></rect><rect x="636.8" y="230" width="24.5" height="150" fill="#2a78d6" fill-opacity="0" class="wk" data-k="w:2 tag:infra" data-hk="w:2" data-tip="인프라·플랫폼 · 10주 전
+위험 8 · 주의 3"></rect><rect x="661.4" y="230" width="24.5" height="150" fill="#2a78d6" fill-opacity="0" class="wk" data-k="w:3 tag:infra" data-hk="w:3" data-tip="인프라·플랫폼 · 9주 전
+위험 6 · 주의 3"></rect><rect x="685.9" y="230" width="24.5" height="150" fill="#2a78d6" fill-opacity="0" class="wk" data-k="w:4 tag:infra" data-hk="w:4" data-tip="인프라·플랫폼 · 8주 전
+위험 5 · 주의 4"></rect><rect x="710.5" y="230" width="24.5" height="150" fill="#2a78d6" fill-opacity="0" class="wk" data-k="w:5 tag:infra" data-hk="w:5" data-tip="인프라·플랫폼 · 7주 전
+위험 4 · 주의 5"></rect><rect x="735.0" y="230" width="24.5" height="150" fill="#2a78d6" fill-opacity="0" class="wk" data-k="w:6 tag:infra" data-hk="w:6" data-tip="인프라·플랫폼 · 6주 전
+위험 4 · 주의 4"></rect><rect x="759.5" y="230" width="24.5" height="150" fill="#2a78d6" fill-opacity="0" class="wk" data-k="w:7 tag:infra" data-hk="w:7" data-tip="인프라·플랫폼 · 5주 전
+위험 4 · 주의 4"></rect><rect x="784.1" y="230" width="24.5" height="150" fill="#2a78d6" fill-opacity="0" class="wk" data-k="w:8 tag:infra" data-hk="w:8" data-tip="인프라·플랫폼 · 4주 전
+위험 4 · 주의 3"></rect><rect x="808.6" y="230" width="24.5" height="150" fill="#2a78d6" fill-opacity="0" class="wk" data-k="w:9 tag:infra" data-hk="w:9" data-tip="인프라·플랫폼 · 3주 전
+위험 3 · 주의 2"></rect><rect x="833.2" y="230" width="24.5" height="150" fill="#2a78d6" fill-opacity="0" class="wk" data-k="w:10 tag:infra" data-hk="w:10" data-tip="인프라·플랫폼 · 2주 전
+위험 2 · 주의 3"></rect><rect x="857.7" y="230" width="12.3" height="150" fill="#2a78d6" fill-opacity="0" class="wk" data-k="w:11 tag:infra" data-hk="w:11" data-tip="인프라·플랫폼 · 1주 전 (이번 주)
+위험 2 · 주의 3"></rect><text data-ft="tag:infra" data-hk="tag:infra" data-ftlabel="인프라·플랫폼" style="cursor: pointer" x="600" y="222" font-size="12.5" font-weight="700" fill="#131a24">인프라·플랫폼</text><text x="870" y="222" text-anchor="end" font-size="12" font-weight="700" fill="#0d5c3a">위험 <tspan data-count="2">2</tspan> (↓7 / 12주)</text><text x="600" y="394" font-size="10" fill="#8490a0">12주 전</text><text x="870" y="394" text-anchor="end" font-size="10" fill="#8490a0">이번 주</text></svg></div>
+</section>
+<aside aria-label="평가" style="flex: 1 1 300px; min-width: 0; display: flex; flex-direction: column; gap: 10px">
+<div style="background: #ffffff; border: 1px solid #d9dfe7; border-radius: 12px; padding: 10px 14px; display: flex; flex-direction: column; gap: 4px; font-size: 13px"><b style="font-size: 12.5px; color: #5b6676">5초 안에 답하는 것</b><span style="color: #131a24">어느 분류가 나빠지는 중인가</span></div>
+<div style="background: #ffffff; border: 1px solid #d9dfe7; border-radius: 12px; padding: 10px 14px; display: flex; flex-direction: column; gap: 4px; font-size: 13px"><b style="font-size: 12.5px; color: #5b6676">수백 개일 때</b><span style="color: #131a24">집계라 과제 수와 무관하다. 수백 개여도 패널 6개.</span></div>
+<div style="background: #ffffff; border: 1px solid #d9dfe7; border-radius: 12px; padding: 10px 14px; display: flex; flex-direction: column; gap: 4px; font-size: 13px"><b style="font-size: 12.5px; color: #5b6676">드릴다운과 org</b><span style="color: #131a24">패널을 누르면 분류. org는 패널의 행.</span></div>
+<div style="background: #ffffff; border: 1px solid #d9dfe7; border-radius: 12px; padding: 10px 14px; display: flex; flex-direction: column; gap: 4px; font-size: 13px"><b style="font-size: 12.5px; color: #5b6676">주의할 점</b><span style="color: #131a24">날짜별 스냅숏이 있어야 그릴 수 있다. 2단계 정기 수집 뒤에 가능하다.</span></div>
+<div style="background: #ffffff; border: 1px solid #d9dfe7; border-radius: 12px; padding: 10px 14px; display: flex; flex-direction: column; gap: 4px; font-size: 13px"><b style="font-size: 12.5px; color: #5b6676">구현</b><span style="color: #131a24">쉬움 · 기존 추이 차트 코드 재사용 · 1일 + 수집 일정</span></div>
+<div style="background: #ffffff; border: 1px solid #d9dfe7; border-radius: 12px; padding: 10px 14px; display: flex; flex-direction: column; gap: 6px"><b style="font-size: 12.5px; color: #5b6676">범례 · 누르면 그 상태만</b><div style="display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 12px; color: #465263"><span data-ft="st:crit" data-hk="st:crit" data-ftlabel="위험"><i style="display: inline-block; width: 11px; height: 11px; border-radius: 3px; background: #d93a3a; vertical-align: -1px"></i> 위험</span><span data-ft="st:warn" data-hk="st:warn" data-ftlabel="주의"><i style="display: inline-block; width: 11px; height: 11px; border-radius: 3px; background: #e3a52c; vertical-align: -1px"></i> 주의</span><span data-ft="st:good" data-hk="st:good" data-ftlabel="양호"><i style="display: inline-block; width: 11px; height: 11px; border-radius: 3px; background: #a9d5bd; vertical-align: -1px"></i> 양호(일부러 옅게)</span><span data-ft="st:none" data-hk="st:none" data-ftlabel="측정 없음"><i style="display: inline-block; width: 11px; height: 11px; border-radius: 3px; border: 1px solid #9aa3af; vertical-align: -1px"></i> 측정 없음</span></div><b style="font-size: 12.5px; color: #5b6676; margin-top: 4px">org · 누르면 그 org만</b><div style="display: flex; flex-wrap: wrap; gap: 6px"><span data-ft="org:org-a" data-hk="org:org-a" data-ftlabel="org A" style="padding: 2px 10px; border-radius: 999px; border: 1px solid #c3cad4; font-size: 12px; color: #465263; background: #ffffff">org A</span><span data-ft="org:org-b" data-hk="org:org-b" data-ftlabel="org B" style="padding: 2px 10px; border-radius: 999px; border: 1px solid #c3cad4; font-size: 12px; color: #465263; background: #ffffff">org B</span><span data-ft="org:org-c" data-hk="org:org-c" data-ftlabel="org C" style="padding: 2px 10px; border-radius: 999px; border: 1px solid #c3cad4; font-size: 12px; color: #465263; background: #ffffff">org C</span></div></div>
+</aside>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":890}}'>
+class Component extends DCLogic {
+renderVals() {
+return { setRoot: this.sr || (this.sr = (el) => { this.root = el; }) };
+}
+componentDidMount() {
+const root = this.root;
+if (!root) return;
+const tip = root.querySelector('[data-tipbox]');
+const badge = root.querySelector('[data-clearfilter]');
+const reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+let cur = null; let pinned = false; let pinnedEl = null; let filt = null; let ptype = 'mouse';
+const sel = (k) => '[data-k~="' + k.replace(/"/g, '') + '"]';
+const hl = (key) => {
+if (key === cur) return;
+root.querySelectorAll('.hl').forEach((n) => n.classList.remove('hl'));
+cur = key;
+if (key) { root.querySelectorAll(sel(key)).forEach((n) => n.classList.add('hl')); root.classList.add('hov'); }
+else root.classList.remove('hov');
+};
+const show = (t, x, y) => {
+if (!tip) return;
+const r = root.getBoundingClientRect();
+tip.textContent = t; tip.style.display = 'block';
+let left = x - r.left + 14; const top = y - r.top + 16;
+if (left + tip.offsetWidth > r.width - 8) left = Math.max(4, x - r.left - tip.offsetWidth - 14);
+tip.style.transform = 'translate(' + left + 'px,' + top + 'px)';
+};
+const hide = () => { if (tip) tip.style.display = 'none'; };
+const keyOf = (t) => t.getAttribute('data-hk') || (t.getAttribute('data-k') || '').split(' ')[0];
+const filters = {}; const labels = {};
+const setFilter = (key, label) => {
+root.querySelectorAll('.fl').forEach((n) => n.classList.remove('fl'));
+if (key === null) { Object.keys(filters).forEach((ns) => { delete filters[ns]; }); }
+else { const ns = key.split(':')[0]; if (filters[ns] === key) delete filters[ns]; else { filters[ns] = key; labels[key] = label || key; } }
+const keys = Object.values(filters);
+filt = keys.length ? keys.join(' ') : null;
+if (keys.length) {
+root.querySelectorAll('[data-k]').forEach((n) => { const ks = (n.getAttribute('data-k') || '').split(' '); if (keys.every((k) => ks.indexOf(k) >= 0)) n.classList.add('fl'); });
+root.classList.add('filt');
+} else root.classList.remove('filt');
+root.querySelectorAll('[data-ft]').forEach((n) => n.setAttribute('aria-pressed', keys.indexOf(n.getAttribute('data-ft')) >= 0 ? 'true' : 'false'));
+if (badge) { badge.style.display = keys.length ? 'inline-block' : 'none'; badge.textContent = keys.length ? ('거르는 중: ' + keys.map((k) => labels[k]).join(' + ') + '  ✕') : ''; }
+};
+this.onMove = (e) => {
+if (pinned && e.pointerType !== 'mouse') return;
+const t = e.target.closest ? e.target.closest('[data-tip],[data-hk]') : null;
+if (!t) { if (!pinned) { hl(null); hide(); } return; }
+pinned = false;
+hl(keyOf(t));
+const tx = t.getAttribute('data-tip');
+if (tx) show(tx, e.clientX, e.clientY); else hide();
+};
+this.onDown = (e) => { ptype = e.pointerType || 'mouse'; };
+this.onLeave = () => { if (!pinned) { hl(null); hide(); } };
+this.onClick = (e) => {
+const sg = e.target.closest('[data-seg]');
+if (sg) { const cls = sg.getAttribute('data-seg'); const on = sg.getAttribute('data-val') === '1'; root.classList.toggle(cls, on); root.querySelectorAll('[data-seg="' + cls + '"]').forEach((b) => b.setAttribute('aria-pressed', ((b.getAttribute('data-val') === '1') === on) ? 'true' : 'false')); return; }
+const lk = e.target.closest('a[href][data-tip],[data-go][data-tip]');
+if (lk && ptype !== 'mouse' && pinnedEl !== lk) { e.preventDefault(); pinned = true; pinnedEl = lk; hl(keyOf(lk)); show(lk.getAttribute('data-tip'), e.clientX, e.clientY); return; }
+const gb = e.target.closest('[data-back]');
+if (gb && this.back) { e.preventDefault(); this.back(); return; }
+const gg = e.target.closest('[data-go]');
+if (gg && this.go) { e.preventDefault(); pinned = false; pinnedEl = null; hl(null); hide(); this.go(gg.getAttribute('data-go')); return; }
+const g = e.target.closest('[data-toggle]');
+if (g) { const on = root.classList.toggle(g.getAttribute('data-toggle')); g.setAttribute('aria-pressed', on ? 'true' : 'false'); g.textContent = on ? g.getAttribute('data-on') : g.getAttribute('data-off'); return; }
+const c = e.target.closest('[data-clearfilter]');
+if (c) { setFilter(null, ''); return; }
+const f = e.target.closest('[data-ft]');
+if (f) { setFilter(f.getAttribute('data-ft'), f.getAttribute('data-ftlabel')); }
+const s = e.target.closest('[data-scrollto]');
+if (s) { const box = root.querySelector('[data-scrollbox]'); if (box) { const u = +box.getAttribute('data-units') || 0; const k = (u && box.scrollHeight) ? box.scrollHeight / u : 1; box.scrollTo({ top: +s.getAttribute('data-scrollto') * k, behavior: reduce ? 'auto' : 'smooth' }); } }
+const o = e.target.closest('[data-open]');
+if (o) { const d = root.querySelector('#' + o.getAttribute('data-open')); if (d) { d.open = true; d.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' }); } }
+const t = e.target.closest('[data-tip]');
+if (t && ptype !== 'mouse') { pinned = true; hl(keyOf(t)); show(t.getAttribute('data-tip'), e.clientX, e.clientY); }
+else if (!t && !f && ptype !== 'mouse') { pinned = false; pinnedEl = null; hl(null); hide(); }
+};
+root.addEventListener('pointermove', this.onMove);
+root.addEventListener('pointerleave', this.onLeave);
+root.addEventListener('click', this.onClick);
+root.addEventListener('pointerdown', this.onDown);
+const box = root.querySelector('[data-scrollbox]');
+const view = root.querySelector('[data-mmview]');
+if (box && view) {
+const ratio = +view.getAttribute('data-ratio');
+this.onScroll = () => { const u = +box.getAttribute('data-units') || 0; const k = (u && box.scrollHeight) ? u / box.scrollHeight : 1; view.setAttribute('y', String(box.scrollTop * k * ratio)); view.setAttribute('height', String(box.clientHeight * k * ratio)); };
+this.onScroll();
+box.addEventListener('scroll', this.onScroll);
+this.box = box;
+}
+const scroller = root.closest('[data-scroller]');
+this.scroller = scroller;
+this.onWheel = (e) => {
+if (e.ctrlKey || e.metaKey) return;
+const ax = Math.abs(e.deltaX), ay = Math.abs(e.deltaY);
+if (scroller && e.defaultPrevented && ay > ax) { scroller.scrollTop += e.deltaMode === 1 ? e.deltaY * 16 : e.deltaY; }
+if (this.back && ax > ay * 1.5) {
+const now = e.timeStamp;
+if (!this.swAt || now - this.swAt > 400) { this.swX = 0; }
+this.swAt = now; this.swX += e.deltaX;
+if (this.swX < -160 && (!this.swDone || now - this.swDone > 900) && this.cur && this.cur !== 'home') { this.swDone = now; this.swX = 0; this.back(); }
+}
+};
+root.addEventListener('wheel', this.onWheel, { passive: true });
+const views = root.querySelectorAll('[data-view]');
+if (views.length) {
+const pos = {}; const stack = []; let hashMode = true;
+const parse = (h) => { const r = decodeURIComponent((h || '').replace(/^#[/]?/, '')); return r || 'home'; };
+const fill = (name) => {
+const src = root.querySelector('[data-pj^="' + name.replace(/"/g, '') + '|"]');
+if (!src) return;
+const f = src.getAttribute('data-pj').split('|');
+const set = (k, v) => root.querySelectorAll('[data-f="' + k + '"]').forEach((n) => { n.textContent = v; });
+set('name', f[0]); set('stl', f[1]); set('head', f[2]); set('lede', f[3]); set('rate', f[4]); set('rsub', f[5]); set('gate', f[6]); set('cov', f[7]); set('vuln', f[8]); set('bugs', f[9]);
+root.querySelectorAll('[data-fst]').forEach((n) => { n.className = 'st s-' + f[11]; });
+root.querySelectorAll('[data-fgate]').forEach((n) => { n.className = 'card kpi ' + (f[6] === '실패' ? 's-crit' : f[6] === '통과' ? 's-good' : ''); });
+root.querySelectorAll('[data-fvuln]').forEach((n) => { n.className = 'card kpi ' + (f[8] === '—' ? '' : (+f[8] > 0 ? 's-warn' : 's-good')); });
+const hs = f[10];
+root.querySelectorAll('[data-h]').forEach((n) => { const k = +n.getAttribute('data-h'); n.style.display = k < hs.length ? '' : 'none'; n.className = hs[k] === '0' ? 'f' : ''; });
+root.querySelectorAll('[data-fhist]').forEach((n) => { n.style.display = hs.length ? '' : 'none'; });
+};
+const show = (route) => {
+if (this.cur && scroller) pos[this.cur] = scroller.scrollTop;
+const parts = route.split('/'); const v = parts[0]; const arg = parts.slice(1).join('/');
+let el = root.querySelector('[data-view="' + route.replace(/"/g, '') + '"]') || root.querySelector('[data-view="' + v + '"]') || root.querySelector('[data-view="home"]');
+views.forEach((n) => { n.style.display = n === el ? 'flex' : 'none'; });
+const actual = el.getAttribute('data-view');
+if (actual === 'proj') fill(arg);
+root.querySelectorAll('[data-seg-route]').forEach((b) => b.setAttribute('aria-pressed', b.getAttribute('data-seg-route') === actual ? 'true' : 'false'));
+this.cur = actual === 'proj' ? route : actual;
+hl(null); hide(); pinned = false; pinnedEl = null;
+if (scroller) scroller.scrollTop = pos[this.cur] || 0;
+};
+this.go = (route) => {
+const target = route === 'home' ? '#/' : '#/' + route;
+let ok = false;
+if (hashMode) { try { location.hash = target; ok = parse(location.hash) === route; } catch (err) { ok = false; } }
+if (!ok) { hashMode = false; stack.push(this.cur || 'home'); show(route); }
+};
+this.back = () => {
+if (!hashMode) { if (stack.length) show(stack.pop()); return; }
+if (this.cur && this.cur !== 'home') { try { history.back(); } catch (err) { show('home'); } }
+};
+this.onHash = () => { if (hashMode) show(parse(location.hash)); };
+window.addEventListener('hashchange', this.onHash);
+this.onAux = (e) => { if (!hashMode && e.button === 3) { e.preventDefault(); this.back(); } };
+window.addEventListener('mouseup', this.onAux);
+this.onKey = (e) => { if (e.altKey && e.key === 'ArrowLeft' && !hashMode) { this.back(); } if (e.key === 'Enter' && e.target.closest && e.target.closest('[data-go]')) { this.go(e.target.closest('[data-go]').getAttribute('data-go')); } };
+root.addEventListener('keydown', this.onKey);
+show(parse(location.hash));
+}
+if (!reduce) {
+const nums = root.querySelectorAll('[data-count]');
+const t0 = performance.now();
+const step = (t) => {
+const k = Math.min(1, (t - t0) / 1100); const ease = 1 - Math.pow(1 - k, 3);
+nums.forEach((el) => { el.textContent = Math.round(+el.getAttribute('data-count') * ease).toLocaleString(); });
+if (k < 1) this.raf = requestAnimationFrame(step);
+};
+if (nums.length) this.raf = requestAnimationFrame(step);
+}
+}
+componentWillUnmount() {
+const root = this.root;
+if (this.raf) cancelAnimationFrame(this.raf);
+if (root) { root.removeEventListener('pointermove', this.onMove); root.removeEventListener('pointerleave', this.onLeave); root.removeEventListener('click', this.onClick); root.removeEventListener('pointerdown', this.onDown); }
+if (this.box) this.box.removeEventListener('scroll', this.onScroll);
+if (root) root.removeEventListener('wheel', this.onWheel);
+if (this.onHash) { window.removeEventListener('hashchange', this.onHash); window.removeEventListener('mouseup', this.onAux); root.removeEventListener('keydown', this.onKey); }
+}
+}
+</script>
+</body>
+</html>

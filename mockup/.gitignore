@@ -1,0 +1,9 @@
+# run.sh가 다시 만드는 중간 파일
+__pycache__/
+data/layouts.json
+data/heat_*.json
+data/scale_*.json
+data/vdata.json
+data/vlayout.json
+data/vviz.json
+data/plyt.json

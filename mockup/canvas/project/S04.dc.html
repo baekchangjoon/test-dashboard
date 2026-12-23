@@ -1,0 +1,269 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>대담한 안 4: 선버스트(집계) (목업)</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0;background:#f4f6f9}
+a{color:#2a78d6}a:hover{color:#1d5aa6}
+.viz{position:relative}
+.viz [data-k]{transition:opacity .2s}
+.viz.hov [data-k]:not(.hl){opacity:.25}
+.viz.filt [data-k]:not(.fl){opacity:.07}
+.viz.filt.hov [data-k].fl:not(.hl){opacity:.45}
+.viz rect.hl,.viz circle.hl,.viz path.hl{stroke:#131a24;stroke-width:1.8}
+.viz.dk rect.hl,.viz.dk circle.hl,.viz.dk path.hl{stroke:#ffffff}
+[data-ft],[data-open],[data-scrollto],[data-clearfilter],[data-toggle]{cursor:pointer}
+.viz:not(.t-est) .only-est{display:none}.viz.t-est .no-est{display:none}
+.tgl{font:600 12.5px system-ui;border:1px solid #8490a0;background:#ffffff;color:#465263;border-radius:999px;padding:4px 12px}.tgl[aria-pressed="true"]{background:#465263;color:#ffffff}
+.tipbox{position:absolute;left:0;top:0;display:none;pointer-events:none;z-index:9;max-width:300px;background:#131a24;color:#ffffff;font-size:12px;line-height:1.45;padding:7px 10px;border-radius:8px;box-shadow:0 6px 20px rgba(0,0,0,.25);white-space:pre-line}
+.fbadge{font:600 12px system-ui;color:#ffffff;background:#2a78d6;border:0;border-radius:999px;padding:4px 10px}
+@keyframes pop{from{opacity:0;transform:scale(.35)}}
+@keyframes edge{0%,100%{stroke-opacity:.2}50%{stroke-opacity:.85}}
+@keyframes fop{0%,100%{opacity:1}50%{opacity:.6}}
+@keyframes rin{from{opacity:0;transform:translateX(-14px)}}
+@keyframes fin{from{opacity:0}}
+@keyframes ring{0%,100%{box-shadow:0 0 0 0 rgba(207,61,61,0)}50%{box-shadow:0 0 0 2px rgba(207,61,61,.4)}}
+.rin{animation:rin .5s cubic-bezier(.2,.8,.2,1) backwards}
+.fin{animation:fin .6s ease-out backwards}
+.ringb{animation:ring 2.6s ease-in-out infinite}
+.pop{animation:pop .5s cubic-bezier(.2,.8,.2,1) backwards}
+.rbg{fill:transparent}
+.viz g.hl .rbg{fill:#e8f1fc}
+.viz.soft.hov [data-k]:not(.hl){opacity:.5}
+.viz.soft.filt [data-k]:not(.fl){opacity:.12}
+.k-crit{fill:#fbe3e3}.k-warn{fill:#fbefd3}.k-good{fill:#dcf1e6}.k-none{fill:#ffffff;stroke:#c3cad4;stroke-dasharray:3 2;stroke-width:1.2}.k-hatch{fill:url(#hatch)}
+.k-seq0{fill:#eef2f7}.k-seq1{fill:#d6e4f5}.k-seq2{fill:#a9c7ec}.k-seq3{fill:#5f95d8}.k-seq4{fill:#2a63b0}
+.tk{text-anchor:middle;font:600 12px ui-monospace,Menlo,monospace}
+.t-crit{fill:#9f2323}.t-warn{fill:#6e4a00}.t-good{fill:#0d5c3a}.t-none{fill:#6b7686}.t-hatch{fill:#465263}.t-seq0{fill:#465263}.t-seq1{fill:#1f3f66}.t-seq2{fill:#16325a}.t-seq3,.t-seq4{fill:#ffffff}
+.tp{text-anchor:middle;font-size:12px;fill:#a3acb9}
+.tn{font-size:12.5px;font-weight:600;fill:#131a24}
+.ts{text-anchor:middle;font-size:11px;font-weight:600}
+@keyframes grow{from{transform:scaleY(0)}}
+@keyframes breathe{0%,100%{fill-opacity:.3}50%{fill-opacity:.6}}
+@keyframes dp{50%{transform:scale(1.7)}}
+.dotp{transform-box:fill-box;transform-origin:center;animation:dp 1.2s ease-in-out 1.2s 2 backwards}
+.wk.hl{fill-opacity:.14;stroke:none}
+@keyframes spin{to{stroke-dashoffset:-28}}
+@keyframes sweep{to{transform:rotate(360deg)}}
+.ent{transform-box:fill-box;transform-origin:center;animation:pop .55s cubic-bezier(.2,.8,.2,1) backwards}
+.blink{stroke:#5c1010;stroke-width:1.5;animation:edge 2.6s ease-in-out infinite}
+.dk .blink{stroke:#ffd0d0}
+.ent.blink{animation:pop .55s cubic-bezier(.2,.8,.2,1) backwards,edge 2.6s ease-in-out .9s infinite}
+.blinkf{animation:fop 2.6s ease-in-out infinite}
+.grow{transform-box:fill-box;transform-origin:50% 100%;animation:grow 1s cubic-bezier(.2,.8,.2,1) backwards}
+.breathe{animation:none}
+.pulse{animation:spin 8s linear infinite}
+.sweep{transform-box:fill-box;transform-origin:center;animation:sweep 12s linear infinite}
+@media (prefers-reduced-motion:reduce){.ent,.blink,.ent.blink,.blinkf,.grow,.breathe,.pulse,.sweep,.dotp,.rin,.fin,.ringb,.pop{animation:none!important}.viz [data-k]{transition:none}}
+</style>
+</helmet>
+<div data-scroller="1" style="box-sizing: border-box; height: 100vh; overflow-y: auto; overscroll-behavior-y: contain; background: #f4f6f9; color: #131a24; font-family: 'Pretendard','Apple SD Gothic Neo','Malgun Gothic',system-ui,sans-serif; font-size: 14px; line-height: 1.5">
+<header style="background: #ffffff; border-bottom: 1px solid #d9dfe7">
+<div style="max-width: 1320px; margin: 0 auto; padding: 10px 24px; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px">
+<strong style="font-size: 15px">test-dashboard</strong>
+<nav aria-label="보기" style="display: flex; flex-wrap: wrap; align-items: center; gap: 4px; font-size: 12px"><span style="color: #6b7686; margin-right: 2px">지금 20개:</span><a href="Main.dc.html" style="padding: 2px 8px; border-radius: 999px; border: 1px solid #d9dfe7; color: #465263; text-decoration: none">히트맵</a><a href="Map.dc.html" style="padding: 2px 8px; border-radius: 999px; border: 1px solid #d9dfe7; color: #465263; text-decoration: none">지형도</a><a href="Ring.dc.html" style="padding: 2px 8px; border-radius: 999px; border: 1px solid #d9dfe7; color: #465263; text-decoration: none">품질 링</a><span style="color: #6b7686; margin: 0 2px 0 8px">수백 개 10안:</span><a href="S01.dc.html" title="점 격자 벽" style="padding: 2px 8px; border-radius: 999px; border: 1px solid #d9dfe7; color: #465263; text-decoration: none">1</a><a href="S02.dc.html" title="위험 가중 원 지형도" style="padding: 2px 8px; border-radius: 999px; border: 1px solid #d9dfe7; color: #465263; text-decoration: none">2</a><a href="S03.dc.html" title="트리맵" style="padding: 2px 8px; border-radius: 999px; border: 1px solid #d9dfe7; color: #465263; text-decoration: none">3</a><span aria-current="page" style="padding: 2px 8px; border-radius: 999px; background: #2a78d6; color: #ffffff; font-weight: 700">4</span><a href="S05.dc.html" title="위험 레이더" style="padding: 2px 8px; border-radius: 999px; border: 1px solid #d9dfe7; color: #465263; text-decoration: none">5</a><a href="S06.dc.html" title="벌집 영토도" style="padding: 2px 8px; border-radius: 999px; border: 1px solid #d9dfe7; color: #465263; text-decoration: none">6</a><a href="S07.dc.html" title="위험 × 활동 사분면" style="padding: 2px 8px; border-radius: 999px; border: 1px solid #d9dfe7; color: #465263; text-decoration: none">7</a><a href="S08.dc.html" title="분류별 CI 성공률 군집" style="padding: 2px 8px; border-radius: 999px; border: 1px solid #d9dfe7; color: #465263; text-decoration: none">8</a><a href="S09.dc.html" title="12주 흐름" style="padding: 2px 8px; border-radius: 999px; border: 1px solid #d9dfe7; color: #465263; text-decoration: none">9</a><a href="S10.dc.html" title="원인 흐름" style="padding: 2px 8px; border-radius: 999px; border: 1px solid #d9dfe7; color: #465263; text-decoration: none">10</a><span style="color: #6b7686; margin: 0 2px 0 8px">히트맵 420개:</span><a href="H01.dc.html" style="padding: 2px 8px; border-radius: 999px; border: 1px solid #d9dfe7; color: #465263; text-decoration: none">A</a><a href="H02.dc.html" style="padding: 2px 8px; border-radius: 999px; border: 1px solid #d9dfe7; color: #465263; text-decoration: none">B</a><a href="H03.dc.html" style="padding: 2px 8px; border-radius: 999px; border: 1px solid #d9dfe7; color: #465263; text-decoration: none">C</a><span style="color: #6b7686; margin: 0 2px 0 8px">범위 모호:</span><a href="V01.dc.html" style="padding: 2px 8px; border-radius: 999px; border: 1px solid #d9dfe7; color: #465263; text-decoration: none">트리맵</a><a href="V02.dc.html" style="padding: 2px 8px; border-radius: 999px; border: 1px solid #d9dfe7; color: #465263; text-decoration: none">히트맵</a></nav>
+<span style="margin-left: auto; font-size: 12px; color: #6e4a00; background: #fbefd3; border-radius: 6px; padding: 3px 10px">합성 데이터: 과제 420개 · 분류 6개 · org 3개</span>
+</div>
+</header>
+<main ref="{{ setRoot }}" class="viz" style="max-width: 1320px; margin: 0 auto; padding: 20px 24px 48px; display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-start">
+<div class="tipbox" data-tipbox="1" aria-hidden="true"></div>
+<section aria-label="선버스트(집계)" style="flex: 999 1 720px; min-width: 0; background: #ffffff; border: 1px solid #d9dfe7; border-radius: 14px; padding: 16px 18px; display: flex; flex-direction: column; gap: 10px">
+<div style="display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 12px">
+<h1 style="margin: 0; font-size: 17px; color: #131a24">4. 선버스트(집계)</h1><span style="font-size: 11.5px; font-weight: 700; color: #6e4a00; background: #fbefd3; border-radius: 6px; padding: 2px 8px">피드백: 눈 아픔</span>
+<span style="font-size: 12.5px; color: #5b6676">과제 하나하나 대신 개수만. 안쪽 org, 가운데 분류, 바깥 상태 비율.</span>
+</div>
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; font-size: 12.5px; color: #465263"><span>위험 <b style="color: #9f2323; font-size: 15px" data-count="33">33</b> · 주의 <b style="color: #9a6a00; font-size: 15px" data-count="73">73</b> · 과제 <b style="font-size: 15px" data-count="420">420</b></span><span style="color: #6b7686">마우스를 올리거나 탭하면 강조 · 분류 이름이나 범례를 누르면 거르기</span><button type="button" class="fbadge" data-clearfilter="1" style="display: none"></button></div>
+<div style="max-width: 640px; width: 100%; margin: 0 auto"><svg role="img" aria-label="선버스트: 안쪽 org, 가운데 분류, 바깥 상태" viewBox="50 50 560 560" style="width: 100%; height: auto; display: block"><path d="M330.5,200.0 A130,130 0 1 1 318.9,459.5 L324.0,399.7 A70,70 0 1 0 330.3,260.0 Z" fill="#1f2a3a" class="ent" style="animation-delay: 192.0ms" data-k="o:org-a" data-hk="o:org-a" data-tip="org A: 과제 216개" data-ft="o:org-a" data-ftlabel="org A"></path><path d="M317.8,459.4 A130,130 0 0 1 205.6,292.2 L263.0,309.6 A70,70 0 0 0 323.4,399.7 Z" fill="#334155" class="ent" style="animation-delay: 193.6ms" data-k="o:org-b" data-hk="o:org-b" data-tip="org B: 과제 119개" data-ft="o:org-b" data-ftlabel="org B"></path><path d="M205.9,291.2 A130,130 0 0 1 329.5,200.0 L329.7,260.0 A70,70 0 0 0 263.2,309.1 Z" fill="#475569" class="ent" style="animation-delay: 195.2ms" data-k="o:org-c" data-hk="o:org-c" data-tip="org C: 과제 85개" data-ft="o:org-c" data-ftlabel="org C"></path><path d="M330.9,116.0 A214,214 0 0 1 477.3,174.7 L422.2,232.8 A134,134 0 0 0 330.5,196.0 Z" fill="#5b6b82" class="ent" style="animation-delay: 388.8ms" data-k="o:org-a ot:org-a/quality-tools tag:quality-tools" data-hk="ot:org-a/quality-tools" data-tip="org A › 품질 도구: 51개" data-ft="ot:org-a/quality-tools" data-ftlabel="org A › 품질 도구"></path><path d="M478.5,175.9 A214,214 0 0 1 543.7,319.5 L463.8,323.5 A134,134 0 0 0 423.0,233.5 Z" fill="#6b7b92" class="ent" style="animation-delay: 390.4ms" data-k="o:org-a ot:org-a/services tag:services" data-hk="ot:org-a/services" data-tip="org A › 서비스 백엔드: 51개" data-ft="ot:org-a/services" data-ftlabel="org A › 서비스 백엔드"></path><path d="M543.8,321.3 A214,214 0 0 1 507.3,449.8 L441.0,405.0 A134,134 0 0 0 463.9,324.5 Z" fill="#7b8ba2" class="ent" style="animation-delay: 392.0ms" data-k="o:org-a ot:org-a/test-suites tag:test-suites" data-hk="ot:org-a/test-suites" data-tip="org A › 테스트 스위트: 43개" data-ft="ot:org-a/test-suites" data-ftlabel="org A › 테스트 스위트"></path><path d="M506.3,451.3 A214,214 0 0 1 429.3,519.5 L392.2,448.7 A134,134 0 0 0 440.4,405.9 Z" fill="#8b9bb2" class="ent" style="animation-delay: 393.6ms" data-k="o:org-a ot:org-a/sut-testbeds tag:sut-testbeds" data-hk="ot:org-a/sut-testbeds" data-tip="org A › 테스트 대상·샘플: 33개" data-ft="ot:org-a/sut-testbeds" data-ftlabel="org A › 테스트 대상·샘플"></path><path d="M427.8,520.3 A214,214 0 0 1 359.6,541.9 L348.5,462.7 A134,134 0 0 0 391.2,449.2 Z" fill="#9babc2" class="ent" style="animation-delay: 395.2ms" data-k="o:org-a ot:org-a/ai-devtools tag:ai-devtools" data-hk="ot:org-a/ai-devtools" data-tip="org A › AI·개발 생산성: 23개" data-ft="ot:org-a/ai-devtools" data-ftlabel="org A › AI·개발 생산성"></path><path d="M357.9,542.2 A214,214 0 0 1 311.7,543.2 L318.5,463.5 A134,134 0 0 0 347.5,462.9 Z" fill="#abbbd2" class="ent" style="animation-delay: 396.8ms" data-k="o:org-a ot:org-a/infra tag:infra" data-hk="ot:org-a/infra" data-tip="org A › 인프라·플랫폼: 15개" data-ft="ot:org-a/infra" data-ftlabel="org A › 인프라·플랫폼"></path><path d="M310.0,543.1 A214,214 0 0 1 218.2,512.5 L260.0,444.3 A134,134 0 0 0 317.5,463.4 Z" fill="#5b6b82" class="ent" style="animation-delay: 398.4ms" data-k="o:org-b ot:org-b/quality-tools tag:quality-tools" data-hk="ot:org-b/quality-tools" data-tip="org B › 품질 도구: 31개" data-ft="ot:org-b/quality-tools" data-ftlabel="org B › 품질 도구"></path><path d="M216.8,511.6 A214,214 0 0 1 155.5,453.9 L220.7,407.6 A134,134 0 0 0 259.1,443.7 Z" fill="#6b7b92" class="ent" style="animation-delay: 400.0ms" data-k="o:org-b ot:org-b/services tag:services" data-hk="ot:org-b/services" data-tip="org B › 서비스 백엔드: 27개" data-ft="ot:org-b/services" data-ftlabel="org B › 서비스 백엔드"></path><path d="M154.5,452.5 A214,214 0 0 1 123.9,387.8 L201.0,366.2 A134,134 0 0 0 220.1,406.7 Z" fill="#7b8ba2" class="ent" style="animation-delay: 401.6ms" data-k="o:org-b ot:org-b/test-suites tag:test-suites" data-hk="ot:org-b/test-suites" data-tip="org B › 테스트 스위트: 23개" data-ft="ot:org-b/test-suites" data-ftlabel="org B › 테스트 스위트"></path><path d="M123.5,386.1 A214,214 0 0 1 116.0,334.1 L196.0,332.5 A134,134 0 0 0 200.7,365.1 Z" fill="#8b9bb2" class="ent" style="animation-delay: 403.2ms" data-k="o:org-b ot:org-b/sut-testbeds tag:sut-testbeds" data-hk="ot:org-b/sut-testbeds" data-tip="org B › 테스트 대상·샘플: 17개" data-ft="ot:org-b/sut-testbeds" data-ftlabel="org B › 테스트 대상·샘플"></path><path d="M116.0,332.3 A214,214 0 0 1 118.8,295.8 L197.7,308.6 A134,134 0 0 0 196.0,331.5 Z" fill="#9babc2" class="ent" style="animation-delay: 404.8ms" data-k="o:org-b ot:org-b/ai-devtools tag:ai-devtools" data-hk="ot:org-b/ai-devtools" data-tip="org B › AI·개발 생산성: 12개" data-ft="ot:org-b/ai-devtools" data-ftlabel="org B › AI·개발 생산성"></path><path d="M119.0,294.1 A214,214 0 0 1 125.3,267.7 L201.8,291.0 A134,134 0 0 0 197.9,307.5 Z" fill="#abbbd2" class="ent" style="animation-delay: 406.4ms" data-k="o:org-b ot:org-b/infra tag:infra" data-hk="ot:org-b/infra" data-tip="org B › 인프라·플랫폼: 9개" data-ft="ot:org-b/infra" data-ftlabel="org B › 인프라·플랫폼"></path><path d="M125.8,266.1 A214,214 0 0 1 168.3,189.8 L228.7,242.2 A134,134 0 0 0 202.1,290.0 Z" fill="#5b6b82" class="ent" style="animation-delay: 408.0ms" data-k="o:org-c ot:org-c/quality-tools tag:quality-tools" data-hk="ot:org-c/quality-tools" data-tip="org C › 품질 도구: 28개" data-ft="ot:org-c/quality-tools" data-ftlabel="org C › 품질 도구"></path><path d="M169.4,188.6 A214,214 0 0 1 208.7,153.7 L254.1,219.6 A134,134 0 0 0 229.4,241.4 Z" fill="#6b7b92" class="ent" style="animation-delay: 409.6ms" data-k="o:org-c ot:org-c/services tag:services" data-hk="ot:org-c/services" data-tip="org C › 서비스 백엔드: 17개" data-ft="ot:org-c/services" data-ftlabel="org C › 서비스 백엔드"></path><path d="M210.2,152.7 A214,214 0 0 1 248.1,132.3 L278.7,206.2 A134,134 0 0 0 255.0,219.0 Z" fill="#7b8ba2" class="ent" style="animation-delay: 411.2ms" data-k="o:org-c ot:org-c/test-suites tag:test-suites" data-hk="ot:org-c/test-suites" data-tip="org C › 테스트 스위트: 14개" data-ft="ot:org-c/test-suites" data-ftlabel="org C › 테스트 스위트"></path><path d="M249.6,131.7 A214,214 0 0 1 278.4,122.3 L297.7,199.9 A134,134 0 0 0 279.7,205.8 Z" fill="#8b9bb2" class="ent" style="animation-delay: 412.8ms" data-k="o:org-c ot:org-c/sut-testbeds tag:sut-testbeds" data-hk="ot:org-c/sut-testbeds" data-tip="org C › 테스트 대상·샘플: 10개" data-ft="ot:org-c/sut-testbeds" data-ftlabel="org C › 테스트 대상·샘플"></path><path d="M280.1,121.9 A214,214 0 0 1 310.0,116.9 L317.5,196.6 A134,134 0 0 0 298.8,199.7 Z" fill="#9babc2" class="ent" style="animation-delay: 414.4ms" data-k="o:org-c ot:org-c/ai-devtools tag:ai-devtools" data-hk="ot:org-c/ai-devtools" data-tip="org C › AI·개발 생산성: 10개" data-ft="ot:org-c/ai-devtools" data-ftlabel="org C › AI·개발 생산성"></path><path d="M311.7,116.8 A214,214 0 0 1 329.1,116.0 L329.5,196.0 A134,134 0 0 0 318.5,196.5 Z" fill="#abbbd2" class="ent" style="animation-delay: 416.0ms" data-k="o:org-c ot:org-c/infra tag:infra" data-hk="ot:org-c/infra" data-tip="org C › 인프라·플랫폼: 6개" data-ft="ot:org-c/infra" data-ftlabel="org C › 인프라·플랫폼"></path><path d="M331.1,62.0 A268,268 0 0 1 356.9,63.4 L351.9,113.1 A218,218 0 0 0 330.9,112.0 Z" fill="#d93a3a" class="ent blink" style="animation-delay: 609.6ms, 900ms" data-k="o:org-a ot:org-a/quality-tools tag:quality-tools st:crit x:org-a/quality-tools/crit" data-hk="x:org-a/quality-tools/crit" data-tip="org A › 품질 도구 › 위험: 7개"></path><path d="M359.1,63.6 A268,268 0 0 1 411.8,74.8 L396.5,122.4 A218,218 0 0 0 353.7,113.3 Z" fill="#e3a52c" class="ent" style="animation-delay: 611.2ms" data-k="o:org-a ot:org-a/quality-tools tag:quality-tools st:warn x:org-a/quality-tools/warn" data-hk="x:org-a/quality-tools/warn" data-tip="org A › 품질 도구 › 주의: 14개"></path><path d="M413.8,75.5 A268,268 0 0 1 423.2,78.7 L405.8,125.6 A218,218 0 0 0 398.2,122.9 Z" fill="#ffffff" stroke="#9aa3af" stroke-width="0.8" class="ent" style="animation-delay: 612.8ms" data-k="o:org-a ot:org-a/quality-tools tag:quality-tools st:none x:org-a/quality-tools/none" data-hk="x:org-a/quality-tools/none" data-tip="org A › 품질 도구 › 측정 없음: 3개"></path><path d="M425.2,79.5 A268,268 0 0 1 514.4,135.6 L480.0,171.8 A218,218 0 0 0 407.4,126.2 Z" fill="#a9d5bd" class="ent" style="animation-delay: 614.4ms" data-k="o:org-a ot:org-a/quality-tools tag:quality-tools st:good x:org-a/quality-tools/good" data-hk="x:org-a/quality-tools/good" data-tip="org A › 품질 도구 › 양호: 27개"></path><path d="M516.0,137.0 A268,268 0 0 1 528.4,149.9 L491.4,183.5 A218,218 0 0 0 481.3,173.0 Z" fill="#d93a3a" class="ent blink" style="animation-delay: 616.0ms, 900ms" data-k="o:org-a ot:org-a/services tag:services st:crit x:org-a/services/crit" data-hk="x:org-a/services/crit" data-tip="org A › 서비스 백엔드 › 위험: 5개"></path><path d="M529.9,151.5 A268,268 0 0 1 548.5,174.9 L507.8,203.8 A218,218 0 0 0 492.6,184.8 Z" fill="#e3a52c" class="ent" style="animation-delay: 617.6ms" data-k="o:org-a ot:org-a/services tag:services st:warn x:org-a/services/warn" data-hk="x:org-a/services/warn" data-tip="org A › 서비스 백엔드 › 주의: 8개"></path><path d="M549.8,176.6 A268,268 0 0 1 597.7,316.9 L547.7,319.3 A218,218 0 0 0 508.8,205.2 Z" fill="#a9d5bd" class="ent" style="animation-delay: 619.2ms" data-k="o:org-a ot:org-a/services tag:services st:good x:org-a/services/good" data-hk="x:org-a/services/good" data-tip="org A › 서비스 백엔드 › 양호: 38개"></path><path d="M597.8,319.0 A268,268 0 0 1 597.6,345.0 L547.7,342.2 A218,218 0 0 0 547.8,321.1 Z" fill="#d93a3a" class="ent blink" style="animation-delay: 620.8ms, 900ms" data-k="o:org-a ot:org-a/test-suites tag:test-suites st:crit x:org-a/test-suites/crit" data-hk="x:org-a/test-suites/crit" data-tip="org A › 테스트 스위트 › 위험: 7개"></path><path d="M597.5,347.1 A268,268 0 0 1 596.2,360.9 L546.5,355.2 A218,218 0 0 0 547.6,343.9 Z" fill="#e3a52c" class="ent" style="animation-delay: 622.4ms" data-k="o:org-a ot:org-a/test-suites tag:test-suites st:warn x:org-a/test-suites/warn" data-hk="x:org-a/test-suites/warn" data-tip="org A › 테스트 스위트 › 주의: 4개"></path><path d="M596.0,363.1 A268,268 0 0 1 594.6,372.8 L545.2,364.9 A218,218 0 0 0 546.3,356.9 Z" fill="#ffffff" stroke="#9aa3af" stroke-width="0.8" class="ent" style="animation-delay: 624.0ms" data-k="o:org-a ot:org-a/test-suites tag:test-suites st:none x:org-a/test-suites/none" data-hk="x:org-a/test-suites/none" data-tip="org A › 테스트 스위트 › 측정 없음: 3개"></path><path d="M594.2,375.0 A268,268 0 0 1 552.0,480.1 L510.6,452.1 A218,218 0 0 0 544.9,366.6 Z" fill="#a9d5bd" class="ent" style="animation-delay: 625.6ms" data-k="o:org-a ot:org-a/test-suites tag:test-suites st:good x:org-a/test-suites/good" data-hk="x:org-a/test-suites/good" data-tip="org A › 테스트 스위트 › 양호: 29개"></path><path d="M550.8,481.9 A268,268 0 0 1 549.8,483.4 L508.8,454.8 A218,218 0 0 0 509.6,453.5 Z" fill="#d93a3a" class="ent blink" style="animation-delay: 627.2ms, 900ms" data-k="o:org-a ot:org-a/sut-testbeds tag:sut-testbeds st:crit x:org-a/sut-testbeds/crit" data-hk="x:org-a/sut-testbeds/crit" data-tip="org A › 테스트 대상·샘플 › 위험: 1개"></path><path d="M548.5,485.1 A268,268 0 0 1 532.5,505.5 L494.7,472.8 A218,218 0 0 0 507.8,456.2 Z" fill="#e3a52c" class="ent" style="animation-delay: 628.8ms" data-k="o:org-a ot:org-a/sut-testbeds tag:sut-testbeds st:warn x:org-a/sut-testbeds/warn" data-hk="x:org-a/sut-testbeds/warn" data-tip="org A › 테스트 대상·샘플 › 주의: 7개"></path><path d="M531.1,507.1 A268,268 0 0 1 529.9,508.5 L492.6,475.2 A218,218 0 0 0 493.6,474.1 Z" fill="#ffffff" stroke="#9aa3af" stroke-width="0.8" class="ent" style="animation-delay: 630.4ms" data-k="o:org-a ot:org-a/sut-testbeds tag:sut-testbeds st:none x:org-a/sut-testbeds/none" data-hk="x:org-a/sut-testbeds/none" data-tip="org A › 테스트 대상·샘플 › 측정 없음: 1개"></path><path d="M528.4,510.1 A268,268 0 0 1 454.4,567.4 L431.2,523.1 A218,218 0 0 0 491.4,476.5 Z" fill="#a9d5bd" class="ent" style="animation-delay: 632.0ms" data-k="o:org-a ot:org-a/sut-testbeds tag:sut-testbeds st:good x:org-a/sut-testbeds/good" data-hk="x:org-a/sut-testbeds/good" data-tip="org A › 테스트 대상·샘플 › 양호: 24개"></path><path d="M452.5,568.4 A268,268 0 0 1 432.6,577.6 L413.5,531.4 A218,218 0 0 0 429.6,523.9 Z" fill="#e3a52c" class="ent" style="animation-delay: 633.6ms" data-k="o:org-a ot:org-a/ai-devtools tag:ai-devtools st:warn x:org-a/ai-devtools/warn" data-hk="x:org-a/ai-devtools/warn" data-tip="org A › AI·개발 생산성 › 주의: 6개"></path><path d="M430.6,578.4 A268,268 0 0 1 417.6,583.3 L401.3,536.0 A218,218 0 0 0 411.9,532.0 Z" fill="#ffffff" stroke="#9aa3af" stroke-width="0.8" class="ent" style="animation-delay: 635.2ms" data-k="o:org-a ot:org-a/ai-devtools tag:ai-devtools st:none x:org-a/ai-devtools/none" data-hk="x:org-a/ai-devtools/none" data-tip="org A › AI·개발 생산성 › 측정 없음: 4개"></path><path d="M415.6,584.0 A268,268 0 0 1 367.0,595.4 L360.1,545.9 A218,218 0 0 0 399.6,536.6 Z" fill="#a9d5bd" class="ent" style="animation-delay: 636.8ms" data-k="o:org-a ot:org-a/ai-devtools tag:ai-devtools st:good x:org-a/ai-devtools/good" data-hk="x:org-a/ai-devtools/good" data-tip="org A › AI·개발 생산성 › 양호: 13개"></path><path d="M364.9,595.7 A268,268 0 0 1 363.1,596.0 L356.9,546.3 A218,218 0 0 0 358.4,546.1 Z" fill="#d93a3a" class="ent blink" style="animation-delay: 638.4ms, 900ms" data-k="o:org-a ot:org-a/infra tag:infra st:crit x:org-a/infra/crit" data-hk="x:org-a/infra/crit" data-tip="org A › 인프라·플랫폼 › 위험: 1개"></path><path d="M360.9,596.2 A268,268 0 0 1 355.1,596.8 L350.4,547.0 A218,218 0 0 0 355.2,546.5 Z" fill="#e3a52c" class="ent" style="animation-delay: 640.0ms" data-k="o:org-a ot:org-a/infra tag:infra st:warn x:org-a/infra/warn" data-hk="x:org-a/infra/warn" data-tip="org A › 인프라·플랫폼 › 주의: 2개"></path><path d="M353.0,597.0 A268,268 0 0 1 307.0,597.0 L311.3,547.2 A218,218 0 0 0 348.7,547.2 Z" fill="#a9d5bd" class="ent" style="animation-delay: 641.6ms" data-k="o:org-a ot:org-a/infra tag:infra st:good x:org-a/infra/good" data-hk="x:org-a/infra/good" data-tip="org A › 인프라·플랫폼 › 양호: 12개"></path><path d="M304.9,596.8 A268,268 0 0 1 287.2,594.6 L295.1,545.2 A218,218 0 0 0 309.6,547.0 Z" fill="#d93a3a" class="ent blink" style="animation-delay: 643.2ms, 900ms" data-k="o:org-b ot:org-b/quality-tools tag:quality-tools st:crit x:org-b/quality-tools/crit" data-hk="x:org-b/quality-tools/crit" data-tip="org B › 품질 도구 › 위험: 5개"></path><path d="M285.0,594.2 A268,268 0 0 1 267.5,590.6 L279.2,542.0 A218,218 0 0 0 293.4,544.9 Z" fill="#e3a52c" class="ent" style="animation-delay: 644.8ms" data-k="o:org-b ot:org-b/quality-tools tag:quality-tools st:warn x:org-b/quality-tools/warn" data-hk="x:org-b/quality-tools/warn" data-tip="org B › 품질 도구 › 주의: 5개"></path><path d="M265.4,590.1 A268,268 0 0 1 255.9,587.5 L269.7,539.5 A218,218 0 0 0 277.5,541.6 Z" fill="#ffffff" stroke="#9aa3af" stroke-width="0.8" class="ent" style="animation-delay: 646.4ms" data-k="o:org-b ot:org-b/quality-tools tag:quality-tools st:none x:org-b/quality-tools/none" data-hk="x:org-b/quality-tools/none" data-tip="org B › 품질 도구 › 측정 없음: 3개"></path><path d="M253.8,586.9 A268,268 0 0 1 190.0,558.5 L216.1,515.9 A218,218 0 0 0 268.0,539.0 Z" fill="#a9d5bd" class="ent" style="animation-delay: 648.0ms" data-k="o:org-b ot:org-b/quality-tools tag:quality-tools st:good x:org-b/quality-tools/good" data-hk="x:org-b/quality-tools/good" data-tip="org B › 품질 도구 › 양호: 18개"></path><path d="M188.2,557.4 A268,268 0 0 1 186.6,556.4 L213.4,514.2 A218,218 0 0 0 214.7,515.0 Z" fill="#d93a3a" class="ent blink" style="animation-delay: 649.6ms, 900ms" data-k="o:org-b ot:org-b/services tag:services st:crit x:org-b/services/crit" data-hk="x:org-b/services/crit" data-tip="org B › 서비스 백엔드 › 위험: 1개"></path><path d="M184.8,555.3 A268,268 0 0 1 166.9,542.7 L197.3,503.0 A218,218 0 0 0 211.9,513.2 Z" fill="#e3a52c" class="ent" style="animation-delay: 651.2ms" data-k="o:org-b ot:org-b/services tag:services st:warn x:org-b/services/warn" data-hk="x:org-b/services/warn" data-tip="org B › 서비스 백엔드 › 주의: 6개"></path><path d="M165.2,541.3 A268,268 0 0 1 163.7,540.2 L194.8,501.0 A218,218 0 0 0 196.0,501.9 Z" fill="#ffffff" stroke="#9aa3af" stroke-width="0.8" class="ent" style="animation-delay: 652.8ms" data-k="o:org-b ot:org-b/services tag:services st:none x:org-b/services/none" data-hk="x:org-b/services/none" data-tip="org B › 서비스 백엔드 › 측정 없음: 1개"></path><path d="M162.1,538.9 A268,268 0 0 1 111.5,485.1 L152.2,456.2 A218,218 0 0 0 193.4,499.9 Z" fill="#a9d5bd" class="ent" style="animation-delay: 654.4ms" data-k="o:org-b ot:org-b/services tag:services st:good x:org-b/services/good" data-hk="x:org-b/services/good" data-tip="org B › 서비스 백엔드 › 양호: 19개"></path><path d="M110.2,483.4 A268,268 0 0 1 109.2,481.9 L150.4,453.5 A218,218 0 0 0 151.2,454.8 Z" fill="#d93a3a" class="ent blink" style="animation-delay: 656.0ms, 900ms" data-k="o:org-b ot:org-b/test-suites tag:test-suites st:crit x:org-b/test-suites/crit" data-hk="x:org-b/test-suites/crit" data-tip="org B › 테스트 스위트 › 위험: 1개"></path><path d="M108.0,480.1 A268,268 0 0 1 104.7,475.2 L146.8,448.1 A218,218 0 0 0 149.4,452.1 Z" fill="#e3a52c" class="ent" style="animation-delay: 657.6ms" data-k="o:org-b ot:org-b/test-suites tag:test-suites st:warn x:org-b/test-suites/warn" data-hk="x:org-b/test-suites/warn" data-tip="org B › 테스트 스위트 › 주의: 2개"></path><path d="M103.6,473.4 A268,268 0 0 1 71.9,402.3 L120.1,388.8 A218,218 0 0 0 145.8,446.6 Z" fill="#a9d5bd" class="ent" style="animation-delay: 659.2ms" data-k="o:org-b ot:org-b/test-suites tag:test-suites st:good x:org-b/test-suites/good" data-hk="x:org-b/test-suites/good" data-tip="org B › 테스트 스위트 › 양호: 20개"></path><path d="M71.4,400.3 A268,268 0 0 1 67.3,382.8 L116.3,373.0 A218,218 0 0 0 119.6,387.2 Z" fill="#e3a52c" class="ent" style="animation-delay: 660.8ms" data-k="o:org-b ot:org-b/sut-testbeds tag:sut-testbeds st:warn x:org-b/sut-testbeds/warn" data-hk="x:org-b/sut-testbeds/warn" data-tip="org B › 테스트 대상·샘플 › 주의: 5개"></path><path d="M66.8,380.7 A268,268 0 0 1 65.8,375.0 L115.1,366.6 A218,218 0 0 0 115.9,371.3 Z" fill="#ffffff" stroke="#9aa3af" stroke-width="0.8" class="ent" style="animation-delay: 662.4ms" data-k="o:org-b ot:org-b/sut-testbeds tag:sut-testbeds st:none x:org-b/sut-testbeds/none" data-hk="x:org-b/sut-testbeds/none" data-tip="org B › 테스트 대상·샘플 › 측정 없음: 2개"></path><path d="M65.4,372.8 A268,268 0 0 1 62.0,335.1 L112.0,334.1 A218,218 0 0 0 114.8,364.9 Z" fill="#a9d5bd" class="ent" style="animation-delay: 664.0ms" data-k="o:org-b ot:org-b/sut-testbeds tag:sut-testbeds st:good x:org-b/sut-testbeds/good" data-hk="x:org-b/sut-testbeds/good" data-tip="org B › 테스트 대상·샘플 › 양호: 10개"></path><path d="M62.0,332.9 A268,268 0 0 1 62.0,327.1 L112.0,327.6 A218,218 0 0 0 112.0,332.4 Z" fill="#e3a52c" class="ent" style="animation-delay: 665.6ms" data-k="o:org-b ot:org-b/ai-devtools tag:ai-devtools st:warn x:org-b/ai-devtools/warn" data-hk="x:org-b/ai-devtools/warn" data-tip="org B › AI·개발 생산성 › 주의: 2개"></path><path d="M62.0,324.9 A268,268 0 0 1 62.1,323.1 L112.1,324.4 A218,218 0 0 0 112.0,325.9 Z" fill="#ffffff" stroke="#9aa3af" stroke-width="0.8" class="ent" style="animation-delay: 667.2ms" data-k="o:org-b ot:org-b/ai-devtools tag:ai-devtools st:none x:org-b/ai-devtools/none" data-hk="x:org-b/ai-devtools/none" data-tip="org B › AI·개발 생산성 › 측정 없음: 1개"></path><path d="M62.2,320.9 A268,268 0 0 1 65.4,287.2 L114.8,295.1 A218,218 0 0 0 112.1,322.6 Z" fill="#a9d5bd" class="ent" style="animation-delay: 668.8ms" data-k="o:org-b ot:org-b/ai-devtools tag:ai-devtools st:good x:org-b/ai-devtools/good" data-hk="x:org-b/ai-devtools/good" data-tip="org B › AI·개발 생산성 › 양호: 9개"></path><path d="M65.8,285.0 A268,268 0 0 1 66.1,283.2 L115.3,291.9 A218,218 0 0 0 115.1,293.4 Z" fill="#d93a3a" class="ent blink" style="animation-delay: 670.4ms, 900ms" data-k="o:org-b ot:org-b/infra tag:infra st:crit x:org-b/infra/crit" data-hk="x:org-b/infra/crit" data-tip="org B › 인프라·플랫폼 › 위험: 1개"></path><path d="M66.5,281.1 A268,268 0 0 1 66.8,279.3 L115.9,288.7 A218,218 0 0 0 115.7,290.2 Z" fill="#e3a52c" class="ent" style="animation-delay: 672.0ms" data-k="o:org-b ot:org-b/infra tag:infra st:warn x:org-b/infra/warn" data-hk="x:org-b/infra/warn" data-tip="org B › 인프라·플랫폼 › 주의: 1개"></path><path d="M67.3,277.2 A268,268 0 0 1 67.6,275.3 L116.6,285.5 A218,218 0 0 0 116.3,287.0 Z" fill="#ffffff" stroke="#9aa3af" stroke-width="0.8" class="ent" style="animation-delay: 673.6ms" data-k="o:org-b ot:org-b/infra tag:infra st:none x:org-b/infra/none" data-hk="x:org-b/infra/none" data-tip="org B › 인프라·플랫폼 › 측정 없음: 1개"></path><path d="M68.1,273.2 A268,268 0 0 1 73.6,252.0 L121.4,266.6 A218,218 0 0 0 116.9,283.8 Z" fill="#a9d5bd" class="ent" style="animation-delay: 675.2ms" data-k="o:org-b ot:org-b/infra tag:infra st:good x:org-b/infra/good" data-hk="x:org-b/infra/good" data-tip="org B › 인프라·플랫폼 › 양호: 6개"></path><path d="M74.2,250.0 A268,268 0 0 1 76.0,244.4 L123.4,260.4 A218,218 0 0 0 121.9,264.9 Z" fill="#d93a3a" class="ent blink" style="animation-delay: 676.8ms, 900ms" data-k="o:org-c ot:org-c/quality-tools tag:quality-tools st:crit x:org-c/quality-tools/crit" data-hk="x:org-c/quality-tools/crit" data-tip="org C › 품질 도구 › 위험: 2개"></path><path d="M76.7,242.4 A268,268 0 0 1 83.1,225.7 L129.2,245.1 A218,218 0 0 0 124.0,258.7 Z" fill="#e3a52c" class="ent" style="animation-delay: 678.4ms" data-k="o:org-c ot:org-c/quality-tools tag:quality-tools st:warn x:org-c/quality-tools/warn" data-hk="x:org-c/quality-tools/warn" data-tip="org C › 품질 도구 › 주의: 5개"></path><path d="M84.0,223.7 A268,268 0 0 1 88.1,214.7 L133.2,236.2 A218,218 0 0 0 129.9,243.5 Z" fill="#ffffff" stroke="#9aa3af" stroke-width="0.8" class="ent" style="animation-delay: 680.0ms" data-k="o:org-c ot:org-c/quality-tools tag:quality-tools st:none x:org-c/quality-tools/none" data-hk="x:org-c/quality-tools/none" data-tip="org C › 품질 도구 › 측정 없음: 3개"></path><path d="M89.0,212.8 A268,268 0 0 1 127.5,154.5 L165.3,187.2 A218,218 0 0 0 134.0,234.6 Z" fill="#a9d5bd" class="ent" style="animation-delay: 681.6ms" data-k="o:org-c ot:org-c/quality-tools tag:quality-tools st:good x:org-c/quality-tools/good" data-hk="x:org-c/quality-tools/good" data-tip="org C › 품질 도구 › 양호: 18개"></path><path d="M128.9,152.9 A268,268 0 0 1 130.1,151.5 L167.4,184.8 A218,218 0 0 0 166.4,185.9 Z" fill="#e3a52c" class="ent" style="animation-delay: 683.2ms" data-k="o:org-c ot:org-c/services tag:services st:warn x:org-c/services/warn" data-hk="x:org-c/services/warn" data-tip="org C › 서비스 백엔드 › 주의: 1개"></path><path d="M131.6,149.9 A268,268 0 0 1 178.1,109.2 L206.5,150.4 A218,218 0 0 0 168.6,183.5 Z" fill="#a9d5bd" class="ent" style="animation-delay: 684.8ms" data-k="o:org-c ot:org-c/services tag:services st:good x:org-c/services/good" data-hk="x:org-c/services/good" data-tip="org C › 서비스 백엔드 › 양호: 16개"></path><path d="M179.9,108.0 A268,268 0 0 1 184.8,104.7 L211.9,146.8 A218,218 0 0 0 207.9,149.4 Z" fill="#d93a3a" class="ent blink" style="animation-delay: 686.4ms, 900ms" data-k="o:org-c ot:org-c/test-suites tag:test-suites st:crit x:org-c/test-suites/crit" data-hk="x:org-c/test-suites/crit" data-tip="org C › 테스트 스위트 › 위험: 2개"></path><path d="M186.6,103.6 A268,268 0 0 1 191.6,100.5 L217.4,143.3 A218,218 0 0 0 213.4,145.8 Z" fill="#e3a52c" class="ent" style="animation-delay: 688.0ms" data-k="o:org-c ot:org-c/test-suites tag:test-suites st:warn x:org-c/test-suites/warn" data-hk="x:org-c/test-suites/warn" data-tip="org C › 테스트 스위트 › 주의: 2개"></path><path d="M193.5,99.4 A268,268 0 0 1 195.1,98.4 L220.2,141.6 A218,218 0 0 0 218.9,142.4 Z" fill="#ffffff" stroke="#9aa3af" stroke-width="0.8" class="ent" style="animation-delay: 689.6ms" data-k="o:org-c ot:org-c/test-suites tag:test-suites st:none x:org-c/test-suites/none" data-hk="x:org-c/test-suites/none" data-tip="org C › 테스트 스위트 › 측정 없음: 1개"></path><path d="M196.9,97.4 A268,268 0 0 1 227.4,82.4 L246.5,128.6 A218,218 0 0 0 221.8,140.8 Z" fill="#a9d5bd" class="ent" style="animation-delay: 691.2ms" data-k="o:org-c ot:org-c/test-suites tag:test-suites st:good x:org-c/test-suites/good" data-hk="x:org-c/test-suites/good" data-tip="org C › 테스트 스위트 › 양호: 9개"></path><path d="M229.4,81.6 A268,268 0 0 1 238.6,78.1 L255.6,125.1 A218,218 0 0 0 248.1,128.0 Z" fill="#e3a52c" class="ent" style="animation-delay: 692.8ms" data-k="o:org-c ot:org-c/sut-testbeds tag:sut-testbeds st:warn x:org-c/sut-testbeds/warn" data-hk="x:org-c/sut-testbeds/warn" data-tip="org C › 테스트 대상·샘플 › 주의: 3개"></path><path d="M240.6,77.3 A268,268 0 0 1 242.4,76.7 L258.7,124.0 A218,218 0 0 0 257.3,124.5 Z" fill="#ffffff" stroke="#9aa3af" stroke-width="0.8" class="ent" style="animation-delay: 694.4ms" data-k="o:org-c ot:org-c/sut-testbeds tag:sut-testbeds st:none x:org-c/sut-testbeds/none" data-hk="x:org-c/sut-testbeds/none" data-tip="org C › 테스트 대상·샘플 › 측정 없음: 1개"></path><path d="M244.4,76.0 A268,268 0 0 1 265.4,69.9 L277.5,118.4 A218,218 0 0 0 260.4,123.4 Z" fill="#a9d5bd" class="ent" style="animation-delay: 696.0ms" data-k="o:org-c ot:org-c/sut-testbeds tag:sut-testbeds st:good x:org-c/sut-testbeds/good" data-hk="x:org-c/sut-testbeds/good" data-tip="org C › 테스트 대상·샘플 › 양호: 6개"></path><path d="M267.5,69.4 A268,268 0 0 1 304.9,63.2 L309.6,113.0 A218,218 0 0 0 279.2,118.0 Z" fill="#a9d5bd" class="ent" style="animation-delay: 697.6ms" data-k="o:org-c ot:org-c/ai-devtools tag:ai-devtools st:good x:org-c/ai-devtools/good" data-hk="x:org-c/ai-devtools/good" data-tip="org C › AI·개발 생산성 › 양호: 10개"></path><path d="M307.0,63.0 A268,268 0 0 1 328.9,62.0 L329.1,112.0 A218,218 0 0 0 311.3,112.8 Z" fill="#a9d5bd" class="ent" style="animation-delay: 699.2ms" data-k="o:org-c ot:org-c/infra tag:infra st:good x:org-c/infra/good" data-hk="x:org-c/infra/good" data-tip="org C › 인프라·플랫폼 › 양호: 6개"></path><text x="429.9" y="334.5" text-anchor="middle" dominant-baseline="middle" font-size="13" font-weight="700" fill="#ffffff" pointer-events="none">org A</text><text x="247.0" y="385.7" text-anchor="middle" dominant-baseline="middle" font-size="13" font-weight="700" fill="#ffffff" pointer-events="none">org B</text><text x="270.6" y="249.5" text-anchor="middle" dominant-baseline="middle" font-size="13" font-weight="700" fill="#ffffff" pointer-events="none">org C</text><text x="394.8" y="168.5" transform="rotate(-68.1 394.8 168.5)" text-anchor="middle" dominant-baseline="middle" font-size="9.5" fill="#ffffff" pointer-events="none">품질 도구</text><text x="488.4" y="258.0" transform="rotate(-24.4 488.4 258.0)" text-anchor="middle" dominant-baseline="middle" font-size="9.5" fill="#ffffff" pointer-events="none">서비스 백엔드</text><text x="497.4" y="377.5" transform="rotate(15.9 497.4 377.5)" text-anchor="middle" dominant-baseline="middle" font-size="9.5" fill="#ffffff" pointer-events="none">테스트 스위트</text><text x="445.5" y="460.2" transform="rotate(48.4 445.5 460.2)" text-anchor="middle" dominant-baseline="middle" font-size="9.5" fill="#ffffff" pointer-events="none">테스트 대상·샘플</text><text x="382.5" y="495.9" transform="rotate(72.4 382.5 495.9)" text-anchor="middle" dominant-baseline="middle" font-size="9.5" fill="#ffffff" pointer-events="none">AI·개발 생산성</text><text x="275.0" y="495.1" transform="rotate(288.4 275.0 495.1)" text-anchor="middle" dominant-baseline="middle" font-size="9.5" fill="#ffffff" pointer-events="none">품질 도구</text><text x="210.7" y="456.7" transform="rotate(313.3 210.7 456.7)" text-anchor="middle" dominant-baseline="middle" font-size="9.5" fill="#ffffff" pointer-events="none">서비스 백엔드</text><text x="172.7" y="404.3" transform="rotate(334.7 172.7 404.3)" text-anchor="middle" dominant-baseline="middle" font-size="9.5" fill="#ffffff" pointer-events="none">테스트 스위트</text><text x="178.0" y="245.3" transform="rotate(389.1 178.0 245.3)" text-anchor="middle" dominant-baseline="middle" font-size="9.5" fill="#ffffff" pointer-events="none">품질 도구</text><text x="342.7" y="87.3" text-anchor="middle" dominant-baseline="middle" font-size="10" font-weight="800" fill="#ffffff" pointer-events="none">7</text><text x="504.4" y="160.8" text-anchor="middle" dominant-baseline="middle" font-size="10" font-weight="800" fill="#ffffff" pointer-events="none">5</text><text x="573.0" y="331.8" text-anchor="middle" dominant-baseline="middle" font-size="10" font-weight="800" fill="#ffffff" pointer-events="none">7</text><text x="299.2" y="571.0" text-anchor="middle" dominant-baseline="middle" font-size="10" font-weight="800" fill="#ffffff" pointer-events="none">5</text><text x="330" y="324" text-anchor="middle" font-size="30" font-weight="800" fill="#9f2323" data-count="33">33</text><text x="330" y="346" text-anchor="middle" font-size="11.5" fill="#465263">위험 / 과제 420</text></svg></div>
+</section>
+<aside aria-label="평가" style="flex: 1 1 300px; min-width: 0; display: flex; flex-direction: column; gap: 10px">
+<div style="background: #ffffff; border: 1px solid #d9dfe7; border-radius: 12px; padding: 10px 14px; display: flex; flex-direction: column; gap: 4px; font-size: 13px"><b style="font-size: 12.5px; color: #5b6676">5초 안에 답하는 것</b><span style="color: #131a24">어느 org·분류에 위험 덩어리가 있고 몇 개인가</span></div>
+<div style="background: #ffffff; border: 1px solid #d9dfe7; border-radius: 12px; padding: 10px 14px; display: flex; flex-direction: column; gap: 4px; font-size: 13px"><b style="font-size: 12.5px; color: #5b6676">수백 개일 때</b><span style="color: #131a24">조각 수가 org × 분류 × 상태 4개로 고정돼, 과제가 1,000개여도 모양이 같다. 개별 과제는 보이지 않는다.</span></div>
+<div style="background: #ffffff; border: 1px solid #d9dfe7; border-radius: 12px; padding: 10px 14px; display: flex; flex-direction: column; gap: 4px; font-size: 13px"><b style="font-size: 12.5px; color: #5b6676">드릴다운과 org</b><span style="color: #131a24">조각을 누르면 그 org·분류의 과제 목록. org는 이미 안쪽 고리에 있다.</span></div>
+<div style="background: #ffffff; border: 1px solid #d9dfe7; border-radius: 12px; padding: 10px 14px; display: flex; flex-direction: column; gap: 4px; font-size: 13px"><b style="font-size: 12.5px; color: #5b6676">주의할 점</b><span style="color: #131a24">각도로 비율을 비교하기 어렵고, 작은 조각은 라벨이 빠진다.</span></div>
+<div style="background: #ffffff; border: 1px solid #d9dfe7; border-radius: 12px; padding: 10px 14px; display: flex; flex-direction: column; gap: 4px; font-size: 13px"><b style="font-size: 12.5px; color: #5b6676">구현</b><span style="color: #131a24">중간 · d3 partition · 1일</span></div>
+<div style="background: #ffffff; border: 1px solid #d9dfe7; border-radius: 12px; padding: 10px 14px; display: flex; flex-direction: column; gap: 6px"><b style="font-size: 12.5px; color: #5b6676">범례 · 누르면 그 상태만</b><div style="display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 12px; color: #465263"><span data-ft="st:crit" data-hk="st:crit" data-ftlabel="위험"><i style="display: inline-block; width: 11px; height: 11px; border-radius: 3px; background: #d93a3a; vertical-align: -1px"></i> 위험</span><span data-ft="st:warn" data-hk="st:warn" data-ftlabel="주의"><i style="display: inline-block; width: 11px; height: 11px; border-radius: 3px; background: #e3a52c; vertical-align: -1px"></i> 주의</span><span data-ft="st:good" data-hk="st:good" data-ftlabel="양호"><i style="display: inline-block; width: 11px; height: 11px; border-radius: 3px; background: #a9d5bd; vertical-align: -1px"></i> 양호(일부러 옅게)</span><span data-ft="st:none" data-hk="st:none" data-ftlabel="측정 없음"><i style="display: inline-block; width: 11px; height: 11px; border-radius: 3px; border: 1px solid #9aa3af; vertical-align: -1px"></i> 측정 없음</span></div><b style="font-size: 12.5px; color: #5b6676; margin-top: 4px">org · 누르면 그 org만</b><div style="display: flex; flex-wrap: wrap; gap: 6px"><span data-ft="org:org-a" data-hk="org:org-a" data-ftlabel="org A" style="padding: 2px 10px; border-radius: 999px; border: 1px solid #c3cad4; font-size: 12px; color: #465263; background: #ffffff">org A</span><span data-ft="org:org-b" data-hk="org:org-b" data-ftlabel="org B" style="padding: 2px 10px; border-radius: 999px; border: 1px solid #c3cad4; font-size: 12px; color: #465263; background: #ffffff">org B</span><span data-ft="org:org-c" data-hk="org:org-c" data-ftlabel="org C" style="padding: 2px 10px; border-radius: 999px; border: 1px solid #c3cad4; font-size: 12px; color: #465263; background: #ffffff">org C</span></div></div>
+</aside>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":890}}'>
+class Component extends DCLogic {
+renderVals() {
+return { setRoot: this.sr || (this.sr = (el) => { this.root = el; }) };
+}
+componentDidMount() {
+const root = this.root;
+if (!root) return;
+const tip = root.querySelector('[data-tipbox]');
+const badge = root.querySelector('[data-clearfilter]');
+const reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+let cur = null; let pinned = false; let pinnedEl = null; let filt = null; let ptype = 'mouse';
+const sel = (k) => '[data-k~="' + k.replace(/"/g, '') + '"]';
+const hl = (key) => {
+if (key === cur) return;
+root.querySelectorAll('.hl').forEach((n) => n.classList.remove('hl'));
+cur = key;
+if (key) { root.querySelectorAll(sel(key)).forEach((n) => n.classList.add('hl')); root.classList.add('hov'); }
+else root.classList.remove('hov');
+};
+const show = (t, x, y) => {
+if (!tip) return;
+const r = root.getBoundingClientRect();
+tip.textContent = t; tip.style.display = 'block';
+let left = x - r.left + 14; const top = y - r.top + 16;
+if (left + tip.offsetWidth > r.width - 8) left = Math.max(4, x - r.left - tip.offsetWidth - 14);
+tip.style.transform = 'translate(' + left + 'px,' + top + 'px)';
+};
+const hide = () => { if (tip) tip.style.display = 'none'; };
+const keyOf = (t) => t.getAttribute('data-hk') || (t.getAttribute('data-k') || '').split(' ')[0];
+const filters = {}; const labels = {};
+const setFilter = (key, label) => {
+root.querySelectorAll('.fl').forEach((n) => n.classList.remove('fl'));
+if (key === null) { Object.keys(filters).forEach((ns) => { delete filters[ns]; }); }
+else { const ns = key.split(':')[0]; if (filters[ns] === key) delete filters[ns]; else { filters[ns] = key; labels[key] = label || key; } }
+const keys = Object.values(filters);
+filt = keys.length ? keys.join(' ') : null;
+if (keys.length) {
+root.querySelectorAll('[data-k]').forEach((n) => { const ks = (n.getAttribute('data-k') || '').split(' '); if (keys.every((k) => ks.indexOf(k) >= 0)) n.classList.add('fl'); });
+root.classList.add('filt');
+} else root.classList.remove('filt');
+root.querySelectorAll('[data-ft]').forEach((n) => n.setAttribute('aria-pressed', keys.indexOf(n.getAttribute('data-ft')) >= 0 ? 'true' : 'false'));
+if (badge) { badge.style.display = keys.length ? 'inline-block' : 'none'; badge.textContent = keys.length ? ('거르는 중: ' + keys.map((k) => labels[k]).join(' + ') + '  ✕') : ''; }
+};
+this.onMove = (e) => {
+if (pinned && e.pointerType !== 'mouse') return;
+const t = e.target.closest ? e.target.closest('[data-tip],[data-hk]') : null;
+if (!t) { if (!pinned) { hl(null); hide(); } return; }
+pinned = false;
+hl(keyOf(t));
+const tx = t.getAttribute('data-tip');
+if (tx) show(tx, e.clientX, e.clientY); else hide();
+};
+this.onDown = (e) => { ptype = e.pointerType || 'mouse'; };
+this.onLeave = () => { if (!pinned) { hl(null); hide(); } };
+this.onClick = (e) => {
+const sg = e.target.closest('[data-seg]');
+if (sg) { const cls = sg.getAttribute('data-seg'); const on = sg.getAttribute('data-val') === '1'; root.classList.toggle(cls, on); root.querySelectorAll('[data-seg="' + cls + '"]').forEach((b) => b.setAttribute('aria-pressed', ((b.getAttribute('data-val') === '1') === on) ? 'true' : 'false')); return; }
+const lk = e.target.closest('a[href][data-tip],[data-go][data-tip]');
+if (lk && ptype !== 'mouse' && pinnedEl !== lk) { e.preventDefault(); pinned = true; pinnedEl = lk; hl(keyOf(lk)); show(lk.getAttribute('data-tip'), e.clientX, e.clientY); return; }
+const gb = e.target.closest('[data-back]');
+if (gb && this.back) { e.preventDefault(); this.back(); return; }
+const gg = e.target.closest('[data-go]');
+if (gg && this.go) { e.preventDefault(); pinned = false; pinnedEl = null; hl(null); hide(); this.go(gg.getAttribute('data-go')); return; }
+const g = e.target.closest('[data-toggle]');
+if (g) { const on = root.classList.toggle(g.getAttribute('data-toggle')); g.setAttribute('aria-pressed', on ? 'true' : 'false'); g.textContent = on ? g.getAttribute('data-on') : g.getAttribute('data-off'); return; }
+const c = e.target.closest('[data-clearfilter]');
+if (c) { setFilter(null, ''); return; }
+const f = e.target.closest('[data-ft]');
+if (f) { setFilter(f.getAttribute('data-ft'), f.getAttribute('data-ftlabel')); }
+const s = e.target.closest('[data-scrollto]');
+if (s) { const box = root.querySelector('[data-scrollbox]'); if (box) { const u = +box.getAttribute('data-units') || 0; const k = (u && box.scrollHeight) ? box.scrollHeight / u : 1; box.scrollTo({ top: +s.getAttribute('data-scrollto') * k, behavior: reduce ? 'auto' : 'smooth' }); } }
+const o = e.target.closest('[data-open]');
+if (o) { const d = root.querySelector('#' + o.getAttribute('data-open')); if (d) { d.open = true; d.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' }); } }
+const t = e.target.closest('[data-tip]');
+if (t && ptype !== 'mouse') { pinned = true; hl(keyOf(t)); show(t.getAttribute('data-tip'), e.clientX, e.clientY); }
+else if (!t && !f && ptype !== 'mouse') { pinned = false; pinnedEl = null; hl(null); hide(); }
+};
+root.addEventListener('pointermove', this.onMove);
+root.addEventListener('pointerleave', this.onLeave);
+root.addEventListener('click', this.onClick);
+root.addEventListener('pointerdown', this.onDown);
+const box = root.querySelector('[data-scrollbox]');
+const view = root.querySelector('[data-mmview]');
+if (box && view) {
+const ratio = +view.getAttribute('data-ratio');
+this.onScroll = () => { const u = +box.getAttribute('data-units') || 0; const k = (u && box.scrollHeight) ? u / box.scrollHeight : 1; view.setAttribute('y', String(box.scrollTop * k * ratio)); view.setAttribute('height', String(box.clientHeight * k * ratio)); };
+this.onScroll();
+box.addEventListener('scroll', this.onScroll);
+this.box = box;
+}
+const scroller = root.closest('[data-scroller]');
+this.scroller = scroller;
+this.onWheel = (e) => {
+if (e.ctrlKey || e.metaKey) return;
+const ax = Math.abs(e.deltaX), ay = Math.abs(e.deltaY);
+if (scroller && e.defaultPrevented && ay > ax) { scroller.scrollTop += e.deltaMode === 1 ? e.deltaY * 16 : e.deltaY; }
+if (this.back && ax > ay * 1.5) {
+const now = e.timeStamp;
+if (!this.swAt || now - this.swAt > 400) { this.swX = 0; }
+this.swAt = now; this.swX += e.deltaX;
+if (this.swX < -160 && (!this.swDone || now - this.swDone > 900) && this.cur && this.cur !== 'home') { this.swDone = now; this.swX = 0; this.back(); }
+}
+};
+root.addEventListener('wheel', this.onWheel, { passive: true });
+const views = root.querySelectorAll('[data-view]');
+if (views.length) {
+const pos = {}; const stack = []; let hashMode = true;
+const parse = (h) => { const r = decodeURIComponent((h || '').replace(/^#[/]?/, '')); return r || 'home'; };
+const fill = (name) => {
+const src = root.querySelector('[data-pj^="' + name.replace(/"/g, '') + '|"]');
+if (!src) return;
+const f = src.getAttribute('data-pj').split('|');
+const set = (k, v) => root.querySelectorAll('[data-f="' + k + '"]').forEach((n) => { n.textContent = v; });
+set('name', f[0]); set('stl', f[1]); set('head', f[2]); set('lede', f[3]); set('rate', f[4]); set('rsub', f[5]); set('gate', f[6]); set('cov', f[7]); set('vuln', f[8]); set('bugs', f[9]);
+root.querySelectorAll('[data-fst]').forEach((n) => { n.className = 'st s-' + f[11]; });
+root.querySelectorAll('[data-fgate]').forEach((n) => { n.className = 'card kpi ' + (f[6] === '실패' ? 's-crit' : f[6] === '통과' ? 's-good' : ''); });
+root.querySelectorAll('[data-fvuln]').forEach((n) => { n.className = 'card kpi ' + (f[8] === '—' ? '' : (+f[8] > 0 ? 's-warn' : 's-good')); });
+const hs = f[10];
+root.querySelectorAll('[data-h]').forEach((n) => { const k = +n.getAttribute('data-h'); n.style.display = k < hs.length ? '' : 'none'; n.className = hs[k] === '0' ? 'f' : ''; });
+root.querySelectorAll('[data-fhist]').forEach((n) => { n.style.display = hs.length ? '' : 'none'; });
+};
+const show = (route) => {
+if (this.cur && scroller) pos[this.cur] = scroller.scrollTop;
+const parts = route.split('/'); const v = parts[0]; const arg = parts.slice(1).join('/');
+let el = root.querySelector('[data-view="' + route.replace(/"/g, '') + '"]') || root.querySelector('[data-view="' + v + '"]') || root.querySelector('[data-view="home"]');
+views.forEach((n) => { n.style.display = n === el ? 'flex' : 'none'; });
+const actual = el.getAttribute('data-view');
+if (actual === 'proj') fill(arg);
+root.querySelectorAll('[data-seg-route]').forEach((b) => b.setAttribute('aria-pressed', b.getAttribute('data-seg-route') === actual ? 'true' : 'false'));
+this.cur = actual === 'proj' ? route : actual;
+hl(null); hide(); pinned = false; pinnedEl = null;
+if (scroller) scroller.scrollTop = pos[this.cur] || 0;
+};
+this.go = (route) => {
+const target = route === 'home' ? '#/' : '#/' + route;
+let ok = false;
+if (hashMode) { try { location.hash = target; ok = parse(location.hash) === route; } catch (err) { ok = false; } }
+if (!ok) { hashMode = false; stack.push(this.cur || 'home'); show(route); }
+};
+this.back = () => {
+if (!hashMode) { if (stack.length) show(stack.pop()); return; }
+if (this.cur && this.cur !== 'home') { try { history.back(); } catch (err) { show('home'); } }
+};
+this.onHash = () => { if (hashMode) show(parse(location.hash)); };
+window.addEventListener('hashchange', this.onHash);
+this.onAux = (e) => { if (!hashMode && e.button === 3) { e.preventDefault(); this.back(); } };
+window.addEventListener('mouseup', this.onAux);
+this.onKey = (e) => { if (e.altKey && e.key === 'ArrowLeft' && !hashMode) { this.back(); } if (e.key === 'Enter' && e.target.closest && e.target.closest('[data-go]')) { this.go(e.target.closest('[data-go]').getAttribute('data-go')); } };
+root.addEventListener('keydown', this.onKey);
+show(parse(location.hash));
+}
+if (!reduce) {
+const nums = root.querySelectorAll('[data-count]');
+const t0 = performance.now();
+const step = (t) => {
+const k = Math.min(1, (t - t0) / 1100); const ease = 1 - Math.pow(1 - k, 3);
+nums.forEach((el) => { el.textContent = Math.round(+el.getAttribute('data-count') * ease).toLocaleString(); });
+if (k < 1) this.raf = requestAnimationFrame(step);
+};
+if (nums.length) this.raf = requestAnimationFrame(step);
+}
+}
+componentWillUnmount() {
+const root = this.root;
+if (this.raf) cancelAnimationFrame(this.raf);
+if (root) { root.removeEventListener('pointermove', this.onMove); root.removeEventListener('pointerleave', this.onLeave); root.removeEventListener('click', this.onClick); root.removeEventListener('pointerdown', this.onDown); }
+if (this.box) this.box.removeEventListener('scroll', this.onScroll);
+if (root) root.removeEventListener('wheel', this.onWheel);
+if (this.onHash) { window.removeEventListener('hashchange', this.onHash); window.removeEventListener('mouseup', this.onAux); root.removeEventListener('keydown', this.onKey); }
+}
+}
+</script>
+</body>
+</html>
