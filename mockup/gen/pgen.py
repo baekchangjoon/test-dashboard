@@ -2,6 +2,7 @@ import json, html, re, hashlib, sys
 sys.path.insert(0,'gen')
 from interact import CSS as ICSS, JS as IJS
 import factorview
+import factorviews
 e=html.escape
 S=json.load(open('data/synth.json')); P=S['projects']; TL=dict(S['tags']); ORGS=dict(S['orgs'])
 V=json.load(open('data/vdata.json')); U=V['U']; EST=V['EST']
@@ -114,7 +115,11 @@ details[open]>summary .car{transform:rotate(90deg)}.car{display:inline-block;tra
 '''
 MOUNT_AT='componentDidMount() {\nconst root = this.root;\nif (!root) return;\n'
 assert IJS.count(MOUNT_AT)==1 and IJS.count('componentWillUnmount() {')==1
-PJS=IJS.replace(MOUNT_AT,MOUNT_AT+'this.mountFactorMaps(root);\n').replace('componentWillUnmount() {',factorview.script()+'\ncomponentWillUnmount() {')
+PJS=IJS.replace(MOUNT_AT,MOUNT_AT+'this.mountFactorMaps(root);\n').replace('componentWillUnmount() {',factorview.script()+'\n'+factorviews.script()+'\ncomponentWillUnmount() {\nif (this.fv) this.fv.end();')
+# 화면이 보인 다음, 스크롤 위치를 되돌리기 전에 시안을 그린다.
+SHOW_AT='if (scroller) scroller.scrollTop = pos[this.cur] || 0;'
+assert PJS.count(SHOW_AT)==1
+PJS=PJS.replace(SHOW_AT,'this.showFactorViews(root, scroller, actual);\n'+SHOW_AT)
 def page(k,title,h,body,extra_css=''):
     return f'''<!doctype html>
 <html lang="ko">
@@ -194,7 +199,7 @@ for t in tags:
 <div class="dots">{udots}</div>
 </section>""")
 SEG='<div class="seg" role="group" aria-label="첫 화면 보기"><button type="button" data-go="home" data-seg-route="home" aria-pressed="true">점 격자 벽</button><button type="button" data-go="list" data-seg-route="list" aria-pressed="false">지금 대시보드</button></div>'
-HEAD=f'<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px"><h1 style="margin: 0; font-size: 28px; letter-spacing: -0.02em">품질 현황</h1>{SEG}{factorview.ENTRY}<span style="font-size: 14px; color: #6b7686">기본은 점 격자 벽. 브라우저 뒤로 가기로 이전 화면에 돌아간다</span></div>'
+HEAD=f'<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px"><h1 style="margin: 0; font-size: 28px; letter-spacing: -0.02em">품질 현황</h1>{SEG}{factorview.ENTRY}{factorviews.ENTRY}<span style="font-size: 14px; color: #6b7686">기본은 점 격자 벽. 브라우저 뒤로 가기로 이전 화면에 돌아간다</span></div>'
 HOME=f"""<div data-view="home" style="display: flex; flex-direction: column; gap: 14px">
 {HEAD}
 {KPI}
@@ -313,7 +318,7 @@ PROJ=f"""<div data-view="proj" style="display: none; flex-direction: column; gap
 <div class="grid g5">{kpis}</div>
 <div class="card"><h3>최근 CI 이력</h3><div class="hist" data-fhist="1" title="왼쪽이 오래된 실행">{hist}</div><p class="sub dim">왼쪽이 오래된 실행입니다. 빨간 칸이 실패입니다.</p><p class="sub dim">파이프라인을 아직 돌리지 않아 테스트별 커버리지·hotspot·TIA 리포트가 없습니다.</p></div>
 </section></div></div></div>
-<p style="margin: 0; font-size: 14px; color: #6b7686">목업에는 '한눈에' 탭만 그렸다. 작은 추세선은 모양만 보여 주는 예시다. 생성 테스트가 있는 과제라면 <a role="link" tabindex="0" data-go="factor/order-api">팩터 역추출 지도(예시)</a>로 이어진다.</p>
+<p style="margin: 0; font-size: 14px; color: #6b7686">목업에는 '한눈에' 탭만 그렸다. 작은 추세선은 모양만 보여 주는 예시다. 생성 테스트가 있는 과제라면 <a role="link" tabindex="0" data-go="factor/order-api">팩터 역추출 지도(예시)</a>나 <a role="link" tabindex="0" data-go="views">팩터 시각화 10가지</a>로 이어진다.</p>
 </div>"""
 body=f"""<section aria-label="새 첫 화면" style="flex: 1 1 100%; min-width: 0; display: flex; flex-direction: column; gap: 14px">
 {HOME}
@@ -321,6 +326,7 @@ body=f"""<section aria-label="새 첫 화면" style="flex: 1 1 100%; min-width: 
 {"".join(CATS)}
 {PROJ}
 {factorview.views(BACK)}
+{factorviews.views(BACK)}
 </section>"""
 open('canvas/project/P01.dc.html','w').write(page('P01.dc.html','새 첫 화면: 점 격자 벽 ↔ 지금 대시보드',1900,body,MAINCSS))
 import os; print('P01', os.path.getsize('canvas/project/P01.dc.html'))
