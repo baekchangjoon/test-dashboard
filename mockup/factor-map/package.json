@@ -1,0 +1,13 @@
+{
+  "name": "factor-map-look-check",
+  "private": true,
+  "description": "팩터 역추출 지도의 모양 검사 도구. 지도를 만드는 데는 필요 없다.",
+  "scripts": {
+    "look": "node check/look.mjs",
+    "shots": "playwright test -c check"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.66.1",
+    "jsdom": "^31.3.0"
+  }
+}

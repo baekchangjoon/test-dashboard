@@ -1,0 +1,2063 @@
+{
+ "schemaVersion": "1.0",
+ "synthetic": true,
+ "system": "도서 예약 (합성)",
+ "generator": "예시 생성기",
+ "repo": "example/library",
+ "commit": "0000000",
+ "commitDate": "2026-12-24",
+ "generatedOn": "2026-12-24",
+ "sourceUrl": null,
+ "notes": {
+  "read": [
+   "실제로 읽은 저장소는 없다. 템플릿이 다른 모양의 데이터에서도 같은 화면을 내는지 보려고 지어냈다."
+  ],
+  "extraction": [
+   "추출하지 않았다. 고정 시드로 만든 값이다."
+  ],
+  "domain": [
+   "도서 예약 서비스에 있을 법한 값을 지어냈다."
+  ],
+  "limits": [
+   "이 화면의 숫자와 빠진 값에는 실제 의미가 없다."
+  ]
+ },
+ "endpoints": [
+  {
+   "id": "reserve",
+   "title": "POST /reservations",
+   "file": "src/test/example/ReservationTest.java",
+   "factors": [
+    {
+     "id": "login",
+     "label": "로그인",
+     "group": "인증",
+     "stage": 0,
+     "domain": [
+      {
+       "id": "member",
+       "label": "회원",
+       "kind": "valid",
+       "continues": true,
+       "source": "src/main/example/Reservation.java:10",
+       "origin": "분기 조건"
+      },
+      {
+       "id": "anonymous",
+       "label": "비로그인",
+       "kind": "invalid",
+       "continues": false,
+       "source": "src/main/example/Reservation.java:11",
+       "origin": "분기 조건"
+      },
+      {
+       "id": "suspended",
+       "label": "이용 정지 회원",
+       "kind": "invalid",
+       "continues": false,
+       "source": "src/main/example/Reservation.java:12",
+       "origin": "분기 조건",
+       "missing": {
+        "priority": "high",
+        "why": "정지 회원을 막는 조건이 있는데 그 값을 쓴 테스트가 없다.",
+        "expect": "403"
+       }
+      }
+     ]
+    },
+    {
+     "id": "copies",
+     "label": "남은 권수",
+     "group": "DB 상태",
+     "stage": 1,
+     "domain": [
+      {
+       "id": "many",
+       "label": "여러 권",
+       "kind": "valid",
+       "continues": true,
+       "source": "src/main/example/Reservation.java:20",
+       "origin": "DDL 타입"
+      },
+      {
+       "id": "one",
+       "label": "1권 (마지막)",
+       "kind": "boundary",
+       "continues": true,
+       "source": "src/main/example/Reservation.java:21",
+       "origin": "분기 조건",
+       "missing": {
+        "priority": "high",
+        "why": "마지막 한 권은 재고 비교의 경계다.",
+        "expect": "예약되고 남은 권수가 0이 된다"
+       }
+      },
+      {
+       "id": "zero",
+       "label": "0권",
+       "kind": "invalid",
+       "continues": false,
+       "source": "src/main/example/Reservation.java:22",
+       "origin": "분기 조건"
+      }
+     ]
+    },
+    {
+     "id": "days",
+     "label": "예약 일수",
+     "group": "본문",
+     "stage": 2,
+     "domain": [
+      {
+       "id": "week",
+       "label": "7일",
+       "kind": "valid",
+       "continues": true,
+       "source": "src/main/example/Reservation.java:30",
+       "origin": "분기 조건"
+      },
+      {
+       "id": "max",
+       "label": "14일 (최대)",
+       "kind": "boundary",
+       "continues": true,
+       "source": "src/main/example/Reservation.java:31",
+       "origin": "분기 조건"
+      },
+      {
+       "id": "over",
+       "label": "15일 (초과)",
+       "kind": "boundary",
+       "continues": false,
+       "source": "src/main/example/Reservation.java:32",
+       "origin": "분기 조건"
+      },
+      {
+       "id": "negative",
+       "label": "음수",
+       "kind": "invalid",
+       "continues": false,
+       "source": "src/main/example/Reservation.java:33",
+       "origin": "입력 공통 목록",
+       "missing": {
+        "priority": "med",
+        "why": "날짜 계산 전에 음수를 막는 줄을 찾지 못했다.",
+        "expect": "400"
+       }
+      }
+     ]
+    },
+    {
+     "id": "memo",
+     "label": "메모",
+     "group": "본문",
+     "stage": 3,
+     "domain": [
+      {
+       "id": "none",
+       "label": "없음",
+       "kind": "valid",
+       "continues": true,
+       "source": "src/main/example/Reservation.java:40",
+       "origin": "DTO 타입"
+      },
+      {
+       "id": "text",
+       "label": "보통 글",
+       "kind": "valid",
+       "continues": true,
+       "source": "src/main/example/Reservation.java:41",
+       "origin": "DTO 타입"
+      },
+      {
+       "id": "emoji",
+       "label": "이모지",
+       "kind": "boundary",
+       "continues": true,
+       "source": "src/main/example/Reservation.java:42",
+       "origin": "DDL 문자셋",
+       "missing": {
+        "priority": "low",
+        "why": "문자셋이 utf8mb4라 저장될 가능성이 크다.",
+        "expect": "그대로 저장"
+       }
+      }
+     ]
+    },
+    {
+     "id": "notify",
+     "label": "알림 서버 응답",
+     "group": "외부 연동",
+     "stage": 4,
+     "domain": [
+      {
+       "id": "ok",
+       "label": "성공",
+       "kind": "valid",
+       "continues": true,
+       "source": "src/main/example/Reservation.java:50",
+       "origin": "외부 연동 응답 목록"
+      },
+      {
+       "id": "timeout",
+       "label": "시간 초과",
+       "kind": "invalid",
+       "continues": true,
+       "source": "src/main/example/Reservation.java:51",
+       "origin": "외부 연동 응답 목록",
+       "missing": {
+        "priority": "med",
+        "why": "알림이 늦을 때 예약을 되돌리는지 알 수 없다.",
+        "expect": "예약은 남고 알림만 실패"
+       }
+      }
+     ]
+    }
+   ],
+   "tests": [
+    {
+     "name": "reserve_case01",
+     "line": 20,
+     "outcome": "4xx",
+     "values": {
+      "login": {
+       "value": "anonymous",
+       "line": 21,
+       "how": "static",
+       "code": ".with(\"login\", \"anonymous\")"
+      },
+      "copies": {
+       "value": "many",
+       "line": 22,
+       "how": "static",
+       "code": ".with(\"copies\", \"many\")"
+      },
+      "days": {
+       "value": "week",
+       "line": 23,
+       "how": "static",
+       "code": ".with(\"days\", \"week\")"
+      },
+      "memo": {
+       "value": "none",
+       "line": 24,
+       "how": "name",
+       "code": ".with(\"memo\", \"none\")"
+      },
+      "notify": {
+       "value": "ok",
+       "line": 25,
+       "how": "static",
+       "code": ".with(\"notify\", \"ok\")"
+      }
+     }
+    },
+    {
+     "name": "reserve_case02",
+     "line": 40,
+     "outcome": "4xx",
+     "values": {
+      "login": {
+       "value": "member",
+       "line": 41,
+       "how": "static",
+       "code": ".with(\"login\", \"member\")"
+      },
+      "copies": {
+       "value": "zero",
+       "line": 42,
+       "how": "name",
+       "code": ".with(\"copies\", \"zero\")"
+      },
+      "days": {
+       "value": "week",
+       "line": 43,
+       "how": "derived",
+       "code": ".with(\"days\", \"week\")"
+      },
+      "memo": {
+       "value": "none",
+       "line": 44,
+       "how": "static",
+       "code": ".with(\"memo\", \"none\")"
+      },
+      "notify": {
+       "value": "ok",
+       "line": 45,
+       "how": "static",
+       "code": ".with(\"notify\", \"ok\")"
+      }
+     }
+    },
+    {
+     "name": "reserve_case03",
+     "line": 60,
+     "outcome": "200",
+     "values": {
+      "login": {
+       "value": "member",
+       "line": 61,
+       "how": "derived",
+       "code": ".with(\"login\", \"member\")"
+      },
+      "copies": {
+       "value": "many",
+       "line": 62,
+       "how": "static",
+       "code": ".with(\"copies\", \"many\")"
+      },
+      "days": {
+       "value": "max",
+       "line": 63,
+       "how": "static",
+       "code": ".with(\"days\", \"max\")"
+      },
+      "memo": {
+       "value": "none",
+       "line": 64,
+       "how": "name",
+       "code": ".with(\"memo\", \"none\")"
+      },
+      "notify": {
+       "value": "ok",
+       "line": 65,
+       "how": "derived",
+       "code": ".with(\"notify\", \"ok\")"
+      }
+     }
+    },
+    {
+     "name": "reserve_case04",
+     "line": 80,
+     "outcome": "4xx",
+     "values": {
+      "login": {
+       "value": "member",
+       "line": 81,
+       "how": "derived",
+       "code": ".with(\"login\", \"member\")"
+      },
+      "copies": {
+       "value": "many",
+       "line": 82,
+       "how": "static",
+       "code": ".with(\"copies\", \"many\")"
+      },
+      "days": {
+       "value": "over",
+       "line": 83,
+       "how": "derived",
+       "code": ".with(\"days\", \"over\")"
+      },
+      "memo": {
+       "value": "none",
+       "line": 84,
+       "how": "static",
+       "code": ".with(\"memo\", \"none\")"
+      },
+      "notify": {
+       "value": "ok",
+       "line": 85,
+       "how": "derived",
+       "code": ".with(\"notify\", \"ok\")"
+      }
+     }
+    },
+    {
+     "name": "reserve_case05",
+     "line": 100,
+     "outcome": "200",
+     "values": {
+      "login": {
+       "value": "member",
+       "line": 101,
+       "how": "static",
+       "code": ".with(\"login\", \"member\")"
+      },
+      "copies": {
+       "value": "many",
+       "line": 102,
+       "how": "name",
+       "code": ".with(\"copies\", \"many\")"
+      },
+      "days": {
+       "value": "week",
+       "line": 103,
+       "how": "derived",
+       "code": ".with(\"days\", \"week\")"
+      },
+      "memo": {
+       "value": "text",
+       "line": 104,
+       "how": "static",
+       "code": ".with(\"memo\", \"text\")"
+      },
+      "notify": {
+       "value": "ok",
+       "line": 105,
+       "how": "name",
+       "code": ".with(\"notify\", \"ok\")"
+      }
+     }
+    },
+    {
+     "name": "reserve_case06",
+     "line": 120,
+     "outcome": "200",
+     "values": {
+      "login": {
+       "value": "member",
+       "line": 121,
+       "how": "name",
+       "code": ".with(\"login\", \"member\")"
+      },
+      "copies": {
+       "value": "many",
+       "line": 122,
+       "how": "static",
+       "code": ".with(\"copies\", \"many\")"
+      },
+      "days": {
+       "value": "max",
+       "line": 123,
+       "how": "derived",
+       "code": ".with(\"days\", \"max\")"
+      },
+      "memo": {
+       "value": "text",
+       "line": 124,
+       "how": "static",
+       "code": ".with(\"memo\", \"text\")"
+      },
+      "notify": {
+       "value": "ok",
+       "line": 125,
+       "how": "name",
+       "code": ".with(\"notify\", \"ok\")"
+      }
+     }
+    },
+    {
+     "name": "reserve_case07",
+     "line": 140,
+     "outcome": "200",
+     "values": {
+      "login": {
+       "value": "member",
+       "line": 141,
+       "how": "static",
+       "code": ".with(\"login\", \"member\")"
+      },
+      "copies": {
+       "value": "many",
+       "line": 142,
+       "how": "derived",
+       "code": ".with(\"copies\", \"many\")"
+      },
+      "days": {
+       "value": "week",
+       "line": 143,
+       "how": "derived",
+       "code": ".with(\"days\", \"week\")"
+      },
+      "memo": {
+       "value": "none",
+       "line": 144,
+       "how": "static",
+       "code": ".with(\"memo\", \"none\")"
+      },
+      "notify": {
+       "value": "ok",
+       "line": 145,
+       "how": "name",
+       "code": ".with(\"notify\", \"ok\")"
+      }
+     }
+    },
+    {
+     "name": "reserve_case08",
+     "line": 160,
+     "outcome": "200",
+     "values": {
+      "login": {
+       "value": "member",
+       "line": 161,
+       "how": "static",
+       "code": ".with(\"login\", \"member\")"
+      },
+      "copies": {
+       "value": "many",
+       "line": 162,
+       "how": "static",
+       "code": ".with(\"copies\", \"many\")"
+      },
+      "days": {
+       "value": "max",
+       "line": 163,
+       "how": "derived",
+       "code": ".with(\"days\", \"max\")"
+      },
+      "memo": {
+       "value": "text",
+       "line": 164,
+       "how": "derived",
+       "code": ".with(\"memo\", \"text\")"
+      },
+      "notify": {
+       "value": "ok",
+       "line": 165,
+       "how": "static",
+       "code": ".with(\"notify\", \"ok\")"
+      }
+     }
+    },
+    {
+     "name": "reserve_case09",
+     "line": 180,
+     "outcome": "200",
+     "values": {
+      "login": {
+       "value": "member",
+       "line": 181,
+       "how": "static",
+       "code": ".with(\"login\", \"member\")"
+      },
+      "copies": {
+       "value": "many",
+       "line": 182,
+       "how": "static",
+       "code": ".with(\"copies\", \"many\")"
+      },
+      "days": {
+       "value": "max",
+       "line": 183,
+       "how": "derived",
+       "code": ".with(\"days\", \"max\")"
+      },
+      "memo": {
+       "value": "text",
+       "line": 184,
+       "how": "static",
+       "code": ".with(\"memo\", \"text\")"
+      },
+      "notify": {
+       "value": "ok",
+       "line": 185,
+       "how": "name",
+       "code": ".with(\"notify\", \"ok\")"
+      }
+     }
+    },
+    {
+     "name": "reserve_case10",
+     "line": 200,
+     "outcome": "200",
+     "values": {
+      "login": {
+       "value": "member",
+       "line": 201,
+       "how": "derived",
+       "code": ".with(\"login\", \"member\")"
+      },
+      "copies": {
+       "value": "many",
+       "line": 202,
+       "how": "derived",
+       "code": ".with(\"copies\", \"many\")"
+      },
+      "days": {
+       "value": "week",
+       "line": 203,
+       "how": "static",
+       "code": ".with(\"days\", \"week\")"
+      },
+      "memo": {
+       "value": "none",
+       "line": 204,
+       "how": "derived",
+       "code": ".with(\"memo\", \"none\")"
+      },
+      "notify": {
+       "value": "ok",
+       "line": 205,
+       "how": "derived",
+       "code": ".with(\"notify\", \"ok\")"
+      }
+     }
+    },
+    {
+     "name": "reserve_case11",
+     "line": 220,
+     "outcome": "200",
+     "values": {
+      "login": {
+       "value": "member",
+       "line": 221,
+       "how": "static",
+       "code": ".with(\"login\", \"member\")"
+      },
+      "copies": {
+       "value": "many",
+       "line": 222,
+       "how": "derived",
+       "code": ".with(\"copies\", \"many\")"
+      },
+      "days": {
+       "value": "week",
+       "line": 223,
+       "how": "static",
+       "code": ".with(\"days\", \"week\")"
+      },
+      "memo": {
+       "value": "text",
+       "line": 224,
+       "how": "static",
+       "code": ".with(\"memo\", \"text\")"
+      },
+      "notify": {
+       "value": "ok",
+       "line": 225,
+       "how": "static",
+       "code": ".with(\"notify\", \"ok\")"
+      }
+     }
+    },
+    {
+     "name": "reserve_case12",
+     "line": 240,
+     "outcome": "200",
+     "values": {
+      "login": {
+       "value": "member",
+       "line": 241,
+       "how": "static",
+       "code": ".with(\"login\", \"member\")"
+      },
+      "copies": {
+       "value": "many",
+       "line": 242,
+       "how": "name",
+       "code": ".with(\"copies\", \"many\")"
+      },
+      "days": {
+       "value": "week",
+       "line": 243,
+       "how": "static",
+       "code": ".with(\"days\", \"week\")"
+      },
+      "memo": {
+       "value": "none",
+       "line": 244,
+       "how": "static",
+       "code": ".with(\"memo\", \"none\")"
+      },
+      "notify": {
+       "value": "ok",
+       "line": 245,
+       "how": "derived",
+       "code": ".with(\"notify\", \"ok\")"
+      }
+     }
+    },
+    {
+     "name": "reserve_case13",
+     "line": 260,
+     "outcome": "200",
+     "values": {
+      "login": {
+       "value": "member",
+       "line": 261,
+       "how": "static",
+       "code": ".with(\"login\", \"member\")"
+      },
+      "copies": {
+       "value": "many",
+       "line": 262,
+       "how": "static",
+       "code": ".with(\"copies\", \"many\")"
+      },
+      "days": {
+       "value": "week",
+       "line": 263,
+       "how": "static",
+       "code": ".with(\"days\", \"week\")"
+      },
+      "memo": {
+       "value": "text",
+       "line": 264,
+       "how": "derived",
+       "code": ".with(\"memo\", \"text\")"
+      },
+      "notify": {
+       "value": "ok",
+       "line": 265,
+       "how": "derived",
+       "code": ".with(\"notify\", \"ok\")"
+      }
+     }
+    },
+    {
+     "name": "reserve_case14",
+     "line": 280,
+     "outcome": "200",
+     "values": {
+      "login": {
+       "value": "member",
+       "line": 281,
+       "how": "static",
+       "code": ".with(\"login\", \"member\")"
+      },
+      "copies": {
+       "value": "many",
+       "line": 282,
+       "how": "name",
+       "code": ".with(\"copies\", \"many\")"
+      },
+      "days": {
+       "value": "week",
+       "line": 283,
+       "how": "static",
+       "code": ".with(\"days\", \"week\")"
+      },
+      "memo": {
+       "value": "text",
+       "line": 284,
+       "how": "static",
+       "code": ".with(\"memo\", \"text\")"
+      },
+      "notify": {
+       "value": "ok",
+       "line": 285,
+       "how": "derived",
+       "code": ".with(\"notify\", \"ok\")"
+      }
+     }
+    },
+    {
+     "name": "reserve_case15",
+     "line": 300,
+     "outcome": "200",
+     "values": {
+      "login": {
+       "value": "member",
+       "line": 301,
+       "how": "derived",
+       "code": ".with(\"login\", \"member\")"
+      },
+      "copies": {
+       "value": "many",
+       "line": 302,
+       "how": "name",
+       "code": ".with(\"copies\", \"many\")"
+      },
+      "days": {
+       "value": "max",
+       "line": 303,
+       "how": "static",
+       "code": ".with(\"days\", \"max\")"
+      },
+      "memo": {
+       "value": "text",
+       "line": 304,
+       "how": "static",
+       "code": ".with(\"memo\", \"text\")"
+      },
+      "notify": {
+       "value": "ok",
+       "line": 305,
+       "how": "static",
+       "code": ".with(\"notify\", \"ok\")"
+      }
+     }
+    },
+    {
+     "name": "reserve_case16",
+     "line": 320,
+     "outcome": "200",
+     "values": {
+      "login": {
+       "value": "member",
+       "line": 321,
+       "how": "static",
+       "code": ".with(\"login\", \"member\")"
+      },
+      "copies": {
+       "value": "many",
+       "line": 322,
+       "how": "name",
+       "code": ".with(\"copies\", \"many\")"
+      },
+      "days": {
+       "value": "max",
+       "line": 323,
+       "how": "static",
+       "code": ".with(\"days\", \"max\")"
+      },
+      "memo": {
+       "value": "none",
+       "line": 324,
+       "how": "static",
+       "code": ".with(\"memo\", \"none\")"
+      },
+      "notify": {
+       "value": "ok",
+       "line": 325,
+       "how": "derived",
+       "code": ".with(\"notify\", \"ok\")"
+      }
+     }
+    },
+    {
+     "name": "reserve_case17",
+     "line": 340,
+     "outcome": "200",
+     "values": {
+      "login": {
+       "value": "member",
+       "line": 341,
+       "how": "name",
+       "code": ".with(\"login\", \"member\")"
+      },
+      "copies": {
+       "value": "many",
+       "line": 342,
+       "how": "static",
+       "code": ".with(\"copies\", \"many\")"
+      },
+      "days": {
+       "value": "max",
+       "line": 343,
+       "how": "static",
+       "code": ".with(\"days\", \"max\")"
+      },
+      "memo": {
+       "value": "text",
+       "line": 344,
+       "how": "name",
+       "code": ".with(\"memo\", \"text\")"
+      },
+      "notify": {
+       "value": "ok",
+       "line": 345,
+       "how": "static",
+       "code": ".with(\"notify\", \"ok\")"
+      }
+     }
+    },
+    {
+     "name": "reserve_case18",
+     "line": 360,
+     "outcome": "200",
+     "values": {
+      "login": {
+       "value": "member",
+       "line": 361,
+       "how": "static",
+       "code": ".with(\"login\", \"member\")"
+      },
+      "copies": {
+       "value": "many",
+       "line": 362,
+       "how": "derived",
+       "code": ".with(\"copies\", \"many\")"
+      },
+      "days": {
+       "value": "week",
+       "line": 363,
+       "how": "derived",
+       "code": ".with(\"days\", \"week\")"
+      },
+      "memo": {
+       "value": "none",
+       "line": 364,
+       "how": "static",
+       "code": ".with(\"memo\", \"none\")"
+      },
+      "notify": {
+       "value": "ok",
+       "line": 365,
+       "how": "name",
+       "code": ".with(\"notify\", \"ok\")"
+      }
+     }
+    },
+    {
+     "name": "reserve_case19",
+     "line": 380,
+     "outcome": "200",
+     "values": {
+      "login": {
+       "value": "member",
+       "line": 381,
+       "how": "static",
+       "code": ".with(\"login\", \"member\")"
+      },
+      "copies": {
+       "value": "many",
+       "line": 382,
+       "how": "name",
+       "code": ".with(\"copies\", \"many\")"
+      },
+      "days": {
+       "value": "week",
+       "line": 383,
+       "how": "static",
+       "code": ".with(\"days\", \"week\")"
+      },
+      "memo": {
+       "value": "none",
+       "line": 384,
+       "how": "name",
+       "code": ".with(\"memo\", \"none\")"
+      },
+      "notify": {
+       "value": "ok",
+       "line": 385,
+       "how": "static",
+       "code": ".with(\"notify\", \"ok\")"
+      }
+     }
+    },
+    {
+     "name": "reserve_case20",
+     "line": 400,
+     "outcome": "200",
+     "values": {
+      "login": {
+       "value": "member",
+       "line": 401,
+       "how": "static",
+       "code": ".with(\"login\", \"member\")"
+      },
+      "copies": {
+       "value": "many",
+       "line": 402,
+       "how": "static",
+       "code": ".with(\"copies\", \"many\")"
+      },
+      "days": {
+       "value": "week",
+       "line": 403,
+       "how": "name",
+       "code": ".with(\"days\", \"week\")"
+      },
+      "memo": {
+       "value": "none",
+       "line": 404,
+       "how": "derived",
+       "code": ".with(\"memo\", \"none\")"
+      },
+      "notify": {
+       "value": "ok",
+       "line": 405,
+       "how": "name",
+       "code": ".with(\"notify\", \"ok\")"
+      }
+     }
+    },
+    {
+     "name": "reserve_case21",
+     "line": 420,
+     "outcome": "200",
+     "values": {
+      "login": {
+       "value": "member",
+       "line": 421,
+       "how": "derived",
+       "code": ".with(\"login\", \"member\")"
+      },
+      "copies": {
+       "value": "many",
+       "line": 422,
+       "how": "name",
+       "code": ".with(\"copies\", \"many\")"
+      },
+      "days": {
+       "value": "week",
+       "line": 423,
+       "how": "static",
+       "code": ".with(\"days\", \"week\")"
+      },
+      "memo": {
+       "value": "text",
+       "line": 424,
+       "how": "static",
+       "code": ".with(\"memo\", \"text\")"
+      },
+      "notify": {
+       "value": "ok",
+       "line": 425,
+       "how": "static",
+       "code": ".with(\"notify\", \"ok\")"
+      }
+     }
+    },
+    {
+     "name": "reserve_case22",
+     "line": 440,
+     "outcome": "200",
+     "values": {
+      "login": {
+       "value": "member",
+       "line": 441,
+       "how": "static",
+       "code": ".with(\"login\", \"member\")"
+      },
+      "copies": {
+       "value": "many",
+       "line": 442,
+       "how": "static",
+       "code": ".with(\"copies\", \"many\")"
+      },
+      "days": {
+       "value": "week",
+       "line": 443,
+       "how": "derived",
+       "code": ".with(\"days\", \"week\")"
+      },
+      "memo": {
+       "value": "text",
+       "line": 444,
+       "how": "static",
+       "code": ".with(\"memo\", \"text\")"
+      },
+      "notify": {
+       "value": "ok",
+       "line": 445,
+       "how": "static",
+       "code": ".with(\"notify\", \"ok\")"
+      }
+     }
+    },
+    {
+     "name": "reserve_case23",
+     "line": 460,
+     "outcome": "200",
+     "values": {
+      "login": {
+       "value": "member",
+       "line": 461,
+       "how": "static",
+       "code": ".with(\"login\", \"member\")"
+      },
+      "copies": {
+       "value": "many",
+       "line": 462,
+       "how": "name",
+       "code": ".with(\"copies\", \"many\")"
+      },
+      "days": {
+       "value": "max",
+       "line": 463,
+       "how": "static",
+       "code": ".with(\"days\", \"max\")"
+      },
+      "memo": {
+       "value": "text",
+       "line": 464,
+       "how": "derived",
+       "code": ".with(\"memo\", \"text\")"
+      },
+      "notify": {
+       "value": "ok",
+       "line": 465,
+       "how": "name",
+       "code": ".with(\"notify\", \"ok\")"
+      }
+     }
+    },
+    {
+     "name": "reserve_case24",
+     "line": 480,
+     "outcome": "200",
+     "values": {
+      "login": {
+       "value": "member",
+       "line": 481,
+       "how": "static",
+       "code": ".with(\"login\", \"member\")"
+      },
+      "copies": {
+       "value": "many",
+       "line": 482,
+       "how": "static",
+       "code": ".with(\"copies\", \"many\")"
+      },
+      "days": {
+       "value": "max",
+       "line": 483,
+       "how": "static",
+       "code": ".with(\"days\", \"max\")"
+      },
+      "memo": {
+       "value": "none",
+       "line": 484,
+       "how": "derived",
+       "code": ".with(\"memo\", \"none\")"
+      },
+      "notify": {
+       "value": "ok",
+       "line": 485,
+       "how": "name",
+       "code": ".with(\"notify\", \"ok\")"
+      }
+     }
+    },
+    {
+     "name": "reserve_case25",
+     "line": 500,
+     "outcome": "200",
+     "values": {
+      "login": {
+       "value": "member",
+       "line": 501,
+       "how": "static",
+       "code": ".with(\"login\", \"member\")"
+      },
+      "copies": {
+       "value": "many",
+       "line": 502,
+       "how": "name",
+       "code": ".with(\"copies\", \"many\")"
+      },
+      "days": {
+       "value": "max",
+       "line": 503,
+       "how": "static",
+       "code": ".with(\"days\", \"max\")"
+      },
+      "memo": {
+       "value": "text",
+       "line": 504,
+       "how": "static",
+       "code": ".with(\"memo\", \"text\")"
+      },
+      "notify": {
+       "value": "ok",
+       "line": 505,
+       "how": "static",
+       "code": ".with(\"notify\", \"ok\")"
+      }
+     }
+    },
+    {
+     "name": "reserve_case26",
+     "line": 520,
+     "outcome": "200",
+     "values": {
+      "login": {
+       "value": "member",
+       "line": 521,
+       "how": "derived",
+       "code": ".with(\"login\", \"member\")"
+      },
+      "copies": {
+       "value": "many",
+       "line": 522,
+       "how": "static",
+       "code": ".with(\"copies\", \"many\")"
+      },
+      "days": {
+       "value": "week",
+       "line": 523,
+       "how": "name",
+       "code": ".with(\"days\", \"week\")"
+      },
+      "memo": {
+       "value": "none",
+       "line": 524,
+       "how": "name",
+       "code": ".with(\"memo\", \"none\")"
+      },
+      "notify": {
+       "value": "ok",
+       "line": 525,
+       "how": "static",
+       "code": ".with(\"notify\", \"ok\")"
+      }
+     }
+    },
+    {
+     "name": "reserve_case27",
+     "line": 540,
+     "outcome": "200",
+     "values": {
+      "login": {
+       "value": "member",
+       "line": 541,
+       "how": "static",
+       "code": ".with(\"login\", \"member\")"
+      },
+      "copies": {
+       "value": "many",
+       "line": 542,
+       "how": "static",
+       "code": ".with(\"copies\", \"many\")"
+      },
+      "days": {
+       "value": "max",
+       "line": 543,
+       "how": "static",
+       "code": ".with(\"days\", \"max\")"
+      },
+      "memo": {
+       "value": "none",
+       "line": 544,
+       "how": "name",
+       "code": ".with(\"memo\", \"none\")"
+      },
+      "notify": {
+       "value": "ok",
+       "line": 545,
+       "how": "static",
+       "code": ".with(\"notify\", \"ok\")"
+      }
+     }
+    },
+    {
+     "name": "reserve_case28",
+     "line": 560,
+     "outcome": "200",
+     "values": {
+      "login": {
+       "value": "member",
+       "line": 561,
+       "how": "static",
+       "code": ".with(\"login\", \"member\")"
+      },
+      "copies": {
+       "value": "many",
+       "line": 562,
+       "how": "name",
+       "code": ".with(\"copies\", \"many\")"
+      },
+      "days": {
+       "value": "week",
+       "line": 563,
+       "how": "name",
+       "code": ".with(\"days\", \"week\")"
+      },
+      "memo": {
+       "value": "text",
+       "line": 564,
+       "how": "static",
+       "code": ".with(\"memo\", \"text\")"
+      },
+      "notify": {
+       "value": "ok",
+       "line": 565,
+       "how": "derived",
+       "code": ".with(\"notify\", \"ok\")"
+      }
+     }
+    },
+    {
+     "name": "reserve_case29",
+     "line": 580,
+     "outcome": "200",
+     "values": {
+      "login": {
+       "value": "member",
+       "line": 581,
+       "how": "static",
+       "code": ".with(\"login\", \"member\")"
+      },
+      "copies": {
+       "value": "many",
+       "line": 582,
+       "how": "static",
+       "code": ".with(\"copies\", \"many\")"
+      },
+      "days": {
+       "value": "max",
+       "line": 583,
+       "how": "static",
+       "code": ".with(\"days\", \"max\")"
+      },
+      "memo": {
+       "value": "text",
+       "line": 584,
+       "how": "name",
+       "code": ".with(\"memo\", \"text\")"
+      },
+      "notify": {
+       "value": "ok",
+       "line": 585,
+       "how": "derived",
+       "code": ".with(\"notify\", \"ok\")"
+      }
+     }
+    },
+    {
+     "name": "reserve_case30",
+     "line": 600,
+     "outcome": "200",
+     "values": {
+      "login": {
+       "value": "member",
+       "line": 601,
+       "how": "name",
+       "code": ".with(\"login\", \"member\")"
+      },
+      "copies": {
+       "value": "many",
+       "line": 602,
+       "how": "static",
+       "code": ".with(\"copies\", \"many\")"
+      },
+      "days": {
+       "value": "week",
+       "line": 603,
+       "how": "derived",
+       "code": ".with(\"days\", \"week\")"
+      },
+      "memo": {
+       "value": "text",
+       "line": 604,
+       "how": "name",
+       "code": ".with(\"memo\", \"text\")"
+      },
+      "notify": {
+       "value": "ok",
+       "line": 605,
+       "how": "derived",
+       "code": ".with(\"notify\", \"ok\")"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "search",
+   "title": "GET /books",
+   "file": "src/test/example/BookSearchTest.java",
+   "factors": [
+    {
+     "id": "keyword",
+     "label": "검색어",
+     "group": "파라미터",
+     "stage": 0,
+     "domain": [
+      {
+       "id": "title",
+       "label": "책 제목",
+       "kind": "valid",
+       "continues": true,
+       "source": "src/main/example/BookSearch.java:10",
+       "origin": "SQL 조건"
+      },
+      {
+       "id": "empty",
+       "label": "빈 문자열",
+       "kind": "invalid",
+       "continues": true,
+       "source": "src/main/example/BookSearch.java:11",
+       "origin": "입력 공통 목록"
+      },
+      {
+       "id": "percent",
+       "label": "% 문자",
+       "kind": "invalid",
+       "continues": true,
+       "source": "src/main/example/BookSearch.java:12",
+       "origin": "SQL 조건 (LIKE)",
+       "missing": {
+        "priority": "high",
+        "why": "LIKE 조건에 이스케이프가 없어 전체가 조회될 수 있다.",
+        "expect": "모든 책이 나온다"
+       }
+      }
+     ]
+    },
+    {
+     "id": "sort",
+     "label": "정렬 기준",
+     "group": "파라미터",
+     "stage": 1,
+     "requires": {
+      "keyword": [
+       "title"
+      ]
+     },
+     "domain": [
+      {
+       "id": "recent",
+       "label": "최신순",
+       "kind": "valid",
+       "continues": true,
+       "source": "src/main/example/BookSearch.java:20",
+       "origin": "분기 조건"
+      },
+      {
+       "id": "popular",
+       "label": "인기순",
+       "kind": "valid",
+       "continues": true,
+       "source": "src/main/example/BookSearch.java:21",
+       "origin": "분기 조건"
+      }
+     ]
+    }
+   ],
+   "tests": [
+    {
+     "name": "search_case01",
+     "line": 20,
+     "outcome": "200",
+     "values": {
+      "keyword": {
+       "value": "empty",
+       "line": 21,
+       "how": "static",
+       "code": ".with(\"keyword\", \"empty\")"
+      },
+      "sort": {
+       "value": "recent",
+       "line": 22,
+       "how": "static",
+       "code": ".with(\"sort\", \"recent\")"
+      }
+     }
+    },
+    {
+     "name": "search_case02",
+     "line": 40,
+     "outcome": "200",
+     "values": {
+      "keyword": {
+       "value": "title",
+       "line": 41,
+       "how": "static",
+       "code": ".with(\"keyword\", \"title\")"
+      },
+      "sort": {
+       "value": "popular",
+       "line": 42,
+       "how": "name",
+       "code": ".with(\"sort\", \"popular\")"
+      }
+     }
+    },
+    {
+     "name": "search_case03",
+     "line": 60,
+     "outcome": "200",
+     "values": {
+      "keyword": {
+       "value": "title",
+       "line": 61,
+       "how": "static",
+       "code": ".with(\"keyword\", \"title\")"
+      },
+      "sort": {
+       "value": "popular",
+       "line": 62,
+       "how": "static",
+       "code": ".with(\"sort\", \"popular\")"
+      }
+     }
+    },
+    {
+     "name": "search_case04",
+     "line": 80,
+     "outcome": "200",
+     "values": {
+      "keyword": {
+       "value": "title",
+       "line": 81,
+       "how": "derived",
+       "code": ".with(\"keyword\", \"title\")"
+      },
+      "sort": {
+       "value": "recent",
+       "line": 82,
+       "how": "static",
+       "code": ".with(\"sort\", \"recent\")"
+      }
+     }
+    },
+    {
+     "name": "search_case05",
+     "line": 100,
+     "outcome": "200",
+     "values": {
+      "keyword": {
+       "value": "empty",
+       "line": 101,
+       "how": "static",
+       "code": ".with(\"keyword\", \"empty\")"
+      },
+      "sort": {
+       "value": "recent",
+       "line": 102,
+       "how": "static",
+       "code": ".with(\"sort\", \"recent\")"
+      }
+     }
+    },
+    {
+     "name": "search_case06",
+     "line": 120,
+     "outcome": "200",
+     "values": {
+      "keyword": {
+       "value": "empty",
+       "line": 121,
+       "how": "static",
+       "code": ".with(\"keyword\", \"empty\")"
+      },
+      "sort": {
+       "value": "popular",
+       "line": 122,
+       "how": "static",
+       "code": ".with(\"sort\", \"popular\")"
+      }
+     }
+    },
+    {
+     "name": "search_case07",
+     "line": 140,
+     "outcome": "200",
+     "values": {
+      "keyword": {
+       "value": "title",
+       "line": 141,
+       "how": "static",
+       "code": ".with(\"keyword\", \"title\")"
+      },
+      "sort": {
+       "value": "popular",
+       "line": 142,
+       "how": "derived",
+       "code": ".with(\"sort\", \"popular\")"
+      }
+     }
+    },
+    {
+     "name": "search_case08",
+     "line": 160,
+     "outcome": "200",
+     "values": {
+      "keyword": {
+       "value": "empty",
+       "line": 161,
+       "how": "static",
+       "code": ".with(\"keyword\", \"empty\")"
+      },
+      "sort": {
+       "value": "popular",
+       "line": 162,
+       "how": "static",
+       "code": ".with(\"sort\", \"popular\")"
+      }
+     }
+    },
+    {
+     "name": "search_case09",
+     "line": 180,
+     "outcome": "200",
+     "values": {
+      "keyword": {
+       "value": "empty",
+       "line": 181,
+       "how": "static",
+       "code": ".with(\"keyword\", \"empty\")"
+      },
+      "sort": {
+       "value": "recent",
+       "line": 182,
+       "how": "static",
+       "code": ".with(\"sort\", \"recent\")"
+      }
+     }
+    },
+    {
+     "name": "search_case10",
+     "line": 200,
+     "outcome": "200",
+     "values": {
+      "keyword": {
+       "value": "empty",
+       "line": 201,
+       "how": "static",
+       "code": ".with(\"keyword\", \"empty\")"
+      },
+      "sort": {
+       "value": "popular",
+       "line": 202,
+       "how": "name",
+       "code": ".with(\"sort\", \"popular\")"
+      }
+     }
+    },
+    {
+     "name": "search_case11",
+     "line": 220,
+     "outcome": "200",
+     "values": {
+      "keyword": {
+       "value": "title",
+       "line": 221,
+       "how": "static",
+       "code": ".with(\"keyword\", \"title\")"
+      },
+      "sort": {
+       "value": "popular",
+       "line": 222,
+       "how": "derived",
+       "code": ".with(\"sort\", \"popular\")"
+      }
+     }
+    },
+    {
+     "name": "search_case12",
+     "line": 240,
+     "outcome": "200",
+     "values": {
+      "keyword": {
+       "value": "title",
+       "line": 241,
+       "how": "name",
+       "code": ".with(\"keyword\", \"title\")"
+      },
+      "sort": {
+       "value": "recent",
+       "line": 242,
+       "how": "static",
+       "code": ".with(\"sort\", \"recent\")"
+      }
+     }
+    },
+    {
+     "name": "search_case13",
+     "line": 260,
+     "outcome": "200",
+     "values": {
+      "keyword": {
+       "value": "empty",
+       "line": 261,
+       "how": "static",
+       "code": ".with(\"keyword\", \"empty\")"
+      },
+      "sort": {
+       "value": "recent",
+       "line": 262,
+       "how": "static",
+       "code": ".with(\"sort\", \"recent\")"
+      }
+     }
+    },
+    {
+     "name": "search_case14",
+     "line": 280,
+     "outcome": "200",
+     "values": {
+      "keyword": {
+       "value": "empty",
+       "line": 281,
+       "how": "static",
+       "code": ".with(\"keyword\", \"empty\")"
+      },
+      "sort": {
+       "value": "recent",
+       "line": 282,
+       "how": "name",
+       "code": ".with(\"sort\", \"recent\")"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "cancel",
+   "title": "DELETE /reservations/{id}",
+   "file": "src/test/example/ReservationCancelTest.java",
+   "factors": [
+    {
+     "id": "owner",
+     "label": "예약 주인",
+     "group": "인증",
+     "stage": 0,
+     "domain": [
+      {
+       "id": "self",
+       "label": "본인",
+       "kind": "valid",
+       "continues": true,
+       "source": "src/main/example/ReservationCancel.java:10",
+       "origin": "분기 조건"
+      },
+      {
+       "id": "other",
+       "label": "다른 회원",
+       "kind": "invalid",
+       "continues": false,
+       "source": "src/main/example/ReservationCancel.java:11",
+       "origin": "분기 조건"
+      }
+     ]
+    },
+    {
+     "id": "state",
+     "label": "예약 상태",
+     "group": "DB 상태",
+     "stage": 1,
+     "domain": [
+      {
+       "id": "waiting",
+       "label": "대기",
+       "kind": "valid",
+       "continues": true,
+       "source": "src/main/example/ReservationCancel.java:20",
+       "origin": "DDL 주석"
+      },
+      {
+       "id": "lent",
+       "label": "대출 중",
+       "kind": "invalid",
+       "continues": false,
+       "source": "src/main/example/ReservationCancel.java:21",
+       "origin": "분기 조건"
+      },
+      {
+       "id": "cancelled",
+       "label": "이미 취소",
+       "kind": "invalid",
+       "continues": false,
+       "source": "src/main/example/ReservationCancel.java:22",
+       "origin": "분기 조건"
+      }
+     ]
+    },
+    {
+     "id": "reason",
+     "label": "취소 사유",
+     "group": "본문",
+     "stage": 2,
+     "unknownDomain": true,
+     "domain": [
+      {
+       "id": "blank",
+       "label": "없음",
+       "kind": "valid",
+       "continues": true,
+       "source": "src/main/example/ReservationCancel.java:30",
+       "origin": "코드에서 읽기만 함"
+      },
+      {
+       "id": "typed",
+       "label": "입력함",
+       "kind": "valid",
+       "continues": true,
+       "source": "src/main/example/ReservationCancel.java:31",
+       "origin": "코드에서 읽기만 함"
+      }
+     ]
+    }
+   ],
+   "tests": [
+    {
+     "name": "cancel_case01",
+     "line": 20,
+     "outcome": "4xx",
+     "values": {
+      "owner": {
+       "value": "other",
+       "line": 21,
+       "how": "static",
+       "code": ".with(\"owner\", \"other\")"
+      },
+      "state": {
+       "value": "waiting",
+       "line": 22,
+       "how": "static",
+       "code": ".with(\"state\", \"waiting\")"
+      },
+      "reason": {
+       "value": "blank",
+       "line": 23,
+       "how": "static",
+       "code": ".with(\"reason\", \"blank\")"
+      }
+     }
+    },
+    {
+     "name": "cancel_case02",
+     "line": 40,
+     "outcome": "4xx",
+     "values": {
+      "owner": {
+       "value": "self",
+       "line": 41,
+       "how": "static",
+       "code": ".with(\"owner\", \"self\")"
+      },
+      "state": {
+       "value": "lent",
+       "line": 42,
+       "how": "static",
+       "code": ".with(\"state\", \"lent\")"
+      },
+      "reason": {
+       "value": "blank",
+       "line": 43,
+       "how": "static",
+       "code": ".with(\"reason\", \"blank\")"
+      }
+     }
+    },
+    {
+     "name": "cancel_case03",
+     "line": 60,
+     "outcome": "4xx",
+     "values": {
+      "owner": {
+       "value": "self",
+       "line": 61,
+       "how": "derived",
+       "code": ".with(\"owner\", \"self\")"
+      },
+      "state": {
+       "value": "cancelled",
+       "line": 62,
+       "how": "derived",
+       "code": ".with(\"state\", \"cancelled\")"
+      },
+      "reason": {
+       "value": "blank",
+       "line": 63,
+       "how": "derived",
+       "code": ".with(\"reason\", \"blank\")"
+      }
+     }
+    },
+    {
+     "name": "cancel_case04",
+     "line": 80,
+     "outcome": "200",
+     "values": {
+      "owner": {
+       "value": "self",
+       "line": 81,
+       "how": "name",
+       "code": ".with(\"owner\", \"self\")"
+      },
+      "state": {
+       "value": "waiting",
+       "line": 82,
+       "how": "name",
+       "code": ".with(\"state\", \"waiting\")"
+      },
+      "reason": {
+       "value": "typed",
+       "line": 83,
+       "how": "static",
+       "code": ".with(\"reason\", \"typed\")"
+      }
+     }
+    },
+    {
+     "name": "cancel_case05",
+     "line": 100,
+     "outcome": "200",
+     "values": {
+      "owner": {
+       "value": "self",
+       "line": 101,
+       "how": "static",
+       "code": ".with(\"owner\", \"self\")"
+      },
+      "state": {
+       "value": "waiting",
+       "line": 102,
+       "how": "name",
+       "code": ".with(\"state\", \"waiting\")"
+      },
+      "reason": {
+       "value": "blank",
+       "line": 103,
+       "how": "derived",
+       "code": ".with(\"reason\", \"blank\")"
+      }
+     }
+    },
+    {
+     "name": "cancel_case06",
+     "line": 120,
+     "outcome": "200",
+     "values": {
+      "owner": {
+       "value": "self",
+       "line": 121,
+       "how": "static",
+       "code": ".with(\"owner\", \"self\")"
+      },
+      "state": {
+       "value": "waiting",
+       "line": 122,
+       "how": "static",
+       "code": ".with(\"state\", \"waiting\")"
+      },
+      "reason": {
+       "value": "blank",
+       "line": 123,
+       "how": "derived",
+       "code": ".with(\"reason\", \"blank\")"
+      }
+     }
+    },
+    {
+     "name": "cancel_case07",
+     "line": 140,
+     "outcome": "200",
+     "values": {
+      "owner": {
+       "value": "self",
+       "line": 141,
+       "how": "derived",
+       "code": ".with(\"owner\", \"self\")"
+      },
+      "state": {
+       "value": "waiting",
+       "line": 142,
+       "how": "derived",
+       "code": ".with(\"state\", \"waiting\")"
+      },
+      "reason": {
+       "value": "blank",
+       "line": 143,
+       "how": "static",
+       "code": ".with(\"reason\", \"blank\")"
+      }
+     }
+    },
+    {
+     "name": "cancel_case08",
+     "line": 160,
+     "outcome": "200",
+     "values": {
+      "owner": {
+       "value": "self",
+       "line": 161,
+       "how": "static",
+       "code": ".with(\"owner\", \"self\")"
+      },
+      "state": {
+       "value": "waiting",
+       "line": 162,
+       "how": "name",
+       "code": ".with(\"state\", \"waiting\")"
+      },
+      "reason": {
+       "value": "typed",
+       "line": 163,
+       "how": "static",
+       "code": ".with(\"reason\", \"typed\")"
+      }
+     }
+    },
+    {
+     "name": "cancel_case09",
+     "line": 180,
+     "outcome": "200",
+     "values": {
+      "owner": {
+       "value": "self",
+       "line": 181,
+       "how": "derived",
+       "code": ".with(\"owner\", \"self\")"
+      },
+      "state": {
+       "value": "waiting",
+       "line": 182,
+       "how": "name",
+       "code": ".with(\"state\", \"waiting\")"
+      },
+      "reason": {
+       "value": "typed",
+       "line": 183,
+       "how": "name",
+       "code": ".with(\"reason\", \"typed\")"
+      }
+     }
+    },
+    {
+     "name": "cancel_case10",
+     "line": 200,
+     "outcome": "200",
+     "values": {
+      "owner": {
+       "value": "self",
+       "line": 201,
+       "how": "derived",
+       "code": ".with(\"owner\", \"self\")"
+      },
+      "state": {
+       "value": "waiting",
+       "line": 202,
+       "how": "derived",
+       "code": ".with(\"state\", \"waiting\")"
+      },
+      "reason": {
+       "value": "blank",
+       "line": 203,
+       "how": "name",
+       "code": ".with(\"reason\", \"blank\")"
+      }
+     }
+    },
+    {
+     "name": "cancel_case11",
+     "line": 220,
+     "outcome": "200",
+     "values": {
+      "owner": {
+       "value": "self",
+       "line": 221,
+       "how": "derived",
+       "code": ".with(\"owner\", \"self\")"
+      },
+      "state": {
+       "value": "waiting",
+       "line": 222,
+       "how": "static",
+       "code": ".with(\"state\", \"waiting\")"
+      },
+      "reason": {
+       "value": "blank",
+       "line": 223,
+       "how": "name",
+       "code": ".with(\"reason\", \"blank\")"
+      }
+     }
+    },
+    {
+     "name": "cancel_case12",
+     "line": 240,
+     "outcome": "200",
+     "values": {
+      "owner": {
+       "value": "self",
+       "line": 241,
+       "how": "derived",
+       "code": ".with(\"owner\", \"self\")"
+      },
+      "state": {
+       "value": "waiting",
+       "line": 242,
+       "how": "name",
+       "code": ".with(\"state\", \"waiting\")"
+      },
+      "reason": {
+       "value": "typed",
+       "line": 243,
+       "how": "name",
+       "code": ".with(\"reason\", \"typed\")"
+      }
+     }
+    }
+   ]
+  }
+ ],
+ "run": null
+}

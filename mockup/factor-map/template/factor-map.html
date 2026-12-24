@@ -1,0 +1,646 @@
+<!DOCTYPE html>
+<html lang="ko">
+<!--
+  팩터 역추출 지도 템플릿. 고정 파일이다. 내용은 전부 데이터(JSON)에서 온다.
+  AI와 사람 모두 결과를 만들 때 이 파일을 고치지 않는다. render.py가 template.sha256과 비교해 바뀐 템플릿을 거절한다.
+-->
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>테스트 팩터 역추출 지도</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&family=Noto+Sans+KR:wght@400;600;700&family=Outfit:wght@600&display=swap" rel="stylesheet">
+<style>body{margin:0}</style>
+<style data-part="css">
+.fmap{color-scheme:light dark; --bg:light-dark(#ffffff,#0b1726);--ink:light-dark(#10223a,#e8f1fa);--mute:light-dark(#53657c,#9fb2c7); --sky:#4fb3e8;--skyT:light-dark(#e3f3fc,#14324c);--band:light-dark(#4fb3e8,#123a5c);--bandInk:light-dark(#0b1a2c,#eaf5fd); --org:#ff7a1a;--orgT:light-dark(#fff1e6,#3a2312);--line:light-dark(#d6e2ec,#24384e);--card:light-dark(#f5f9fc,#102236); --off:light-dark(#b9c6d3,#3a4e64)}
+:root[data-theme=light] .fmap,.fmap[data-theme=light]{color-scheme:light}
+:root[data-theme=dark] .fmap,.fmap[data-theme=dark]{color-scheme:dark}
+.fmap *{box-sizing:border-box;min-width:0}
+.fmap{position:relative;margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,"Noto Sans KR",system-ui,sans-serif;overflow-x:clip}
+.fmap h1,.fmap h2,.fmap h3{font-family:Outfit,"Noto Sans KR",sans-serif;font-weight:600;line-height:1.15;margin:0}
+.fmap h1{font-size:clamp(28px,4.4vw,46px);letter-spacing:-.01em}
+.fmap h2{font-size:clamp(22px,2.6vw,30px);margin-bottom:6px}
+.fmap h3{font-size:18px}
+.fmap a{color:inherit}
+.fmap button,.fmap select{font:inherit;color:inherit}
+.fmap :focus-visible{outline:3px solid var(--org);outline-offset:2px}
+.fmap .fm-wrap{max-width:1240px;margin:0 auto;padding:0 20px}
+.fmap .fm-band{background:var(--band);color:var(--bandInk);padding:28px 0 26px}
+.fmap .fm-band p{max-width:68ch;margin:10px 0 0;font-size:17px}
+.fmap .fm-figs{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-top:22px}
+.fmap .fm-fig b{display:block;font:600 clamp(28px,3.6vw,40px)/1 Outfit,sans-serif}
+.fmap .fm-fig span{font-size:14px;display:block;margin-top:4px}
+.fmap .fm-fig.fm-hot b{color:light-dark(#7a2c00,#ffb37a)}
+.fmap .fm-bar{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line)}
+.fmap .fm-bar .fm-wrap{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding-top:10px;padding-bottom:10px}
+.fmap .fm-seg{display:inline-flex;flex-wrap:wrap;max-width:100%;border:1px solid var(--line);border-radius:24px;padding:3px;gap:2px}
+.fmap .fm-seg button{border:0;background:none;border-radius:999px;padding:8px 16px;min-height:40px;max-width:100%;overflow-wrap:anywhere;cursor:pointer}
+.fmap .fm-seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.fmap .fm-nav{display:flex;gap:14px;margin-left:auto;font-size:15px;flex-wrap:wrap}
+.fmap .fm-nav a{text-decoration:none;color:var(--mute)}
+.fmap .fm-nav a:hover{color:var(--ink)}
+.fmap section{padding:34px 0 10px}
+.fmap .fm-lead{color:var(--mute);max-width:72ch;margin:0 0 16px}
+.fmap .fm-legend{display:flex;flex-wrap:wrap;gap:8px 18px;font-size:14px;color:var(--mute);margin:0 0 14px}
+.fmap .fm-legend i{display:inline-block;vertical-align:-3px;margin-right:6px}
+.fmap .fm-layout{display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:22px;align-items:start}
+@media(max-width:960px){
+  .fmap .fm-layout{grid-template-columns:minmax(0,1fr)}
+}
+.fmap .fm-grp{font-size:13px;color:var(--mute);margin:14px 0 4px}
+.fmap .fm-row{display:grid;grid-template-columns:150px minmax(0,1fr);gap:10px;padding:8px 0;border-top:1px solid var(--line)}
+.fmap .fm-row>h3{font-size:16px;padding-top:8px}
+.fmap .fm-row>h3 small{display:block;font:400 13px Inter,"Noto Sans KR",sans-serif;color:var(--mute)}
+@media(max-width:600px){
+  .fmap .fm-row{grid-template-columns:minmax(0,1fr)}
+  .fmap .fm-row>h3{padding-top:0}
+}
+.fmap .fm-chips{display:flex;flex-wrap:wrap;gap:8px}
+.fmap .fm-chip{position:relative;display:inline-flex;align-items:center;gap:8px;min-height:42px;padding:6px 12px;border-radius:10px; border:1.5px solid var(--sky);background:var(--skyT);cursor:pointer;text-align:left;transition:opacity .25s,transform .25s,box-shadow .25s}
+.fmap .fm-chip .fm-n{font:600 15px Outfit,sans-serif;min-width:22px;height:22px;border-radius:11px;background:var(--sky);color:#06192b;display:inline-grid;place-items:center;padding:0 6px}
+.fmap .fm-chip .fm-k{font-size:12px;color:var(--mute)}
+.fmap .fm-chip.fm-miss{border:2px dashed var(--org);background:var(--orgT)}
+.fmap .fm-chip.fm-miss .fm-n{background:none;color:var(--org);border:1.5px solid var(--org)}
+.fmap .fm-chip.fm-miss.fm-high{font-weight:600}
+.fmap .fm-chip.fm-miss::after{content:"";position:absolute;inset:-5px;border-radius:13px;border:1px solid var(--org);opacity:0;animation:fm-blink 3.2s ease-in-out infinite}
+.fmap .fm-chip.fm-unreach{border-color:var(--off);background:none;color:var(--mute)}
+.fmap .fm-chip.fm-unreach .fm-n{background:var(--off)}
+.fmap .fm-chip.fm-dim{opacity:.28}
+.fmap .fm-chip.fm-on{box-shadow:0 0 0 3px var(--ink)}
+.fmap .fm-chip .fm-co{font-size:12px;font-weight:600;color:var(--org)}
+.fmap .fm-conf{width:9px;height:9px;border-radius:50%;border:1.5px solid currentColor;display:inline-block}
+.fmap .fm-conf.fm-static{background:currentColor}
+.fmap .fm-conf.fm-derived{background:linear-gradient(90deg,currentColor 50%,transparent 50%)}
+@keyframes fm-blink{0%,100%{opacity:0}50%{opacity:.9}}
+@keyframes fm-rise{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+.fmap .fm-reveal{animation:fm-rise .5s ease-out both}
+.fmap .fm-panel{position:sticky;top:76px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px;max-height:calc(100vh - 96px);overflow:auto}
+.fmap .fm-panel h3{margin-bottom:6px}
+.fmap .fm-panel .fm-meta{font-size:14px;color:var(--mute);margin:0 0 10px}
+.fmap .fm-panel p{margin:8px 0}
+.fmap .fm-tag{display:inline-block;font-size:12px;border-radius:6px;padding:1px 7px;border:1px solid var(--line);margin-right:4px;color:var(--mute)}
+.fmap .fm-tag.fm-hot{border-color:var(--org);color:var(--org);font-weight:600}
+.fmap .fm-tl{list-style:none;padding:0;margin:8px 0 0}
+.fmap .fm-tl li{border-top:1px solid var(--line)}
+.fmap .fm-tl button{width:100%;text-align:left;background:none;border:0;padding:9px 2px;cursor:pointer;display:flex;gap:8px;align-items:baseline;min-height:44px}
+.fmap .fm-tl button:hover{background:var(--skyT)}
+.fmap .fm-tl .fm-o{margin-left:auto;font-size:13px;color:var(--mute);white-space:nowrap}
+.fmap .fm-tl .fm-off{color:var(--mute)}
+.fmap code,.fmap .fm-code{font:13px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace;overflow-wrap:anywhere}
+.fmap .fm-code{display:block;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:6px 8px;margin-top:4px}
+.fmap .fm-kv{width:100%;border-collapse:collapse;font-size:14px;margin-top:8px}
+.fmap .fm-kv td{border-top:1px solid var(--line);padding:7px 4px;vertical-align:top}
+.fmap .fm-kv td:first-child{color:var(--mute);width:34%}
+.fmap .fm-grid{overflow-x:auto;border:1px solid var(--line);border-radius:12px}
+.fmap .fm-dots{border-collapse:separate;border-spacing:0;font-size:14px;width:100%}
+.fmap .fm-dots th{font-weight:600;font-size:13px;color:var(--mute);padding:8px 4px;text-align:center;vertical-align:bottom;background:var(--bg);position:sticky;top:0}
+.fmap .fm-dots th.fm-tn{text-align:left;min-width:240px}
+.fmap .fm-dots td{padding:0 4px;height:34px;text-align:center;border-top:1px solid var(--line)}
+.fmap .fm-dots td.fm-tn{text-align:left;white-space:nowrap;max-width:320px;overflow:hidden;text-overflow:ellipsis;font-size:13px}
+.fmap .fm-dots tr{cursor:pointer;transition:background .2s}
+.fmap .fm-dots tbody tr:hover,.fmap .fm-dots tr.fm-on{background:var(--skyT)}
+.fmap .fm-dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--off)}
+.fmap .fm-dot.fm-mv{width:18px;height:18px;background:var(--sky);border:2px solid var(--ink)}
+.fmap .fm-dot.fm-mv.fm-err{background:var(--org)}
+.fmap .fm-dot.fm-na{background:none;border:1.5px dashed var(--off);width:10px;height:10px}
+.fmap .fm-stopbar{display:inline-block;width:3px;height:20px;background:var(--ink);border-radius:2px;margin-left:3px;vertical-align:middle}
+.fmap .fm-dots .fm-oc{font-size:13px;white-space:nowrap;color:var(--mute)}
+.fmap .fm-ctl{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:0 0 12px}
+.fmap .fm-ctl label{font-size:14px;color:var(--mute)}
+.fmap select{min-height:44px;border:1px solid var(--line);border-radius:10px;padding:6px 10px;background:var(--bg);font-size:16px}
+.fmap .fm-pairwrap{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:22px;align-items:start}
+@media(max-width:960px){
+  .fmap .fm-pairwrap{grid-template-columns:minmax(0,1fr)}
+}
+.fmap .fm-pg{border-collapse:separate;border-spacing:4px;font-size:14px}
+.fmap .fm-pg th{font-weight:600;font-size:13px;color:var(--mute);padding:4px;text-align:left}
+.fmap .fm-pg thead th{writing-mode:vertical-rl;transform:rotate(180deg);text-align:left;height:130px;vertical-align:bottom}
+.fmap .fm-pg td{width:46px;height:40px;border-radius:8px;text-align:center;font:600 15px Outfit,sans-serif;cursor:pointer;transition:transform .2s,background .3s}
+.fmap .fm-pg td.fm-hit{background:var(--sky);color:#06192b}
+.fmap .fm-pg td.fm-gap{border:2px dashed var(--org);color:var(--org)}
+.fmap .fm-pg td.fm-no{background:repeating-linear-gradient(45deg,transparent 0 5px,var(--line) 5px 7px);cursor:default}
+.fmap .fm-pg td:hover:not(.fm-no){transform:scale(1.08)}
+.fmap .fm-plist{max-height:520px;overflow:auto;border:1px solid var(--line);border-radius:12px}
+.fmap .fm-plist button{display:grid;grid-template-columns:minmax(0,1fr) 54px;gap:4px 8px;width:100%;text-align:left;background:none;border:0;border-top:1px solid var(--line);padding:10px 12px;cursor:pointer;font-size:14px}
+.fmap .fm-plist button:first-child{border-top:0}
+.fmap .fm-plist button[aria-pressed=true]{background:var(--skyT)}
+.fmap .fm-plist .fm-pb{grid-column:1/-1;height:6px;border-radius:3px;background:var(--line);overflow:hidden}
+.fmap .fm-plist .fm-pb i{display:block;height:100%;background:var(--sky);transition:width .6s}
+.fmap .fm-plist .fm-pc{text-align:right;font:600 15px Outfit,sans-serif}
+.fmap .fm-miss-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,360px),1fr));gap:14px}
+.fmap .fm-mcard{border:1px solid var(--line);border-left:5px solid var(--org);border-radius:12px;padding:14px 16px;background:var(--card)}
+.fmap .fm-mcard.fm-med{border-left-color:light-dark(#ffb27a,#a35a24)}
+.fmap .fm-mcard.fm-low{border-left-color:var(--off)}
+.fmap .fm-mcard h3{font-size:17px;margin:4px 0 6px}
+.fmap .fm-mcard p{margin:6px 0;font-size:15px}
+.fmap .fm-mcard .fm-src{font-size:13px;color:var(--mute)}
+.fmap .fm-method{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:18px}
+.fmap .fm-method div{border-top:3px solid var(--sky);padding-top:10px}
+.fmap .fm-method p,.fmap .fm-method li{font-size:15px}
+.fmap .fm-method ul{padding-left:18px;margin:6px 0}
+.fmap footer{padding:30px 0 50px;color:var(--mute);font-size:14px}
+.fmap .fm-tip{position:absolute;left:0;top:0;z-index:20;pointer-events:none;background:var(--ink);color:var(--bg);font-size:13px;border-radius:8px;padding:6px 9px;max-width:280px;opacity:0;transition:opacity .15s}
+.fmap .fm-empty{color:var(--mute);font-size:15px}
+.fmap .fm-vd{font-size:12px;font-weight:600;border-radius:6px;padding:1px 6px;white-space:nowrap}
+.fmap .fm-vd.fm-catch{background:var(--sky);color:#06192b}
+.fmap .fm-vd.fm-rule{background:var(--org);color:#1f0d00}
+.fmap .fm-vd.fm-blind{border:1.5px dashed var(--mute);color:var(--mute)}
+.fmap .fm-vd.fm-same{background:var(--line);color:var(--mute)}
+.fmap .fm-vtiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:12px;margin:0 0 18px}
+.fmap .fm-vtile{border:1px solid var(--line);border-radius:12px;padding:12px 14px;text-align:left;background:var(--card);cursor:pointer;min-height:44px}
+.fmap .fm-vtile[aria-pressed=true]{box-shadow:0 0 0 3px var(--ink)}
+.fmap .fm-vtile b{display:block;font:600 34px/1 Outfit,sans-serif;margin:6px 0 4px}
+.fmap .fm-vtile span{font-size:14px;color:var(--mute)}
+.fmap .fm-mut{width:100%;border-collapse:collapse;font-size:14px;margin:4px 0 22px}
+.fmap .fm-mut th,.fmap .fm-mut td{border-top:1px solid var(--line);padding:8px 6px;text-align:left;vertical-align:top}
+.fmap .fm-mut th{color:var(--mute);font-weight:600}
+.fmap pre{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:10px;font:12.5px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace;overflow-x:auto;margin:8px 0 0}
+.fmap details summary{cursor:pointer;font-size:14px;color:var(--mute);min-height:32px}
+@media(prefers-reduced-motion:reduce){
+  .fmap *,.fmap *::after{animation:none!important;transition:none!important}
+}
+@media(max-width:600px){
+  .fmap .fm-nav{margin-left:0;width:100%}
+  .fmap .fm-panel{position:static;max-height:none}
+}
+.fmap h1,.fmap h3,.fmap p,.fmap li,.fmap .fm-chip span,.fmap .fm-tl span{overflow-wrap:anywhere}
+.fmap .fm-pg thead th,.fmap .fm-dots th,.fmap .fm-dots .fm-oc,.fmap .fm-vd{overflow-wrap:normal}
+.fmap [hidden]{display:none!important}
+.fmap details>summary{list-style:disclosure-closed inside}
+.fmap details[open]>summary{list-style-type:disclosure-open}
+.fmap .fm-scroll{overflow-x:auto}
+.fmap .fm-synth{display:inline-block;margin:0 0 12px;padding:4px 12px;border-radius:8px;border:2px dashed currentColor;font-weight:600;font-size:15px}
+.fmap .fm-vd.fm-none,.fmap .fm-vd.fm-low{border:1.5px solid var(--off);color:var(--mute)}
+.fmap .fm-vd.fm-high{background:var(--org);color:#1f0d00}
+.fmap .fm-vd.fm-med{border:1.5px solid var(--org);color:var(--ink)}
+.fmap .fm-pt{margin-bottom:8px}
+.fmap .fm-nogrid{border:0}
+.fmap .fm-swatch{min-height:16px;width:22px;padding:0}
+.fmap .fm-link{min-height:36px;cursor:pointer;background:none}
+</style>
+</head>
+<body>
+<!--part:markup-->
+<div class="fmap" data-fmap="1">
+<header class="fm-band">
+  <div class="fm-wrap">
+    <div class="fm-synth" data-el="synth" hidden="hidden">합성 예시 데이터: 실제 서비스가 아니다</div>
+    <h1 data-el="title"></h1>
+    <p data-el="lead"></p>
+    <div class="fm-figs" data-el="figs"></div>
+  </div>
+</header>
+<div class="fm-bar"><div class="fm-wrap">
+  <div class="fm-seg" role="group" aria-label="엔드포인트" data-el="eps"></div>
+  <nav class="fm-nav" aria-label="이 지도의 구역"><a href="#map" data-fm-jump="map">팩터 지도</a><a href="#grid" data-fm-jump="grid">테스트 점 격자</a><a href="#pairs" data-fm-jump="pairs">두 팩터 조합</a><a href="#gaps" data-fm-jump="gaps">빠진 값</a><a href="#method" data-fm-jump="method">방법·한계</a></nav>
+</div></div>
+
+<div class="fm-wrap">
+  <section data-sec="map">
+    <h2>팩터 지도</h2>
+    <p class="fm-lead">팩터마다 가능한 값을 한 줄에 놓았다. 숫자는 그 값을 쓴 테스트 수다. 값을 누르면 그 값을 쓴 테스트와, 같이 쓰인 다른 값이 함께 보인다.</p>
+    <div class="fm-legend">
+      <span><i class="fm-chip fm-swatch"></i>테스트가 쓴 값</span>
+      <span><i class="fm-chip fm-miss fm-swatch"></i>빠진 값</span>
+      <span><i class="fm-chip fm-unreach fm-swatch"></i>쓰였지만 앞 단계에서 요청이 끝나 닿지 않음</span>
+      <span><i class="fm-conf fm-static"></i>코드 리터럴로 추출</span>
+      <span><i class="fm-conf fm-derived"></i>도우미 메서드 정의로 해석</span>
+      <span><i class="fm-conf fm-name"></i>이름으로만 추정</span>
+    </div>
+    <div class="fm-layout">
+      <div data-el="mapRows"></div>
+      <aside class="fm-panel" data-el="panel" aria-live="polite"></aside>
+    </div>
+  </section>
+
+  <section data-sec="grid">
+    <h2>테스트 점 격자</h2>
+    <p class="fm-lead" data-el="gridLead"></p>
+    <div class="fm-legend">
+      <span><i class="fm-dot"></i>기본 값 그대로</span>
+      <span><i class="fm-dot fm-mv"></i>기본에서 바꾼 값</span>
+      <span><i class="fm-dot fm-mv fm-err"></i>바꾼 값이 요청을 끝냄</span>
+      <span><i class="fm-dot fm-na"></i>요청이 앞에서 끝나 닿지 않음</span>
+    </div>
+    <div class="fm-ctl"><label>정렬 <select data-el="sort" aria-label="정렬"><option value="orig">소스 순서</option><option value="stop">요청이 끝난 단계</option><option value="moved">바꾼 팩터 수</option><option value="out">응답</option></select></label></div>
+    <div class="fm-grid"><table class="fm-dots" data-el="dots"></table></div>
+  </section>
+
+  <section data-sec="pairs">
+    <h2>두 팩터 조합</h2>
+    <p class="fm-lead">두 팩터의 값을 가로세로로 놓았다. 하늘색 칸은 그 조합을 쓴 테스트 수, 주황 점선 칸은 같이 쓸 수 있는데 아무 테스트도 쓰지 않은 조합이다. 빗금 칸은 셈에서 뺀 조합이다. 요청을 끝내는 값(인증 실패나 형식 오류 같은)은 다른 값이 모두 정상일 때 한 번씩만 시험하는 것이 관례라, 조합은 요청이 계속되는 값끼리만 셌다.</p>
+    <div class="fm-pairwrap">
+      <div>
+        <div class="fm-ctl">
+          <label>가로 <select data-el="pa" aria-label="가로 팩터"></select></label>
+          <label>세로 <select data-el="pb" aria-label="세로 팩터"></select></label>
+        </div>
+        <div class="fm-grid fm-nogrid"><table class="fm-pg" data-el="pg"></table></div>
+        <p class="fm-empty" data-el="pairNote"></p>
+      </div>
+      <div>
+        <h3 class="fm-pt">조합이 덜 채워진 팩터 쌍</h3>
+        <div class="fm-plist" data-el="plist"></div>
+      </div>
+    </div>
+  </section>
+
+  <section data-sec="gaps">
+    <h2>빠진 값</h2>
+    <p class="fm-lead" data-el="gapLead"></p>
+    <div class="fm-vtiles" data-el="vtiles"></div>
+    <h3>일부러 망가뜨린 서버 코드와 잡아낸 테스트</h3>
+    <div class="fm-scroll"><table class="fm-mut" data-el="mut"></table></div>
+    <div class="fm-miss-list" data-el="missList"></div>
+  </section>
+
+  <section data-sec="method">
+    <h2>방법과 한계</h2>
+    <div class="fm-method">
+      <div><h3>무엇을 읽었나</h3><p data-el="readFacts"></p><ul data-el="noteRead"></ul></div>
+      <div><h3>팩터를 뽑은 방법</h3><p data-el="confFacts"></p><ul data-el="noteExtraction"></ul></div>
+      <div><h3>가능한 값을 정한 방법</h3><ul data-el="noteDomain"></ul></div>
+      <div><h3>빠진 값 테스트를 돌린 방법</h3><ul data-el="noteRun"></ul></div>
+      <div><h3>테스트만으로는 알 수 없는 것</h3><ul data-el="noteLimits"></ul></div>
+    </div>
+  </section>
+</div>
+<footer><div class="fm-wrap" data-el="foot"></div></footer>
+<div class="fm-tip" data-el="tip" role="tooltip"></div>
+</div>
+<!--/part:markup-->
+<script type="application/json" id="factor-map-data">__FACTOR_MAP_DATA__</script>
+<script data-part="js">
+// D는 render.py가 검사하고 계산까지 마친 데이터다. 이 함수는 받은 그대로 그리기만 한다.
+function mountFactorMap(root, D, opts) {
+const options = opts || {};
+const PRIO = {high: "높음", med: "보통", low: "낮음"};
+const KIND = {valid: "정상", boundary: "경계", invalid: "비정상"};
+const CONF = {static: "코드 리터럴로 추출", derived: "도우미 메서드 정의로 해석", name: "이름으로만 추정"};
+const CONF_SHORT = {static: "리터럴", derived: "도우미 해석", name: "이름 추정"};
+const WHY = {1: "한쪽이 요청을 끝내는 값이라 조합에서 뺐다", 3: "이 값에서는 다른 팩터가 의미가 없다"};
+const VERDICT = {
+  catch: ["결함 잡음", "기존 테스트가 놓친 결함을 이 테스트가 잡는다"],
+  rule: ["규칙·결함 드러냄", "지금 동작이 결함이거나 정해야 할 업무 규칙이다"],
+  blind: ["응답으로 구분 못 함", "통과하지만 다른 실패와 응답이 같아 무엇이 막았는지 모른다"],
+  same: ["기존과 같은 경로", "통과하지만 기존 테스트가 지키는 코드 경로와 같다"],
+  none: ["안 돌림", "아직 테스트로 만들어 돌리지 않았다"]
+};
+const PRIO_TILE = {
+  high: ["높음", "결함을 놓칠 가능성이 커서 먼저 테스트할 값이다"],
+  med: ["보통", "높음 다음에 볼 값이다"],
+  low: ["낮음", "기존 테스트와 결과가 같을 가능성이 크다"]
+};
+const RAN = Boolean(D.run);
+const TILES = RAN ? ["catch", "rule", "blind", "same"] : ["high", "med", "low"];
+const RANK = {high: 0, med: 1, low: 2};
+const reduce = Boolean(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+const narrow = () => Boolean(window.matchMedia && window.matchMedia("(max-width:960px)").matches);
+const $ = (name) => root.querySelector('[data-el="' + name + '"]');
+const sec = (name) => root.querySelector('[data-sec="' + name + '"]');
+const ENT = {"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"};
+const esc = (s) => String(s === null || s === undefined ? "" : s).replace(/[&<>"']/g, (c) => ENT[c]);
+const link = (path, line, text, cls) => D.sourceUrl
+  ? `<a${cls ? ` class="${cls}"` : ""} href="${esc(D.sourceUrl + path + (line ? "#L" + line : ""))}">${esc(text)}</a>`
+  : `<span${cls ? ` class="${cls}"` : ""}>${esc(text)}</span>`;
+const srcLink = (src) => {
+  const at = src.lastIndexOf(":");
+  const file = src.slice(0, at), lines = src.slice(at + 1);
+  return link(file, lines.split("-")[0], file.split("/").pop() + ":" + lines);
+};
+const outcomeOf = (t) => t.outcome || "-";
+const scrollTo = (el) => { if (el && el.scrollIntoView) el.scrollIntoView({behavior: reduce ? "auto" : "smooth", block: "start"}); };
+
+let E = null;
+const state = {ep: D.endpoints[0].id, sel: null, test: null, sort: "orig", tile: "all", pair: null, shown: false};
+
+for (const e of D.endpoints) {
+  e.fmap = Object.fromEntries(e.factors.map((f) => [f.id, f]));
+  e.dmap = Object.fromEntries(e.factors.map((f) => [f.id, Object.fromEntries(f.domain.map((d) => [d.id, d]))]));
+}
+
+function bestConf(f, d) {
+  const confs = d.tests.map((i) => E.tests[i].values[f.id].conf);
+  return ["static", "derived", "name"].find((c) => confs.includes(c)) || "";
+}
+
+function countUp(el) {
+  const to = +el.dataset.fmTo, suffix = el.dataset.fmSuffix || "";
+  if (reduce) { el.textContent = to + suffix; return; }
+  const t0 = performance.now();
+  const step = (t) => {
+    const k = Math.min(1, Math.max(0, (t - t0) / 900));
+    el.textContent = Math.round(to * (1 - Math.pow(1 - k, 3))) + suffix;
+    if (k < 1) requestAnimationFrame(step);
+  };
+  requestAnimationFrame(step);
+}
+
+function header() {
+  const S = D.summary;
+  $("synth").hidden = !D.synthetic;
+  const shape = S.oneFactorTests >= S.tests * 0.8
+    ? "생성 테스트는 대부분 팩터를 하나씩만 바꿨고"
+    : `생성 테스트 ${S.tests}개 중 ${S.tests - S.oneFactorTests}개가 팩터를 둘 이상 바꿨고`;
+  $("title").textContent = S.missing
+    ? `${shape}, 가능한 값 ${S.missing}개가 한 번도 쓰이지 않았다`
+    : `${shape}, 가능한 값은 모두 한 번 이상 쓰였다`;
+  $("lead").textContent = `대상 ${D.system} · 생성 도구 ${D.generator}. 생성된 블랙박스 테스트를 거꾸로 읽어 팩터와 값을 뽑고, 소스 코드에서 모은 가능한 값과 맞대어 빠진 값과 빠진 두 팩터 조합을 표시했다. ` +
+    (RAN ? `빠진 값 ${S.missing}개 중 ${S.ran}개는 테스트로 만들어 실제 서버에서 돌려 봤다.` : "빠진 값은 아직 테스트로 돌려 보지 않았다.");
+  const figs = [
+    ["생성 테스트", S.tests, "", `API ${D.endpoints.length}개, 팩터 ${S.factors}개`],
+    ["팩터 하나 이하만 바꾼 테스트", S.oneFactorTests, "", `${S.tests}개 중`],
+    ["쓰인 값", S.valuesUsed, "", `가능한 값 ${S.values}개 중`],
+    ["빠진 값", S.missing, "", `그중 우선순위 높음 ${S.missingHigh}개`, true],
+    ["두 팩터 조합 커버", S.pairFeasible ? Math.round(S.pairCovered / S.pairFeasible * 100) : 0, "%", `${S.pairCovered} / ${S.pairFeasible} 조합`]
+  ];
+  $("figs").innerHTML = figs.map((f) => `<div class="fm-fig${f[4] ? " fm-hot" : ""}"><b data-fm-to="${f[1]}" data-fm-suffix="${f[2]}">${f[1]}${f[2]}</b><span>${esc(f[0])} · ${esc(f[3])}</span></div>`).join("");
+  $("figs").querySelectorAll("b").forEach(countUp);
+}
+
+function epButtons() {
+  $("eps").innerHTML = D.endpoints.map((e) => `<button type="button" data-fm-ep="${esc(e.id)}" aria-pressed="${e.id === state.ep}">${esc(e.title)}</button>`).join("");
+}
+
+function mapRows() {
+  const sel = state.sel;
+  const selTests = sel ? new Set(E.dmap[sel.f][sel.d].relevantTests) : null;
+  let html = "", lastGroup = null, n = 0;
+  for (const f of E.factors) {
+    if (f.group !== lastGroup) { html += `<div class="fm-grp">${esc(f.group)}</div>`; lastGroup = f.group; }
+    const chips = f.domain.map((d) => {
+      const used = d.tests.length, rel = d.relevantTests.length;
+      const isSel = Boolean(sel && sel.f === f.id && sel.d === d.id);
+      let cls = "fm-chip", co = "";
+      if (!used && d.miss) cls += " fm-miss fm-" + d.miss;
+      else if (used && !rel) cls += " fm-unreach";
+      if (isSel) cls += " fm-on";
+      else if (sel) {
+        const k = d.relevantTests.filter((i) => selTests.has(i)).length;
+        if (k) co = `<span class="fm-co">함께 ${k}</span>`; else cls += " fm-dim";
+      }
+      if (!state.shown) cls += " fm-reveal";
+      const conf = bestConf(f, d);
+      const delay = reduce ? 0 : Math.min(n++ * 18, 900);
+      const label = used ? `${d.label}, 테스트 ${used}개` : `${d.label}, 빠진 값`;
+      return `<button type="button" class="${cls}" style="animation-delay:${delay}ms" data-fm-f="${esc(f.id)}" data-fm-d="${esc(d.id)}" aria-label="${esc(label)}" aria-pressed="${isSel}">` +
+        (conf ? `<i class="fm-conf fm-${conf}" title="${esc(CONF[conf])}"></i>` : "") +
+        `<span>${esc(d.label)}</span><span class="fm-n">${used}</span>` +
+        (d.verdict ? `<span class="fm-vd fm-${d.verdict.cls}">${VERDICT[d.verdict.cls][0]}</span>` : "") + co + "</button>";
+    }).join("");
+    const note = f.unknownDomain ? "<small>코드가 읽기만 해서 범위를 정할 수 없음</small>"
+      : f.requires ? `<small>${esc(Object.keys(f.requires).map((k) => E.fmap[k].label).join(", "))} 값에 따라 의미가 생김</small>` : "";
+    html += `<div class="fm-row"><h3>${esc(f.label)}${note}</h3><div class="fm-chips">${chips}</div></div>`;
+  }
+  $("mapRows").innerHTML = html;
+}
+
+function panel() {
+  if (state.test !== null) testPanel(state.test);
+  else if (state.sel) valuePanel(E.fmap[state.sel.f], E.dmap[state.sel.f][state.sel.d]);
+  else overviewPanel();
+}
+
+function overviewPanel() {
+  const miss = E.factors.flatMap((f) => f.domain.filter((d) => d.miss).map((d) => [f, d]));
+  const first = miss.filter((x) => x[1].miss === "high");
+  const list = first.length
+    ? `<ul class="fm-tl">${first.map(([f, d]) => `<li><button type="button" data-fm-f="${esc(f.id)}" data-fm-d="${esc(d.id)}"><span>${esc(f.label)}: ${esc(d.label)}</span></button></li>`).join("")}</ul>`
+    : `<p class="fm-empty">우선순위 높음인 빈칸은 없다.</p>`;
+  $("panel").innerHTML = `<h3>${esc(E.title)}</h3><p class="fm-meta">테스트 ${E.tests.length}개 · 팩터 ${E.factors.length}개 · 빠진 값 ${miss.length}개</p>
+    <p>값을 하나 누르면 여기에 그 값을 쓴 테스트가 나온다. 주황 점선 값을 누르면 왜 빠졌다고 보는지와 근거 줄이 나온다.</p>
+    <p><b>먼저 볼 빈칸</b></p>${list}` +
+    (E.same.length ? `<p class="fm-meta">값 조합이 똑같은 테스트 ${E.same.length}묶음: ${E.same.map((g) => g.map((i) => esc(E.tests[i].name)).join(" = ")).join("; ")}</p>` : "");
+}
+
+function valuePanel(f, d) {
+  const head = `<h3>${esc(f.label)}: ${esc(d.label)}</h3><p class="fm-meta"><span class="fm-tag">${KIND[d.kind]}</span><span class="fm-tag">${esc(d.origin)}</span>${d.miss ? `<span class="fm-tag fm-hot">빠진 값 · ${PRIO[d.miss]}</span>` : ""}</p>`;
+  const foot = `<p class="fm-meta">근거: ${srcLink(d.src)}</p>`;
+  if (!d.tests.length) {
+    const v = d.verdict;
+    $("panel").innerHTML = head + (d.why ? `<p>${esc(d.why)}</p>` : `<p class="fm-empty">코드가 이 값을 쓰지 않아 범위를 정하지 않았다.</p>`) +
+      (v && v.cls !== "none"
+        ? `<p><span class="fm-vd fm-${v.cls}">${VERDICT[v.cls][0]}</span> <span class="fm-meta">실행 ${v.passed}/${v.rounds} 통과</span></p><p>${esc(v.note)}</p><details><summary>만든 테스트 보기</summary><pre>${esc(v.code)}</pre></details>`
+        : d.expect ? `<p><b>예상 결과:</b> ${esc(d.expect)} <span class="fm-meta">(코드 읽기로 짐작, 실행 안 함)</span></p>` : "") + foot;
+    return;
+  }
+  const items = d.tests.map((i) => {
+    const t = E.tests[i];
+    return `<li><button type="button" data-fm-t="${i}" class="${t.values[f.id].relevant ? "fm-in" : "fm-off"}"><span>${esc(t.name)}</span><span class="fm-o">${esc(outcomeOf(t))}</span></button></li>`;
+  }).join("");
+  const unreach = d.tests.length - d.relevantTests.length;
+  $("panel").innerHTML = head + `<p>테스트 ${d.tests.length}개가 이 값을 쓴다.${unreach ? ` 그중 ${unreach}개는 앞 단계에서 요청이 끝나거나 다른 값 때문에 이 값이 결과에 닿지 않는다(회색).` : ""}</p>${foot}<ul class="fm-tl">${items}</ul>`;
+}
+
+function testPanel(i) {
+  const t = E.tests[i];
+  const stop = t.stop ? `${E.fmap[t.stop.factor].label}에서 끝남` : "마지막 단계까지 감";
+  const rows = E.factors.map((f) => {
+    const v = t.values[f.id];
+    if (!v) return `<tr><td>${esc(f.label)}</td><td class="fm-empty">해당 없음</td></tr>`;
+    const label = esc(E.dmap[f.id][v.v].label);
+    return `<tr><td>${esc(f.label)}</td><td>${t.moved.includes(f.id) ? `<b>${label}</b>` : label}${v.relevant ? "" : ` <span class="fm-tag">닿지 않음</span>`} ` +
+      `<span class="fm-tag" title="${esc(CONF[v.conf])}"><i class="fm-conf fm-${v.conf}"></i> ${CONF_SHORT[v.conf]}</span>` +
+      link(E.file, v.line, `L${v.line}  ${v.code}`, "fm-code") + (v.note ? `<span class="fm-meta">${esc(v.note)}</span>` : "") + "</td></tr>";
+  }).join("");
+  $("panel").innerHTML = `<button type="button" class="fm-tag fm-link" data-fm-back="1">← 돌아가기</button>
+    <h3>${esc(t.name)}</h3>
+    <p class="fm-meta">응답 ${esc(outcomeOf(t))} · ${esc(stop)} · 기본에서 바꾼 팩터 ${t.moved.length}개 · ${link(E.file, t.line, "L" + t.line)}</p>
+    ${t.doc ? `<p>${esc(t.doc)}</p>` : ""}<table class="fm-kv">${rows}</table>`;
+}
+
+function dots() {
+  const order = E.tests.map((t, i) => i);
+  const stageOf = (t) => (t.stop ? t.stop.stage : Infinity);
+  const by = {
+    stop: (a, b) => (stageOf(E.tests[a]) === stageOf(E.tests[b]) ? 0 : stageOf(E.tests[a]) - stageOf(E.tests[b])),
+    moved: (a, b) => E.tests[b].moved.length - E.tests[a].moved.length,
+    out: (a, b) => outcomeOf(E.tests[a]).localeCompare(outcomeOf(E.tests[b]))
+  }[state.sort];
+  if (by) order.sort(by);
+  const head = `<thead><tr><th class="fm-tn">테스트</th>${E.factors.map((f) => `<th>${esc(f.label)}</th>`).join("")}<th>응답</th></tr></thead>`;
+  const body = order.map((i, r) => {
+    const t = E.tests[i];
+    const cells = E.factors.map((f) => {
+      const v = t.values[f.id], d = v ? E.dmap[f.id][v.v] : null;
+      const cls = !v || !v.relevant ? "fm-dot fm-na" : t.moved.includes(f.id) ? "fm-dot fm-mv" + (d.cont ? "" : " fm-err") : "fm-dot";
+      const tip = `${f.label}: ${d ? d.label : "해당 없음"}${v && !v.relevant ? " (닿지 않음)" : ""}`;
+      return `<td data-fm-tip="${esc(tip)}"><i class="${cls}"></i>${t.stop && t.stop.factor === f.id ? `<i class="fm-stopbar"></i>` : ""}</td>`;
+    }).join("");
+    const style = reduce || state.shown ? "" : ` style="animation:fm-rise .4s ease-out both;animation-delay:${Math.min(r * 22, 1000)}ms"`;
+    return `<tr data-fm-t="${i}" tabindex="0" class="${state.test === i ? "fm-on" : "fm-line"}"${style}><td class="fm-tn" title="${esc(t.name)}">${esc(t.name)}</td>${cells}<td class="fm-oc">${esc(outcomeOf(t))}</td></tr>`;
+  }).join("");
+  $("dots").innerHTML = head + "<tbody>" + body + "</tbody>";
+  const zero = E.tests.filter((t) => !t.moved.length).length, one = E.tests.filter((t) => t.moved.length === 1).length;
+  $("gridLead").textContent = `한 줄이 테스트 하나다. 팩터마다 가장 많이 쓰인 값을 기본으로 보고, 기본에서 바꾼 값만 크게 그렸다. ${E.tests.length}개 중 ${one}개가 팩터 하나만, ${E.tests.length - one - zero}개가 둘 이상을 바꿨고 ${zero}개는 기본 조합 그대로다. 세로 막대는 요청이 끝난 지점이다.`;
+}
+
+const pairList = () => E.pairs.filter((p) => p.feasible > 0).map((p) => ({p, r: p.covered / p.feasible})).sort((x, y) => x.r - y.r || y.p.feasible - x.p.feasible);
+
+function pairOptions() {
+  const usable = E.factors.filter((f) => !f.unknownDomain);
+  const html = usable.map((f) => `<option value="${esc(f.id)}">${esc(f.label)}</option>`).join("");
+  $("pa").innerHTML = html; $("pb").innerHTML = html;
+  if (!state.pair && E.pairs.length) {
+    // 처음 보이는 쌍: 빈 조합이 가장 많은 쌍. 같으면 앞의 팩터부터.
+    const widest = E.pairs.reduce((best, p) => (p.feasible - p.covered > best.feasible - best.covered ? p : best));
+    state.pair = [widest.fa, widest.fb];
+  }
+  if (state.pair) { $("pa").value = state.pair[0]; $("pb").value = state.pair[1]; }
+}
+
+function pairGrid() {
+  plist();
+  if (!state.pair || state.pair[0] === state.pair[1]) {
+    $("pg").innerHTML = "";
+    $("pairNote").textContent = E.pairs.length ? "서로 다른 두 팩터를 고르면 조합이 보인다." : "맞댈 팩터가 둘이 안 되어 조합을 셀 수 없다.";
+    return;
+  }
+  const [a, b] = state.pair;
+  const flip = !E.pairs.some((x) => x.fa === a && x.fb === b);
+  const p = E.pairs.find((x) => (flip ? x.fa === b && x.fb === a : x.fa === a && x.fb === b));
+  const fa = E.fmap[a], fb = E.fmap[b];
+  const cell = (ia, ib) => (flip ? p.cells[ib * fa.domain.length + ia] : p.cells[ia * fb.domain.length + ib]);
+  const head = `<thead><tr><th></th>${fa.domain.map((d) => `<th scope="col">${esc(d.label)}</th>`).join("")}</tr></thead>`;
+  const rows = fb.domain.map((db, ib) => `<tr><th scope="row">${esc(db.label)}</th>${fa.domain.map((da, ia) => {
+    const c = cell(ia, ib);
+    const reason = Array.isArray(c) ? c[0] : c, hits = Array.isArray(c) ? c[1] : [];
+    const label = `${fa.label} ${da.label} × ${fb.label} ${db.label}`;
+    if (reason) return `<td class="fm-no" data-fm-tip="${esc(label + ": " + WHY[reason])}"></td>`;
+    if (hits.length) return `<td class="fm-hit" data-fm-tip="${esc(label + ": 테스트 " + hits.length + "개")}" data-fm-hits="${hits.join(",")}" tabindex="0">${hits.length}</td>`;
+    return `<td class="fm-gap" data-fm-tip="${esc(label + ": 같이 쓸 수 있는데 쓴 테스트 없음")}">·</td>`;
+  }).join("")}</tr>`).join("");
+  $("pg").innerHTML = head + "<tbody>" + rows + "</tbody>";
+  $("pairNote").textContent = `같이 관찰할 수 있는 조합 ${p.feasible}개 중 ${p.covered}개를 테스트가 썼고 ${p.feasible - p.covered}개가 비어 있다. 하늘색 칸을 누르면 그 테스트가 나온다.`;
+}
+
+function plist() {
+  const on = (p) => Boolean(state.pair) && state.pair.includes(p.fa) && state.pair.includes(p.fb);
+  $("plist").innerHTML = pairList().map(({p, r}) => `<button type="button" data-fm-pa="${esc(p.fa)}" data-fm-pb="${esc(p.fb)}" aria-pressed="${on(p)}"><span>${esc(E.fmap[p.fa].label)} × ${esc(E.fmap[p.fb].label)}</span><span class="fm-pc">${Math.round(r * 100)}%</span><span class="fm-pb"><i style="width:${(r * 100).toFixed(1)}%"></i></span></button>`).join("") ||
+    `<p class="fm-empty">셀 수 있는 조합이 없다.</p>`;
+}
+
+function gaps() {
+  const all = E.factors.flatMap((f) => f.domain.filter((d) => d.miss).map((d) => [f, d]));
+  const keyOf = (d) => (RAN ? d.verdict.cls : d.miss);
+  const names = RAN ? VERDICT : PRIO_TILE;
+  const S = D.summary;
+  $("gapLead").textContent = (RAN
+    ? `빠진 값을 테스트로 만들어 ${D.run.environment}에서 ${D.run.rounds}번씩 돌렸다. 모든 API를 합쳐 ${S.ran}개를 돌렸고 그중 ${S.passed}개가 매번 통과했다. ` +
+      (D.run.mutants.length ? `통과만으로는 유효한지 알 수 없어서, 서버 코드를 일부러 ${D.run.mutants.length}가지로 망가뜨려 기존 테스트와 새 테스트 중 누가 잡는지 확인했다. ` : "")
+    : "아직 테스트로 만들어 돌려 보지 않았다. 예상 결과는 코드를 읽고 짐작한 것이다. ") + "칸을 누르면 그 종류만 보인다.";
+  $("vtiles").innerHTML = TILES.map((k) => `<button type="button" class="fm-vtile" data-fm-v="${k}" aria-pressed="${state.tile === k}"><span class="fm-vd fm-${k}">${names[k][0]}</span><b>${all.filter((x) => keyOf(x[1]) === k).length}</b><span>${names[k][1]}</span></button>`).join("");
+  const order = RAN ? TILES.concat("none") : TILES;
+  const items = all.filter((x) => state.tile === "all" || keyOf(x[1]) === state.tile)
+    .sort((x, y) => order.indexOf(keyOf(x[1])) - order.indexOf(keyOf(y[1])) || RANK[x[1].miss] - RANK[y[1].miss]);
+  $("missList").innerHTML = items.map(([f, d], i) => {
+    const v = d.verdict, done = v && v.cls !== "none";
+    return `<article class="fm-mcard fm-${d.miss}${reduce ? "" : " fm-reveal"}" style="animation-delay:${Math.min(i * 40, 1000)}ms">
+      ${v ? `<span class="fm-vd fm-${v.cls}">${VERDICT[v.cls][0]}</span> ` : ""}<span class="fm-tag">우선순위 ${PRIO[d.miss]}</span><span class="fm-tag">${KIND[d.kind]}</span>
+      <h3>${esc(f.label)}: ${esc(d.label)}</h3>
+      ${done ? `<p><b>돌려 본 결과:</b> ${esc(v.note)}</p>` : `<p><b>예상 결과:</b> ${esc(d.expect)}</p>`}<p class="fm-src">빠졌다고 본 이유: ${esc(d.why)}</p>
+      ${done ? `<details><summary>만든 테스트 (${v.passed}/${v.rounds} 통과)</summary><pre>${esc(v.code)}</pre></details>` : ""}
+      <p class="fm-src">근거 ${srcLink(d.src)}</p></article>`;
+  }).join("") || `<p class="fm-empty">이 종류의 값은 없다.</p>`;
+}
+
+function mutants() {
+  const list = RAN ? D.run.mutants : [];
+  const names = (n) => (n.length ? n.map((x) => `<code>${esc(x)}</code>`).join(", ") : `<span class="fm-empty">없음</span>`);
+  $("mut").innerHTML = `<thead><tr><th>변형</th><th>바꾼 곳</th><th>잡은 기존 테스트</th><th>잡은 새 테스트</th></tr></thead><tbody>` +
+    (list.map((m) => `<tr><td><b>${esc(m.id)}</b> ${esc(m.label)}</td><td>${esc(m.where)}</td><td>${names(m.old)}</td><td>${names(m.new)}</td></tr>`).join("") ||
+      `<tr><td colspan="4" class="fm-empty">서버 코드를 망가뜨려 보는 확인은 하지 않았다.</td></tr>`) + "</tbody>";
+}
+
+function method() {
+  const S = D.summary;
+  const li = (a) => a.map((x) => `<li>${esc(x)}</li>`).join("");
+  const files = D.endpoints.map((e) => link(e.file, 0, e.file.split("/").pop())).join(", ");
+  $("readFacts").innerHTML = `${esc(D.repo)} 커밋 ${esc(D.commit.slice(0, 7))}의 테스트 ${S.tests}개: ${files}`;
+  $("confFacts").textContent = `찾은 값 ${S.conf.static + S.conf.derived + S.conf.name}개 중 코드 리터럴 ${S.conf.static}개, 도우미 해석 ${S.conf.derived}개, 이름으로만 추정 ${S.conf.name}개.`;
+  $("noteRead").innerHTML = li(D.notes.read);
+  $("noteExtraction").innerHTML = li(D.notes.extraction);
+  $("noteDomain").innerHTML = li(D.notes.domain);
+  $("noteRun").innerHTML = RAN ? li(D.notes.run) : `<li class="fm-empty">아직 돌리지 않았다.</li>`;
+  $("noteLimits").innerHTML = li(D.notes.limits);
+  $("foot").textContent = `추출 대상 커밋 ${D.commit.slice(0, 7)} (${D.commitDate}). 데이터 작성 ${D.generatedOn}. 규격 ${D.schemaVersion}.`;
+}
+
+function renderEndpoint() {
+  E = D.endpoints.find((e) => e.id === state.ep);
+  state.shown = false;
+  epButtons(); mapRows(); panel(); dots(); pairOptions(); pairGrid(); gaps();
+  state.shown = true;
+}
+
+function setEndpoint(id) {
+  if (state.ep === id || !D.endpoints.some((e) => e.id === id)) return;
+  Object.assign(state, {ep: id, sel: null, test: null, pair: null});
+  if (options.hash) { try { history.replaceState(null, "", "#api=" + encodeURIComponent(id)); } catch (err) { /* 주소를 못 바꿔도 화면은 바뀐다 */ } }
+  renderEndpoint();
+}
+
+function selectValue(f, d) {
+  const again = state.sel && state.sel.f === f && state.sel.d === d;
+  state.test = null; state.sel = again ? null : {f, d};
+  mapRows(); panel();
+}
+
+function selectTest(i, goMap) {
+  state.test = i;
+  panel();
+  $("dots").querySelectorAll("tr[data-fm-t]").forEach((r) => { r.className = +r.dataset.fmT === i ? "fm-on" : "fm-line"; });
+  if (narrow()) scrollTo($("panel")); else if (goMap) scrollTo(sec("map"));
+}
+
+function activate(ev) {
+  const hit = (q) => ev.target.closest(q);
+  let el;
+  if ((el = hit("[data-fm-jump]"))) { ev.preventDefault(); scrollTo(sec(el.dataset.fmJump)); }
+  else if ((el = hit("[data-fm-ep]"))) setEndpoint(el.dataset.fmEp);
+  else if (hit("[data-fm-back]")) { state.test = null; panel(); }
+  else if ((el = hit("[data-fm-t]"))) selectTest(+el.dataset.fmT, el.tagName === "TR");
+  else if ((el = hit("[data-fm-hits]"))) selectTest(+el.dataset.fmHits.split(",")[0], true);
+  else if ((el = hit("[data-fm-f]"))) selectValue(el.dataset.fmF, el.dataset.fmD);
+  else if ((el = hit("[data-fm-pa]"))) { state.pair = [el.dataset.fmPa, el.dataset.fmPb]; $("pa").value = state.pair[0]; $("pb").value = state.pair[1]; pairGrid(); }
+  else if ((el = hit("[data-fm-v]"))) { state.tile = state.tile === el.dataset.fmV ? "all" : el.dataset.fmV; gaps(); }
+}
+
+function tooltip(ev) {
+  const tip = $("tip"), el = ev.target.closest ? ev.target.closest("[data-fm-tip]") : null;
+  if (!el) { tip.style.opacity = 0; return; }
+  tip.textContent = el.dataset.fmTip;
+  tip.style.left = "0";
+  const r = el.getBoundingClientRect(), box = root.getBoundingClientRect();
+  const left = Math.max(8, Math.min(box.width - tip.offsetWidth - 8, r.left - box.left + r.width / 2 - tip.offsetWidth / 2));
+  const above = r.top - tip.offsetHeight - 8;
+  tip.style.left = left + "px";
+  tip.style.top = (above > 60 ? above : r.bottom + 8) - box.top + "px";
+  tip.style.opacity = 1;
+}
+
+root.addEventListener("click", activate);
+root.addEventListener("keydown", (ev) => { if (ev.key === "Enter" && ev.target.matches("tr[data-fm-t],td[data-fm-hits]")) activate(ev); });
+root.addEventListener("change", (ev) => {
+  const name = ev.target.dataset.el;
+  if (name === "sort") { state.sort = ev.target.value; dots(); }
+  if (name === "pa" || name === "pb") { state.pair = [$("pa").value, $("pb").value]; pairGrid(); }
+});
+root.addEventListener("pointerover", tooltip);
+root.addEventListener("pointerdown", tooltip);
+root.addEventListener("pointerleave", () => { $("tip").style.opacity = 0; });
+if (options.hash) {
+  const fromHash = () => { const m = /^#api=(.+)$/.exec(location.hash); if (m) setEndpoint(decodeURIComponent(m[1])); };
+  addEventListener("hashchange", fromHash);
+  const m = /^#api=(.+)$/.exec(location.hash);
+  if (m && D.endpoints.some((e) => e.id === decodeURIComponent(m[1]))) state.ep = decodeURIComponent(m[1]);
+}
+header(); mutants(); method(); renderEndpoint();
+}
+</script>
+<script>
+mountFactorMap(document.querySelector("[data-fmap]"), JSON.parse(document.getElementById("factor-map-data").textContent), {hash: true});
+</script>
+</body>
+</html>
