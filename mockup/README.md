@@ -12,7 +12,7 @@ test-dashboard 첫 화면을 C 레벨용 시각화로 바꾸는 논의(2026-12-2
 
 | 파일 | 내용 |
 |---|---|
-| `P01` | 새 첫 화면. 점 격자 벽(기본) ↔ 지금 대시보드(main의 `home.html.j2`·`app.css` 이식), 분류 상세 6개(트리맵 + 위험·주의 목록), 과제 페이지(main의 `project.html.j2` 구조). 팩터 역추출 지도(고정 템플릿에 실제 예 order-api와 합성 예시), 팩터 시각화 시안 10가지(order-api). 화면 이동은 `#/list`, `#/cat/<분류>`, `#/proj/<과제>`, `#/factor/<샘플>`, `#/views/<시안>` |
+| `P01` | 새 첫 화면. 점 격자 벽(기본) ↔ 지금 대시보드(main의 `home.html.j2`·`app.css` 이식), 분류 상세 6개(트리맵 + 위험·주의 목록), 과제 페이지(main의 `project.html.j2` 구조). 팩터 역추출 지도(고정 템플릿에 실제 예 order-api와 합성 예시), 팩터 조합 보기(고른 화면, 탭 두 개)와 팩터 시각화 시안 10가지(order-api). 화면 이동은 `#/list`, `#/cat/<분류>`, `#/proj/<과제>`, `#/factor/<샘플>`, `#/factors`, `#/views/<시안>` |
 | `S01`~`S10` | 수백 개 규모의 대담한 안 10가지 (피드백: 1·3 최선호) |
 | `H01`~`H03` | 처음 히트맵을 420개에 적용한 A 그대로, B 요약→펼침, C 밀집 |
 | `V01`~`V02` | 범위가 모호할 때의 3상태(검증 / 검증 미대상 / 미파악) 트리맵과 히트맵 |
@@ -34,7 +34,7 @@ Python 3과 Node만 쓴다(외부 패키지 없음, `vendor/d3-hierarchy.min.js`
 
 ## 팩터 시각화 시안 10가지
 
-`factor-views/`에 있다. 같은 order-api 데이터를 서로 다른 방식으로 그린 비교용 시안이고, 고른 안이 정해지면 템플릿으로 옮길 수 있다. 설명과 확인 방법은 [factor-views/README.md](factor-views/README.md).
+`factor-views/`에 있다. 같은 order-api 데이터를 서로 다른 방식으로 그렸다. 그중 노선도·관문·꽃잎과 직접 조합을 고른 화면(`#/factors`)으로 묶었다. 설명과 확인 방법은 [factor-views/README.md](factor-views/README.md).
 
 ## 구현으로 옮길 때 (제안 문서 요약)
 

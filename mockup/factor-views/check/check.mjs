@@ -40,7 +40,7 @@ async function boot(vw) {
     w.matchMedia = () => ({matches: false, addEventListener() {}, removeEventListener() {}});
   }});
   if (!RUNTIME) w.eval(`class DCLogic {}\n${w.document.querySelector("script[data-dc-script]").textContent}\nconst c = new Component(); c.root = document.querySelector("main.viz"); c.componentDidMount();`);
-  for (let i = 0; i < 100 && !w.document.querySelector("main.viz [data-view=home]"); i++) await wait(50);
+  for (let i = 0; i < 400 && !w.document.querySelector((RUNTIME ? "#dc-root " : "") + "main.viz [data-view=home]"); i++) await wait(50);
   await wait(200);
   return {w, errs, root: [...w.document.querySelectorAll("main.viz")].at(-1)};
 }
@@ -61,6 +61,31 @@ async function checkMoves({w, root}, click, shown) {
   return D;
 }
 
+// 고른 화면: 노선도(기본)·관문·꽃잎과, 늘 둘째 탭에 있는 직접 조합
+async function checkChosen({w, root}, D, click, shown, save) {
+  const $ = s => D.querySelector(s), tabs = () => [...D.querySelectorAll("#nav a")].map(a => a.textContent + (a.hasAttribute("aria-current") ? "*" : "")).join(), kinds = () => [...D.querySelectorAll(".head .seg a")].map(a => a.textContent + (a.hasAttribute("aria-current") ? "*" : "")).join();
+  w.location.hash = "#/"; await wait(60); click(root.querySelector('[data-view=home] [data-go="factors"]')); await wait(60);
+  ok(shown() === "factors" && tabs() === "조합 보기*,직접 조합" && kinds() === "노선도*,관문,꽃잎", `chosen screen opens on 노선도: ${shown()} ${tabs()} ${kinds()}`); save("chosen-line");
+  for (const [n, name] of [[1, "gate"], [2, "petal"]]) {
+    click(D.querySelectorAll(".head .seg a")[n]); await wait(60); ok(shown() === "factors/" + name && tabs() === "조합 보기*,직접 조합", `${name}: ${shown()} ${tabs()}`);
+    click(D.querySelectorAll("#nav a")[1]); await wait(60); ok(shown() === "factors/mix" && tabs() === "조합 보기,직접 조합*" && D.querySelectorAll(".mix select").length > 5, `mix next to ${name}: ${shown()} ${tabs()}`);
+    click(D.querySelectorAll("#nav a")[0]); await wait(60); ok(shown() === "factors/" + name, `first tab returns to ${name}: ${shown()}`);
+  }
+  w.history.back(); await wait(150); ok(shown() === "factors/mix", "back across tabs: " + shown());
+  w.history.back(); await wait(150); ok(shown() === "factors/petal", "back again: " + shown());
+  for (const [api, line] of [[0, 4], [1, 5], [0, 43]]) {
+    w.location.hash = "#/factors/line"; await wait(60); click($(`[data-do="ep:${api}"]`)); while (!$("#cap").textContent.includes(` ${line + 1} / `) && !$("#cap").textContent.includes(`›${line + 1} / `)) click($('[data-do="go:1"]'));
+    const name = src.endpoints[api].tests[line].name; click($('[data-do^="tmix:"]')); await wait(80);
+    ok(shown() === "factors/mix" && $(".cap h2").textContent === "같은 테스트가 있습니다" && $(".cap [data-t]"), `test ${name} carried to mix: ${$(".cap h2")?.textContent}`); if (api === 0 && line === 4) save("chosen-mix");
+    click($(".cap [data-t]")); click($('[data-do^="tline:"]')); await wait(80); ok(shown() === "factors/line" && $("#cap b").textContent, "mix test shown on the line map: " + shown());
+  }
+  w.location.hash = "#/factors/gate"; await wait(60); save("chosen-gate"); click($('[data-v="0|amount|decimal"]')); click($('[data-do^="vmix:"]')); await wait(80);
+  ok(shown() === "factors/mix" && $("#mx-amount").value === "decimal" && $(".cap h2").textContent === "같은 테스트가 없습니다", "missing value carried to mix");
+  click($('[data-do="ep:1"]')); w.location.hash = "#/views/pair"; await wait(60); ok($("h1").textContent.includes(sum(1, "covered") + "개"), "API choice carries to the comparison");
+  click($('[data-do^="pp:20"]')); click($('[data-do="ep:0"]')); w.location.hash = "#/views/mix"; await wait(60); ok($("#mx-amount"), "mix follows the API choice");
+  ok(D.querySelectorAll("#nav a").length === 11 && !$('#sheet:not([hidden]) [data-do^="vmix:"]'), "comparison keeps its own numbers");
+}
+
 function checkText(svgs, at, wide) {
   svgs.forEach(s => {
     const W = +s.getAttribute("width"); ok(W <= wide + 1, `${at} drawing wider than the page: ${W}`);
@@ -79,8 +104,9 @@ for (const vw of WIDTHS) {
   const shown = () => [...root.querySelectorAll("[data-view]")].filter(x => x.style.display !== "none").map(x => x.dataset.view).join();
   const D = await checkMoves(page, click, shown), $$ = (s, r = D) => [...r.querySelectorAll(s)], S = "#stage ";
   const save = n => { if (OUT) fs.writeFileSync(`${OUT}/${n}-${vw}.html`, D.innerHTML); };
+  await checkChosen(page, D, click, shown, save);
   w.location.hash = "#/views"; await wait(40); save("home");
-  const ids = $$(".cards a").map(a => a.dataset.nav);
+  const ids = $$(".cards a").map(a => a.dataset.nav.split("/")[1]);
   for (const id of ids) for (const ep of ["mirror", "sort"].includes(id) ? [0] : [0, 1]) {
     w.location.hash = "#/views/" + id; await wait(25);
     const both = ["mirror", "sort"].includes(id), at = `${id} api${ep} w${vw}`, want = both ? [...keys(0), ...keys(1)] : keys(ep), E = src.endpoints[ep];

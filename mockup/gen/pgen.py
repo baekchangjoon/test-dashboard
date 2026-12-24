@@ -318,7 +318,7 @@ PROJ=f"""<div data-view="proj" style="display: none; flex-direction: column; gap
 <div class="grid g5">{kpis}</div>
 <div class="card"><h3>최근 CI 이력</h3><div class="hist" data-fhist="1" title="왼쪽이 오래된 실행">{hist}</div><p class="sub dim">왼쪽이 오래된 실행입니다. 빨간 칸이 실패입니다.</p><p class="sub dim">파이프라인을 아직 돌리지 않아 테스트별 커버리지·hotspot·TIA 리포트가 없습니다.</p></div>
 </section></div></div></div>
-<p style="margin: 0; font-size: 14px; color: #6b7686">목업에는 '한눈에' 탭만 그렸다. 작은 추세선은 모양만 보여 주는 예시다. 생성 테스트가 있는 과제라면 <a role="link" tabindex="0" data-go="factor/order-api">팩터 역추출 지도(예시)</a>나 <a role="link" tabindex="0" data-go="views">팩터 시각화 10가지</a>로 이어진다.</p>
+<p style="margin: 0; font-size: 14px; color: #6b7686">목업에는 '한눈에' 탭만 그렸다. 작은 추세선은 모양만 보여 주는 예시다. 생성 테스트가 있는 과제라면 <a role="link" tabindex="0" data-go="factor/order-api">팩터 역추출 지도(예시)</a>나 <a role="link" tabindex="0" data-go="factors">팩터 조합 보기</a>로 이어진다.</p>
 </div>"""
 body=f"""<section aria-label="새 첫 화면" style="flex: 1 1 100%; min-width: 0; display: flex; flex-direction: column; gap: 14px">
 {HOME}

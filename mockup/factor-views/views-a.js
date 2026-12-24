@@ -74,7 +74,7 @@ const lines = (E, x0, step, y0, rh, live) => {
   return {web, X, pts, path};
 };
 App.add({
-  id: "line", name: "노선도", best: "테스트 하나가 지나간 값의 조합을 따라가 봅니다.", i: 0,
+  id: "line", name: "노선도", best: "테스트 하나가 지나간 값의 조합을 따라가 봅니다.", i: 1,
   reset() { this.i = App.ep ? 2 : 1; },
   head(E) { const end = E.tests.filter(t => !t.stop).length;
     return [`거의 모든 테스트가 왼쪽 본선을 타다가 한 번만 벗어납니다`, `가로줄이 팩터, 동그라미가 값, 선이 테스트입니다. 왼쪽 끝이 기준값이고, 선이 끊기면 거기서 거절된 요청입니다. ${E.tests.length}개 중 ${end}개가 끝까지 갑니다. 선이 없는 주황 역이 빠진 값입니다.`]; },
@@ -97,7 +97,7 @@ App.add({
     $("#names").innerHTML = E.factors.map((f, j) => { const v = j < p.length ? f.v[t.v[f.id]] : null, ch = v && c.includes(v);
       return T(0, y0 + j * rh + 17, v ? fit(v.label, lw - 8, 14) : "여기까지 안 옴", "s14 " + (ch ? "b" : "t2")) + (v ? `<circle cx="${n1(p[j][0])}" cy="${p[j][1]}" r="${n1(r + 3)}" class="kL" style="stroke-width:3px;pointer-events:none"/>` : ""); }).join("");
     $("#cap").innerHTML = `<div class="tools" style="margin:0 0 10px"><button class="btn" data-do="go:-1" aria-label="이전 테스트">‹</button><button class="btn main" data-do="play:1">${App.timer ? "멈춤" : "차례로 보기"}</button><button class="btn" data-do="go:1" aria-label="다음 테스트">›</button><span>${this.i + 1} / ${E.tests.length}</span></div>
-<b>${esc(t.n)}</b><p>${c.length ? "바꾼 값: " + esc(c.map(v => `${v.f.s} = ${v.label}`).join(", ")) : "모두 기준값"}. 응답은 ${esc(t.out)}.</p>`;
+<b>${esc(t.n)}</b><p>${c.length ? "바꾼 값: " + esc(c.map(v => `${v.f.s} = ${v.label}`).join(", ")) : "모두 기준값"}. 응답은 ${esc(t.out)}.</p>${App.carry(`tmix:${E.i}|${this.i}`, "직접 조합에 넣어 보기").replace("btn main", "btn")}`;
   },
   thumb() { const E = FD[0], L = lines(E, 40, 18, 14, 14, false); return L.web + E.factors.map((f, j) => order(f).map(v => `<circle cx="${L.X[f.id][v.id]}" cy="${14 + j * 14}" r="${st(v) === "u" ? 3.4 : 4}" class="f${st(v)}"/>`).join("")).join(""); }
 });
