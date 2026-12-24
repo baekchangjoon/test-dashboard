@@ -22,7 +22,9 @@ const inP = l => (l || []).filter(x => Period.has(Array.isArray(x) ? x[0] : x.t)
 const KINDS = [["unit", "Unit", "U"], ["api", "API", "A"], ["e2e", "E2E", "E"], ["sonar", "Sonar", "S"]];
 const lastOf = (l, f) => { for (let i = l.length - 1; i >= 0; i--) if (f(l[i])) return l[i]; return null; };
 // 종류 하나의 최신 값. 통과 여부, 건수, 라인, 브랜치는 각각 값이 있는 가장 최근 기록에서 가져온다.
-const pick = (p, k) => { const all = p.res[k] || [], l = inP(all); return {all, l, s: lastOf(l, e => e.s !== null), n: lastOf(l, e => e.n !== null), li: lastOf(l, e => e.l != null), br: lastOf(l, e => e.b != null)}; };
+const pick = (p, k) => { const all = p.res[k] || [], l = inP(all); return {all, l, s: lastOf(l, e => e.s !== null), n: lastOf(l, e => e.n !== null && e.u) || lastOf(l, e => e.n !== null), li: lastOf(l, e => e.l != null && e.cu) || lastOf(l, e => e.l != null), br: lastOf(l, e => e.b != null && e.bu) || lastOf(l, e => e.b != null)}; };
+// 실행 리포트가 없는 결과(문서에만 적힌 값)는 통과나 실패로 세지 않고 doc으로 둔다.
+const kindState = x => { const e = lastOf(x.l, e => e.s !== null && e.u); return e ? (e.s ? "ok" : "bad") : x.l.some(e => e.doc) ? "doc" : x.all.length ? "old" : "no"; };
 const runU = (p, r) => `${GH}${p.n}/actions/runs/${r[3]}`;
 // 워크플로마다 마지막 실행을 본다. BuildFailed는 GitHub이 워크플로 파일을 못 읽었을 때 붙는 임시 이름이라 뺀다.
 const ciBad = p => { const m = {}; inP(p.runs).forEach(r => { if (r[2] < 2 && p.wf[r[1]] !== "BuildFailed") m[r[1]] = r; }); return Object.values(m).filter(r => !r[2]); };
@@ -30,7 +32,7 @@ const STATE = new Map();
 const state = p => { if (STATE.has(p)) return STATE.get(p);
   const ks = {}, any = {};
   KINDS.forEach(([k]) => { if (k === "sonar") { any.sonar = !!p.sonar; ks.sonar = p.sonar && Period.has(p.sonar.t) ? (p.sonar.g ? "ok" : "bad") : p.sonar ? "old" : "no"; }
-    else { const x = pick(p, k), h = x.all.some(e => e.s !== null); any[k] = h; ks[k] = x.s ? (x.s.s ? "ok" : "bad") : h ? "old" : "no"; } });
+    else { const x = pick(p, k), h = x.all.some(e => e.s !== null); any[k] = h; ks[k] = kindState(x); } });
   const runs = inP(p.runs), bad = KINDS.filter(([k]) => ks[k] === "bad").map(k => k[1]), ci = ciBad(p);
   if (ci.length && !["unit", "api", "e2e"].some(k => ks[k] === "bad")) bad.push("CI");
   const okl = KINDS.filter(([k]) => ks[k] === "ok").map(k => k[1]), ran = okl.length || bad.length || runs.some(r => r[2] < 2);
@@ -40,19 +42,20 @@ const state = p => { if (STATE.has(p)) return STATE.get(p);
   const more = bad.length > 1 ? bad.length - 1 : 0, ts = [...runs.map(r => r[0]), ...KINDS.slice(0, 3).flatMap(([k]) => inP(p.res[k]).map(e => e.t)), ...(p.sonar && Period.has(p.sonar.t) ? [p.sonar.t] : [])];
   const o = {st, txt, more, bad, ks, last: ts.length ? Math.max(...ts) : null, runs}; STATE.set(p, o); return o; };
 const RANK = {bad: 0, ok: 1, old: 2, no: 3}, order = l => [...l].sort((a, b) => RANK[state(a).st] - RANK[state(b).st] || state(b).bad.length - state(a).bad.length || (state(b).last || 0) - (state(a).last || 0) || a.n.localeCompare(b.n));
-const WORD = {ok: "통과", bad: "실패", old: "기간 내 실행 없음", no: "기록 없음"};
+const WORD = {ok: "통과", bad: "실패", doc: "문서에만 있음", old: "기간 내 실행 없음", no: "기록 없음"};
 const kmark = (k, s) => `<span class="k ${s}" title="${k[1]} ${WORD[s]}">${k[2]}</span>`;
 const kmarks = p => `<span class="ks" aria-hidden="true">${KINDS.map(k => kmark(k, state(p).ks[k[0]])).join("")}</span>`;
 const badge = s => `<span class="st ${s}">${s === "ok" ? "✓ " : s === "bad" ? "✕ " : ""}${WORD[s]}</span>`;
-const LEG = `<p class="legend"><span><i class="k ok">✓</i>통과</span><span><i class="k bad">✕</i>실패</span><span><i class="k old">–</i>이 기간에 실행 없음</span><span><i class="k no">–</i>기록 없음</span><span>U Unit · A API · E E2E · S Sonar</span></p>`;
-// 숫자는 항상 리포트 링크. 링크가 없으면 없다고 보이게 한다.
-const num = (v, u, tip) => u ? `<a class="num" href="${esc(u)}" target="_blank" rel="noopener"${tip ? ` title="${esc(tip)}"` : ""}>${v}</a>` : `<span class="num">${v}</span> <small>링크 없음</small>`;
+const LEG = `<p class="legend"><span><i class="k ok">✓</i>통과</span><span><i class="k bad">✕</i>실패</span><span><i class="k old">–</i>이 기간에 실행 없음</span><span><i class="k doc">≡</i>문서에만 있음</span><span><i class="k no">–</i>기록 없음</span><span>U Unit · A API · E E2E · S Sonar</span></p>`;
+// 숫자의 링크는 그 값이 나온 실행이나 리포트로만 건다. 없으면 링크 없이 숫자만 두고, 문서는 docs()로 출처라고 적어 보여 준다.
+const num = (v, u, tip) => u ? `<a class="num" href="${esc(u)}" target="_blank" rel="noopener"${tip ? ` title="${esc(tip)}"` : ""}>${v}</a>` : `<span class="num norep" title="실행 리포트가 없는 값이에요">${v}</span>`;
+const docs = l => l.map(([n, u]) => `<a class="srcdoc" href="${esc(u)}" target="_blank" rel="noopener">${esc(n)} ↗</a>`).join(", ");
 const pctOf = (a, b) => !b ? 0 : a === b ? 100 : Math.min(99.9, Math.round(1000 * a / b) / 10), pc = x => `${n1(x)}%`;
 
 /* ---------- 과제 목록: 첫 페이지 아래와 트리맵 아래가 같이 쓴다 ---------- */
 const HEADS = `<div class="row th" aria-hidden="true"><div>과제</div><div>Unit</div><div>API</div><div>E2E</div><div>Sonar</div><div>CI 통과율</div><div class="dt">최근 실행</div></div>`;
 const rowOf = p => { const S = state(p);
-  const kind = k => { const x = pick(p, k), s = S.ks[k]; return s === "no" || s === "old" ? `<div class="v none"><i>${KINDS.find(q => q[0] === k)[1]}</i>${s === "old" ? "실행 없음" : "–"}</div>` : `<div class="v"><i>${KINDS.find(q => q[0] === k)[1]}</i><span class="k ${s}">${s === "ok" ? "✓" : "✕"}</span>${x.n ? num(`${x.n.p}/${x.n.n}`, x.n.u, `${x.n.m === "작업" ? "CI 작업 수" : "테스트 수"}, ${daytime(x.n.t)}`) : ""}</div>`; };
+  const kind = k => { const x = pick(p, k), s = S.ks[k]; return s === "no" || s === "old" ? `<div class="v none"><i>${KINDS.find(q => q[0] === k)[1]}</i>${s === "old" ? "실행 없음" : "–"}</div>` : `<div class="v"><i>${KINDS.find(q => q[0] === k)[1]}</i><span class="k ${s}" title="${WORD[s]}">${s === "ok" ? "✓" : s === "bad" ? "✕" : "≡"}</span>${x.n ? num(`${x.n.p}/${x.n.n}`, x.n.u, `${x.n.m === "작업" ? "CI 작업 수" : "테스트 수"}, ${daytime(x.n.t)}`) : ""}</div>`; };
   const r = S.runs.filter(r => r[2] < 2), ok = r.filter(r => r[2]).length;
   return `<div class="row" data-p="${p.n}"><div class="who"><a href="#p-${p.n}">${esc(p.n)}</a><small title="${esc(p.d)}">${esc(p.d || "설명 없음")}</small></div>${kind("unit")}${kind("api")}${kind("e2e")}<div class="v${S.ks.sonar === "no" || S.ks.sonar === "old" ? " none" : ""}"><i>Sonar</i>${S.ks.sonar === "ok" || S.ks.sonar === "bad" ? `<span class="k ${S.ks.sonar}">${S.ks.sonar === "ok" ? "✓" : "✕"}</span>${num(S.ks.sonar === "ok" ? "통과" : "실패", p.sonar.u, day(p.sonar.t))}` : S.ks.sonar === "old" ? "실행 없음" : "–"}</div><div class="v${r.length ? "" : " none"}"><i>CI 통과율</i>${r.length ? num(pc(pctOf(ok, r.length)), `${GH}${p.n}/actions`, `${r.length}번 중 ${ok}번 통과`) : "–"}</div><div class="dt">${S.last ? md(S.last) : "–"}</div></div>`; };
 const group = (t, l) => { const L = order(l), c = q => L.filter(p => state(p).st === q).length; return `<section class="grp" id="g-${t}" tabindex="-1" aria-label="${esc(TAGN[t])} 과제"><h3>${esc(TAGN[t])}<span>${L.length}개${c("bad") ? ` · 실패 ${c("bad")}` : ""}</span></h3>${HEADS}${L.map(rowOf).join("")}</section>`; };

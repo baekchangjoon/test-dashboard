@@ -128,9 +128,13 @@ def kinds(r):
             e = dict(t=t, s=int(f == 0), p=p, n=n - sk, m="건", u=url, src="JUnit Report 검사")
             keep.append(e)
         res["unit"] = sorted(keep, key=lambda e: e["t"])
-        for e in res["unit"]:
-            b = [q for q in badge if q[0] <= e["t"] + 7200]
-            if b: e.update(l=b[-1][1], b=b[-1][2], cu=f"{G}{r}/blob/{b[-1][3]}/.github/badges/jacoco.svg", bu=f"{G}{r}/blob/{b[-1][3]}/.github/badges/branches.svg")
+        # 커버리지는 배지 파일에만 남아 있다. 배지를 올린 그 실행에만 붙이고, 다른 실행으로 이어 쓰지 않는다.
+        # 실행 화면에는 커버리지 숫자가 나오지 않으므로 숫자에 링크를 걸지 않고 출처만 적는다.
+        for bt, bl, bb, bh in badge:
+            e = min(res["unit"], key=lambda e: abs(e["t"] - bt))
+            if abs(e["t"] - bt) > 900: continue
+            run = next(x for x in json.load(open(f"{W}/runs/{r}.json"))["workflow_runs"] if x["name"] == "CI" and x["event"] == "push" and 0 <= bt - ts(x["created_at"]) < 1200)
+            e.update(l=bl, b=bb, cdoc=[["커버리지 배지 파일", f"{G}{r}/commit/{bh}"], ["배지를 올린 실행", run["html_url"]]])
     return runs, [w[1] for w in wfs], res, sonar_runs
 
 def doc(repo, sha, path, line): return f"{G}{repo}/blob/{sha}/{path}#L{line}"
@@ -158,12 +162,20 @@ def petclinic(res):
     for g in gens:
         c = cov["e2e-" + g["id"]]
         res["e2e"].append(dict(t=t0, s=int(g["failed"] == 0), p=g["passed"], n=g["scenarios"], m="건", l=round(c["line"] * 100, 1), b=round(c["branch"] * 100, 1),
-            u=base + "index.html", cu=base + "coverage/coverage.html", bu=base + "coverage/coverage.html", name=g["id"], src="LLM 생성 시나리오 묶음"))
+            u=f"{base}cucumber/{g['id']}/index.html", cu=base + "coverage/coverage.html", bu=base + "coverage/coverage.html", name=g["id"], src="LLM 생성 시나리오 묶음"))
     ln = lineno(f"{TDR}/{WP}", r"^\| strict 통과 \|")
-    for rid, p, n, nm in (("20261121-201248Z", 73, 80, "det"), ("20261122-140841Z", 91, 98, "det 3-way"), ("20261122-143840Z", 81, 88, "det 2-way")):
-        t = ts(f"{rid[:4]}-{rid[4:6]}-{rid[6:8]}T{rid[9:11]}:{rid[11:13]}:{rid[13:15]}")
-        u = f"{G}test-dashboard/blob/{wp_sha}/{WP}#L{ln}"
-        res["e2e"].append(dict(t=t, s=0, p=p, n=n, m="건", l=31.1, b=37.2, u=u, cu=u, bu=u, name=nm, src="백서 10장 표"))
+    # 결정적 생성(det) 실행. 게시 주소는 요구사항 문서의 "게시 _test/<접두>/", 생성 묶음 이름은 "det `<genId>`", 건수는 백서 표에서 왔다.
+    # 배치는 site-gen/td/site/layout.py의 cucumber/<genId>/index.html, coverage/coverage.html. 첫 실행은 게시 주소가 적혀 있지 않아 문서 값으로 둔다.
+    wp = [["백서 10장 표", f"{G}test-dashboard/blob/{wp_sha}/{WP}#L{ln}"]]
+    for rid, pre, gen, p, n, nm in (("20261121-201248Z-b6f9393-manual-9d5ee1f4", None, None, 73, 80, "det"),
+                                    ("20261122-140841Z-b6f9393-manual-1bf504e6", "det-combined-o3-20261122", "det-405e24da-r1", 91, 98, "det 3-way"),
+                                    ("20261122-143840Z-b6f9393-manual-0f579dc7", "det-combined-20261122b", "det-45f35ad4-r1", 81, 88, "det 2-way")):
+        e = dict(t=ts(f"{rid[:4]}-{rid[4:6]}-{rid[6:8]}T{rid[9:11]}:{rid[11:13]}:{rid[13:15]}"), s=0, p=p, n=n, m="건", l=31.1, b=37.2, name=nm)
+        if pre:
+            rb = f"{REPORT}/_test/{pre}/suts/petclinic/runs/{rid}/"
+            e.update(u=f"{rb}cucumber/{gen}/index.html", cu=rb + "coverage/coverage.html", bu=rb + "coverage/coverage.html", src="test-dashboard 파이프라인")
+        else: e.update(doc=wp, cdoc=wp, src="백서에 적힌 값")
+        res["e2e"].append(e)
 
 # ---------- API ----------
 def outcomes_real():
@@ -211,9 +223,11 @@ for n in names:
         if d["repo"] != n: continue
         rp = d.get("docRepo", n); ln = lineno(f"{C}/{rp}/{d['path']}", d["find"])
         u = f"{G}{rp}/blob/{d['sha']}/{d['path']}#L{ln}"
-        e = dict(t=ts(d["at"]), u=u, src=d["src"], m="건", s=d.get("s", 1), p=d.get("p"), n=d.get("n"))
+        # 문서에 적힌 값이다. 실행 기록이 아니므로 숫자에 링크를 걸지 않고 출처로만 적는다.
+        src = [[d["src"], u]]
+        e = dict(t=ts(d["at"]), src="문서에 적힌 값", m="건", s=d.get("s", 1), p=d.get("p"), n=d.get("n"), doc=src)
         for k in ("l", "b"):
-            if k in d: e[k] = d[k]; e["cu" if k == "l" else "bu"] = u
+            if k in d: e[k] = d[k]; e["cdoc"] = src
         if "q" in d: e["q"] = d["q"]
         res[d["kind"]].append(e)
     for k in res: res[k].sort(key=lambda e: e["t"])
@@ -234,7 +248,7 @@ P["spring-petclinic"]["tia"] = dict(t=ts(pet["startedAt"]), u=REPORT + pet["repo
 last = next(x for x in json.load(open(f"{W}/runs/hotspot-analysis.json"))["workflow_runs"] if x["name"] == "CI" and x["conclusion"] == "success")
 jb = next(j for j in json.load(open(f"{W}/jobs/hotspot-analysis-{last['id']}.json"))["jobs"] if j["name"].startswith("Build"))
 hl = [m.groups() for l in log("hotspot-analysis", jb["id"]) for m in [re.match(r"\s+\d+\. (src/main/java/io/github/\S+) \(composite=([\d.]+), rev=(\d+), loc=(\d+)\)", l)] if m]
-if hl: P["hotspot-analysis"]["hot"] = dict(t=ts(last["created_at"]), u=last["html_url"] + "#artifacts", unit="파일", src="CI 로그의 상위 3개(전체 목록은 산출물)", l=[[os.path.basename(f), float(s), f"{G}hotspot-analysis/blob/{SHA['hotspot-analysis']}/{f}", f"변경 {r}회, {k}줄"] for f, s, r, k in hl])
+if hl: P["hotspot-analysis"]["hot"] = dict(t=ts(last["created_at"]), u=last["html_url"], unit="파일", src="CI 실행 요약과 로그의 상위 3개", l=[[os.path.basename(f), float(s), f"{G}hotspot-analysis/blob/{SHA['hotspot-analysis']}/{f}", f"변경 {r}회, {k}줄"] for f, s, r, k in hl])
 last = next(x for x in json.load(open(f"{W}/runs/test-impact-analysis.json"))["workflow_runs"] if x["name"] == "CI" and x["conclusion"] == "success")
 jb = next(j for j in json.load(open(f"{W}/jobs/test-impact-analysis-{last['id']}.json"))["jobs"] if j["name"] == "Container E2E (pjacoco)")
 tx = "\n".join(log("test-impact-analysis", jb["id"])); a = re.search(r"indexed (\d+) tests", tx); b = re.search(r"영향 테스트 (\d+)개", tx)

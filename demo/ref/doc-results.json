@@ -184,16 +184,5 @@
   "p": 2,
   "n": 2,
   "src": "graphrag-blackbox README"
- },
- {
-  "repo": "kn-estimator",
-  "kind": "unit",
-  "path": "docs/superpowers/2026-08-10-sonar-triage.md",
-  "sha": "a7687d7bfc8409d9af9cb7e61c770bb5081d4741",
-  "at": "2026-08-10T08:43:01Z",
-  "find": "187 passed",
-  "p": 187,
-  "n": 187,
-  "src": "작업 문서"
  }
 ]

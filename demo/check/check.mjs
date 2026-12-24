@@ -24,14 +24,27 @@ t("한눈에 순서", H() === "Unit test|API test|E2E test|Sonar|Hotspot|Test im
 const box = k => $(`[data-kind=${k}]`).textContent.replace(/\s+/g, " ");
 t("API 값", /100%.*35 \/ 35.*35 \/ 0.*41\.5%.*30\.8%/.test(box("api"))); t("E2E 값", /92%.*81 \/ 88.*81 \/ 7.*31\.1%.*37\.2%/.test(box("e2e")));
 t("Sonar New code와 Overall", /New code.*Overall.*Gate.*Bug2.*Vulnerability18.*Code smell69/.test($("#sonar").textContent));
-const naked = () => { const r = d.createTreeWalker($("#tab"), 4), o = []; let x; while (x = r.nextNode()) if (/^\s*[\d,.]+%?( \/ [\d,.]+)?\s*$/.test(x.data) && !x.parentElement.closest("a,.ex,.tia,svg,.src,.mut")) o.push(x.data.trim()); return o; };
-let nk = 0; for (const p of ev("PJ.map(p=>p.n)")) for (const s of ["", "--quality"]) { await go(w, `#p-${p}${s}`); nk += naked().length; } t("결과 숫자는 모두 링크다", nk === 0, `${nk}개 빠짐`);
+const naked = () => { const r = d.createTreeWalker($("#tab"), 4), o = []; let x; while (x = r.nextNode()) if (/^\s*\d[\d,.]*%?( \/ [\d,.]+)?\s*$/.test(x.data) && !x.parentElement.closest("a,.ex,.tia,svg,.src,.mut,.norep")) o.push(x.data.trim()); return o; };
+let nk = 0; for (const p of ev("PJ.map(p=>p.n)")) for (const s of ["", "--quality"]) { await go(w, `#p-${p}${s}`); nk += naked().length; } t("링크가 없는 결과 숫자는 리포트 없음으로 표시된다", nk === 0, `${nk}개 빠짐`);
+
+/* 숫자와 점의 링크가 어디로 가는지: 실행, 작업, 검사, 게시 리포트, Sonar만 된다. 문서와 배지 파일은 출처 표시(.srcdoc)로만 나온다. */
+const G = "https://github\\.com/baekchangjoon/[\\w.-]+/", RP = "https://reports\\.dev-temp-mail\\.com/(_test/[\\w-]+/)?suts/[\\w-]+/runs/[\\w-]+/";
+const KIND = [["작업", G + "actions/runs/\\d+/job/\\d+$"], ["실행", G + "actions/runs/\\d+$"], ["테스트 검사", G + "runs/\\d+$"], ["실행 목록", G + "actions$"],
+  ["게시 리포트", RP + "(index|coverage/coverage|cucumber/[\\w-]+/index|hotspot/hotspots|tia/tia)\\.html$"], ["Sonar", "https://sonar\\.dev-temp-mail\\.com/dashboard\\?id=[\\w-]+$"], ["문서", "\\.(md|svg|txt)(#|$)"], ["소스", "/blob/"]].map(([k, r]) => [k, new RegExp(r)]);
+const kindOf = u => KIND.find(([, r]) => r.test(u))?.[0] || "모름", OKK = new Set(["작업", "실행", "테스트 검사", "실행 목록", "게시 리포트", "Sonar"]);
+{ const tab = {}, wrong = [], lone = [];
+  for (const h of ["#home", "#t-all", ...ev("PJ.flatMap(p=>['','--trend','--quality'].map(s=>'#p-'+p.n+s))")]) { await go(w, h); const nm = h.startsWith("#p-") ? (h.match(/--(\w+)$/)?.[1] || "glance") : "list", c = tab[nm] ??= {};
+    $$("#page a.num, #page a.pt").forEach(a => { const u = a.getAttribute("href"); if (u.startsWith("#")) return; const k = kindOf(u); c[k] = (c[k] || 0) + 1; if (!OKK.has(k) || (k === "실행 목록" && !a.closest(".row"))) wrong.push(`${h} ${a.textContent.trim()} ${u}`); });
+    $$("#tab .norep").forEach(e => { if (!e.closest("section").querySelector(".norepbox .srcdoc")) lone.push(h); }); }
+  t("숫자와 점은 실행이나 리포트로만 간다", !wrong.length, wrong.slice(0, 3).join(" / ")); t("리포트 없는 숫자에는 출처가 있다", !lone.length, [...new Set(lone)].slice(0, 3).join(" ")); console.log("  링크 종류:", JSON.stringify(tab));
+  t("문서에만 있는 결과는 상태에 세지 않는다", ev("PJ.every(p=>['unit','api','e2e'].every(k=>{const s=state(p).ks[k];return !(s==='ok'||s==='bad')||inP(p.res[k]).some(e=>e.u&&e.s!==null)}))"));
+  t("데이터의 결과 링크도 실행이나 리포트뿐이다", ev("PJ.flatMap(p=>[...Object.values(p.res).flat().flatMap(e=>[e.u,e.cu,e.bu]),p.sonar?.u,p.hot?.u,p.tia?.u,...p.sr.map(r=>r[2])]).filter(Boolean)").every(u => OKK.has(kindOf(u)))); }
 
 /* 추이 */
 await go(w, "#p-hotspot-analysis--trend"); t("추이 순서", $$("#tab .ch>header h2").map(h => h.textContent).join("|") === "CI pass rate|Unit test|API test|E2E test|Sonar");
 const pts = $$("#ch-ci a.pt"), rn = ev('byName["hotspot-analysis"].runs.filter(r=>r[2]<2)'); t("CI 점이 실행 수와 같고 그 실행으로 간다", pts.length === rn.length && pts.every((a, i) => a.getAttribute("href").endsWith("/runs/" + rn[i][3])), `${pts.length}`);
 pts[3].dispatchEvent(Object.assign(new w.MouseEvent("pointermove", {bubbles: true, clientX: 50, clientY: 50}), {pointerType: "mouse"})); t("점에 올리면 정보가 나온다", $("#tip").style.opacity === "1" && /통과|실패/.test($("#tip").textContent), $("#tip").textContent);
-t("모든 점에 링크가 있다", $$("#tab .pt").every(a => /^https:\/\//.test(a.getAttribute("href") || "")), `${$$("#tab .pt").length}`);
+{ const l = $$("#tab .pt"), no = l.filter(a => !a.getAttribute("href")); t("링크 없는 점은 리포트가 없다고 적는다", no.length === 24 && no.every(a => /실행 리포트 없음/.test(a.dataset.tip)), `${l.length}개 중 ${no.length}개`); }
 
 /* API 탭과 팩터 화면 */
 await go(w, "#p-spring-petclinic--api"); t("API 보는 방식 셋", $$("[data-apiv]").map(b => b.textContent).join("|") === "주소 나무|넓이 지도|노선도");
