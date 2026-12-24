@@ -154,6 +154,8 @@ class RenderTest(unittest.TestCase):
             data_file.write_text(json.dumps(tiny()), encoding="utf-8")
             with mock.patch.object(factormap, "TEMPLATE_PATH", edited):
                 self.assertEqual(render.main([str(data_file), "-o", str(Path(folder) / "o.html")]), 2)
+                self.assertEqual(render.main([str(data_file), "--check"]), 2)
+                self.assertEqual(render.main([str(data_file), "--check", "--json"]), 2)
             self.assertFalse((Path(folder) / "o.html").exists())
 
     def test_exit_codes(self):

@@ -2,7 +2,7 @@
 """데이터를 검사하고 고정 템플릿에 넣어 팩터 역추출 지도를 만든다.
 
   python3 render.py data.json -o map.html     검사하고 페이지를 만든다
-  python3 render.py data.json --check         검사만 한다
+  python3 render.py data.json --check         데이터와, 템플릿이 그대로인지 검사만 한다
   python3 render.py data.json --check --json  문제를 JSON으로 낸다
   python3 render.py --accept-template         (사람만) 바꾼 템플릿을 승인한다
 
@@ -45,6 +45,11 @@ def main(argv=None):
         print("템플릿을 승인했다. check/의 모양 기준도 함께 확인하고 커밋한다.")
         return 0
     try:
+        factormap.load_template()  # --check도 고친 템플릿을 통과시키지 않는다
+    except factormap.TemplateChanged as exc:
+        print(exc, file=sys.stderr)
+        return 2
+    try:
         data = json.loads(args.data.read_text(encoding="utf-8"))
     except OSError as exc:
         print(f"파일을 읽지 못했다: {exc}", file=sys.stderr)
@@ -62,12 +67,7 @@ def main(argv=None):
         if not args.json:
             print("통과")
         return 0
-    try:
-        page = factormap.render(data)
-    except factormap.TemplateChanged as exc:
-        print(exc, file=sys.stderr)
-        return 2
-    args.output.write_text(page, encoding="utf-8")
+    args.output.write_text(factormap.render(data), encoding="utf-8")
     print(f"만들었다: {args.output}")
     return 0
 

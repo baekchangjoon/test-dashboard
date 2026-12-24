@@ -7,7 +7,7 @@
 | 파일 | 역할 |
 |---|---|
 | `template/factor-map.html` | 고정 템플릿. 데이터 자리는 하나뿐이다 |
-| `template/template.sha256` | 승인된 템플릿의 해시. 다르면 `render.py`가 거절한다 |
+| `template/template.sha256` | 승인된 템플릿의 해시. 다르면 `render.py`가 `--check`에서도 거절한다 |
 | `schema/factor-map.schema.json` | 데이터 규격(JSON Schema). 필드 설명, 허용 값, 최대 글자 수 |
 | `render.py`, `factormap.py` | 검사 → 계산(개수, 조합, 닿지 않음) → 조립 |
 | `samples/order-api.json` | 실제 예: bbtg가 만든 order-api 테스트 |
