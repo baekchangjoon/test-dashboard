@@ -1,0 +1,290 @@
+[
+{
+"name": "test-dashboard",
+"st": "none",
+"why": "CI와 Sonar 기록이 모두 없음",
+"n": 0,
+"ok": 0,
+"sq": null
+},
+{
+"name": "hotspot-analysis",
+"st": "crit",
+"why": "Sonar 품질 게이트 실패",
+"n": 30,
+"ok": 30,
+"sq": {
+"gate": "ERROR",
+"cov": 88.9,
+"bugs": 2,
+"vuln": 0,
+"smells": 191,
+"ncloc": 5376,
+"last": "2026-11-20"
+}
+},
+{
+"name": "test-impact-analysis",
+"st": "crit",
+"why": "Sonar 품질 게이트 실패",
+"n": 30,
+"ok": 27,
+"sq": {
+"gate": "ERROR",
+"cov": 87.7,
+"bugs": 0,
+"vuln": 0,
+"smells": 205,
+"ncloc": 2876,
+"last": "2026-11-20"
+}
+},
+{
+"name": "humanize-sepia",
+"st": "none",
+"why": "CI와 Sonar 기록이 모두 없음",
+"n": 0,
+"ok": 0,
+"sq": null
+},
+{
+"name": "parallel-per-test-coverage",
+"st": "warn",
+"why": "Sonar 취약점 7건",
+"n": 0,
+"ok": 0,
+"sq": {
+"gate": "OK",
+"cov": 6.3,
+"bugs": 22,
+"vuln": 7,
+"smells": 500,
+"ncloc": 9286,
+"last": "2026-06-22"
+}
+},
+{
+"name": "graph-rag-test-generator",
+"st": "crit",
+"why": "Sonar 품질 게이트 실패 · Sonar 취약점 2건",
+"n": 30,
+"ok": 27,
+"sq": {
+"gate": "ERROR",
+"cov": 67.9,
+"bugs": 36,
+"vuln": 2,
+"smells": 912,
+"ncloc": 24766,
+"last": "2026-09-01"
+}
+},
+{
+"name": "kn-estimator",
+"st": "good",
+"why": "",
+"n": 30,
+"ok": 30,
+"sq": {
+"gate": "OK",
+"cov": 91.6,
+"bugs": 0,
+"vuln": 0,
+"smells": 10,
+"ncloc": 2035,
+"last": "2026-08-10"
+}
+},
+{
+"name": "spring-chaos-harness",
+"st": "good",
+"why": "",
+"n": 2,
+"ok": 2,
+"sq": {
+"gate": "OK",
+"cov": null,
+"bugs": 0,
+"vuln": 0,
+"smells": 5,
+"ncloc": null,
+"last": "2026-08-10"
+}
+},
+{
+"name": "CEF-Browser",
+"st": "warn",
+"why": "최근 CI 11회 중 6회 실패",
+"n": 11,
+"ok": 5,
+"sq": {
+"gate": "OK",
+"cov": null,
+"bugs": 0,
+"vuln": 0,
+"smells": 0,
+"ncloc": 12,
+"last": "2026-08-07"
+}
+},
+{
+"name": "MailosaurDemo",
+"st": "crit",
+"why": "Sonar 품질 게이트 실패 · 최신 커밋의 검사 실패: build-and-test",
+"n": 2,
+"ok": 1,
+"sq": {
+"gate": "ERROR",
+"cov": 0.0,
+"bugs": 0,
+"vuln": 0,
+"smells": 9,
+"ncloc": 408,
+"last": "2026-08-07"
+}
+},
+{
+"name": "atlassian-browser-skills",
+"st": "good",
+"why": "",
+"n": 27,
+"ok": 25,
+"sq": {
+"gate": "OK",
+"cov": 0.0,
+"bugs": 0,
+"vuln": 0,
+"smells": 1,
+"ncloc": 213,
+"last": "2026-08-07"
+}
+},
+{
+"name": "ManualTestCoverageMeasurement",
+"st": "warn",
+"why": "Sonar 취약점 5건",
+"n": 1,
+"ok": 1,
+"sq": {
+"gate": "OK",
+"cov": 0.0,
+"bugs": 26,
+"vuln": 5,
+"smells": 158,
+"ncloc": 15056,
+"last": "2026-08-07"
+}
+},
+{
+"name": "CEF-Browser-Playwright",
+"st": "crit",
+"why": "기본 브랜치의 최근 CI 실패",
+"n": 4,
+"ok": 1,
+"sq": {
+"gate": "OK",
+"cov": 0.0,
+"bugs": 1,
+"vuln": 0,
+"smells": 39,
+"ncloc": 856,
+"last": "2026-08-07"
+}
+},
+{
+"name": "baekchangjoon",
+"st": "good",
+"why": "",
+"n": 1,
+"ok": 1,
+"sq": {
+"gate": "OK",
+"cov": null,
+"bugs": 0,
+"vuln": 0,
+"smells": 0,
+"ncloc": null,
+"last": "2026-08-07"
+}
+},
+{
+"name": "mock-oauth2-server-poc",
+"st": "good",
+"why": "",
+"n": 22,
+"ok": 20,
+"sq": {
+"gate": "OK",
+"cov": 0.0,
+"bugs": 1,
+"vuln": 0,
+"smells": 12,
+"ncloc": 250,
+"last": "2026-08-07"
+}
+},
+{
+"name": "sonarqube-ai-agent",
+"st": "warn",
+"why": "Sonar 취약점 8건",
+"n": 17,
+"ok": 17,
+"sq": {
+"gate": "OK",
+"cov": 0.0,
+"bugs": 23,
+"vuln": 8,
+"smells": 98,
+"ncloc": 4706,
+"last": "2026-08-07"
+}
+},
+{
+"name": "token-stats",
+"st": "warn",
+"why": "Sonar 취약점 2건",
+"n": 15,
+"ok": 14,
+"sq": {
+"gate": "OK",
+"cov": 0.0,
+"bugs": 32,
+"vuln": 2,
+"smells": 89,
+"ncloc": 13402,
+"last": "2026-08-07"
+}
+},
+{
+"name": "homebrew-tap",
+"st": "good",
+"why": "",
+"n": 1,
+"ok": 1,
+"sq": {
+"gate": "OK",
+"cov": 0.0,
+"bugs": 0,
+"vuln": 0,
+"smells": 0,
+"ncloc": 31,
+"last": "2026-08-07"
+}
+},
+{
+"name": "spring-petclinic",
+"st": "warn",
+"why": "최근 CI 9회 중 1회 실패 · Sonar 취약점 18건",
+"n": 9,
+"ok": 8,
+"sq": {
+"gate": "OK",
+"cov": 57.1,
+"bugs": 2,
+"vuln": 18,
+"smells": 69,
+"ncloc": 1778,
+"last": "2026-11-20"
+}
+}
+]

@@ -1,0 +1,71 @@
+// node check/check.mjs : 요청 항목별로 눌러 보고, 링크와 숫자가 데이터와 맞는지 본다.
+import {open, go, tick} from "./dom.mjs";
+let bad = 0, n = 0; const t = (name, ok, more = "") => { n++; if (!ok) { bad++; console.log("✕", name, more); } else console.log("✓", name, more); };
+const errs = [], w = await open(1280, "", errs), d = w.document, $ = s => d.querySelector(s), $$ = s => [...d.querySelectorAll(s)], ev = s => w.eval(s);
+const click = async (e, o = {}) => { const k = new w.MouseEvent("click", {bubbles: true, cancelable: true, ...o}); e.dispatchEvent(k); await tick(w); };
+const back = async () => { w.history.back(); await tick(w, 40); };
+const P = ev("PJ.length");
+
+/* 첫 페이지 */
+t("칸이 과제 수만큼 있다", $$(".cell").length === P && P === 34, `${$$(".cell").length}`);
+t("아래 목록도 과제 수만큼 있다", $$("#now .row[data-p]").length === P);
+t("칸마다 결과 글이 있다", $$(".cell b").every(b => /(Unit|API|E2E|Sonar|CI) (실패|통과)|기록 없음|기간 내 실행 없음/.test(b.textContent)));
+await click($('.cat[data-cat="sut-testbeds"] .cells')); t("분류의 빈 곳을 누르면 아래 목록으로 간다", w.__into === "g-sut-testbeds" && $("#g-sut-testbeds").classList.contains("on") && d.activeElement.id === "g-sut-testbeds" && w.location.hash === "");
+await click($('.cell[href="#p-spring-petclinic"] .nm')); t("칸을 누르면 과제 상세로 간다", w.location.hash === "#p-spring-petclinic" && $("h1").textContent === "spring-petclinic");
+await back(); t("뒤로 가면 첫 페이지", $("h1").textContent === "품질 현황");
+t("'크기로 보기'라는 이름이 없다", !/크기로 보기/.test(d.body.textContent)); t("분류마다 트리맵 단추가 있다", $$(".cat header .btn").length === 5 && $$(".cat header .btn").every(b => /트리맵/.test(b.textContent)));
+await click($('.cat[data-cat="quality-tools"] .btn')); t("트리맵으로 간다", w.location.hash === "#t-quality-tools" && $$("#map a").length === ev('PJ.filter(p=>p.tag==="quality-tools").length'));
+t("트리맵 아래에 그 분류 과제가 있다", $$(".row[data-p]").length === $$("#map a").length);
+{ const e = $$("#map a").map(a => [+a.style.left.slice(0, -2), +a.style.top.slice(0, -2), +a.style.width.slice(0, -2), +a.style.height.slice(0, -2)]); t("트리맵 칸이 겹치거나 넘치지 않는다", e.every((a, i) => a[0] >= 0 && a[0] + a[2] <= 1201 && e.every((b, j) => i === j || a[0] + a[2] <= b[0] + .5 || b[0] + b[2] <= a[0] + .5 || a[1] + a[3] <= b[1] + .5 || b[1] + b[3] <= a[1] + .5))); }
+
+/* 한눈에 */
+await go(w, "#p-spring-petclinic"); const H = () => $$("#tab h2").map(h => h.textContent).join("|");
+t("한눈에 순서", H() === "Unit test|API test|E2E test|Sonar|Hotspot|Test impact analysis", H());
+const box = k => $(`[data-kind=${k}]`).textContent.replace(/\s+/g, " ");
+t("API 값", /100%.*35 \/ 35.*35 \/ 0.*41\.5%.*30\.8%/.test(box("api"))); t("E2E 값", /92%.*81 \/ 88.*81 \/ 7.*31\.1%.*37\.2%/.test(box("e2e")));
+t("Sonar New code와 Overall", /New code.*Overall.*Gate.*Bug2.*Vulnerability18.*Code smell69/.test($("#sonar").textContent));
+const naked = () => { const r = d.createTreeWalker($("#tab"), 4), o = []; let x; while (x = r.nextNode()) if (/^\s*[\d,.]+%?( \/ [\d,.]+)?\s*$/.test(x.data) && !x.parentElement.closest("a,.ex,.tia,svg,.src,.mut")) o.push(x.data.trim()); return o; };
+let nk = 0; for (const p of ev("PJ.map(p=>p.n)")) for (const s of ["", "--quality"]) { await go(w, `#p-${p}${s}`); nk += naked().length; } t("결과 숫자는 모두 링크다", nk === 0, `${nk}개 빠짐`);
+
+/* 추이 */
+await go(w, "#p-hotspot-analysis--trend"); t("추이 순서", $$("#tab .ch>header h2").map(h => h.textContent).join("|") === "CI pass rate|Unit test|API test|E2E test|Sonar");
+const pts = $$("#ch-ci a.pt"), rn = ev('byName["hotspot-analysis"].runs.filter(r=>r[2]<2)'); t("CI 점이 실행 수와 같고 그 실행으로 간다", pts.length === rn.length && pts.every((a, i) => a.getAttribute("href").endsWith("/runs/" + rn[i][3])), `${pts.length}`);
+pts[3].dispatchEvent(Object.assign(new w.MouseEvent("pointermove", {bubbles: true, clientX: 50, clientY: 50}), {pointerType: "mouse"})); t("점에 올리면 정보가 나온다", $("#tip").style.opacity === "1" && /통과|실패/.test($("#tip").textContent), $("#tip").textContent);
+t("모든 점에 링크가 있다", $$("#tab .pt").every(a => /^https:\/\//.test(a.getAttribute("href") || "")), `${$$("#tab .pt").length}`);
+
+/* API 탭과 팩터 화면 */
+await go(w, "#p-spring-petclinic--api"); t("API 보는 방식 셋", $$("[data-apiv]").map(b => b.textContent).join("|") === "주소 나무|넓이 지도|노선도");
+for (const v of ["tree", "area", "line"]) { await click($(`[data-apiv=${v}]`)); const l = $$("#apibox svg [data-a]").length; await click($('#apibox svg [data-a="12"]')); t(`${v}: API 17개, 누르면 팩터 화면`, l === 17 && w.location.hash === "#f-spring-petclinic-12", `${l}`); await back(); }
+await go(w, "#f-spring-petclinic-12"); t("조합 보기와 직접 조합 탭", $$(".fv .tabs a").map(a => a.textContent).join("|") === "조합 보기|직접 조합");
+for (const v of ["gate", "petal", "line"]) { await click($(`[data-do="view:${v}"]`)); t(`${v} 화면`, w.location.hash.endsWith(v) && $$("#fbox svg [data-v]").length > 10); }
+await click($('[data-do="go:1"]')); const nm = $("#cap b").textContent; await click($('[data-do^="tmix"]')); t("넣어 보기", w.location.hash.endsWith("-mix") && $("#fbox").textContent.includes("같은 테스트가 있어요") && $("#fbox").textContent.includes(nm), nm);
+await click($("#fbox [data-t]")); t("테스트 창에 코드 링크", /github\.com/.test($("#sheet a").href)); await click($('#sheet [data-do^="tline"]')); t("노선도로 돌아가기", w.location.hash.endsWith("-line") && $("#cap b").textContent === nm);
+{ const v = $$("#fbox svg [data-v]").find(e => /테스트 [1-9]/.test(e.getAttribute("aria-label"))); await click(v); t("값 창의 테스트마다 코드 링크", $$("#sheet dd li").length > 0 && $$("#sheet dd li").every(l => l.querySelector("a"))); }
+await click($$(".fv .tabs a")[1]); await back(); t("탭에서 뒤로 가기", w.location.hash.endsWith("-line"));
+let fok = 0, fall = 0; for (const [p, l] of Object.entries(ev("Object.fromEntries(Object.entries(FACT).map(([k,v])=>[k,v.map(e=>apiIndex(byName[k],e))]))"))) for (const i of l) { fall++; await go(w, `#f-${p}-${i}`); if ($("#fbox svg") && $$("#flist details").length) fok++; } t("팩터가 있는 API는 모두 열린다", fok === fall && fall === 19, `${fok}/${fall}`);
+await go(w, "#f-tainted-spring-diary-0"); t("팩터가 없는 API는 없다고 적는다", /아직 팩터를 뽑지 않은/.test($("#page").textContent)); await click($("#fex")); t("예시는 예시라고 적는다", /예시/.test($("#page").textContent) && !!$("#fbox svg"));
+
+/* 기간 */
+await go(w, "#home"); for (const h of ["#home", "#t-all", "#p-bbtg", "#p-bbtg--trend", "#p-bbtg--api", "#p-bbtg--quality", "#f-bbtg-0"]) { await go(w, h); t(`${h}에 기간과 검색이 있다`, $$("#per [data-per]").length === 4 && !!$("#q") && !!$("#top").contains($("#q"))); }
+await go(w, "#home"); const cnt = () => $$(".totals b").map(b => +b.textContent); const c0 = cnt(); await click($('[data-per="7d"]')); const c7 = cnt(), old = ev("PJ.filter(p=>![...p.runs.map(r=>r[0]),...['unit','api','e2e'].flatMap(k=>p.res[k].map(e=>e.t)),p.sonar?p.sonar.t:0].some(t=>t>=TD.asof-7*86400)).length");
+t("최근 1주일", c7[2] + c7[3] === old && c7.reduce((a, b) => a + b) === 34, `${c0} → ${c7}`); await click($('[data-per="1d"]')); t("최근 1일은 1주일보다 적거나 같다", cnt()[0] + cnt()[1] <= c7[0] + c7[1], `${cnt()}`);
+await go(w, "#p-hotspot-analysis--trend"); t("기간이 다른 페이지에도 이어진다", $$("#ch-ci .pt").length === ev('byName["hotspot-analysis"].runs.filter(r=>r[2]<2&&r[0]>=TD.asof-86400).length'), `${$$("#ch-ci .pt").length}`);
+await click($('[data-per="range"]')); t("날짜 지정 창", !$("#days").hidden); $("#d1").value = "2026-11-20"; $("#d2").value = "2026-11-20"; await click($("#apply")); { const a = Date.parse("2026-11-20T00:00+09:00") / 1000; t("날짜 지정", $$("#ch-ci .pt").length === ev(`byName["hotspot-analysis"].runs.filter(r=>r[2]<2&&r[0]>=${a}&&r[0]<${a + 86400}).length`) && /11월 20일부터/.test($("#when").textContent), `${$$("#ch-ci .pt").length}`); }
+await go(w, "#p-token-stats"); t("기간에 없으면 없다고 적고 전체로 가는 단추", !!$("#tab [data-per=all]")); await click($("#tab [data-per=all]")); t("전체로 돌아온다", ev("Period.k") === "all");
+
+/* 검색 */
+await go(w, "#home"); const type = async s => { $("#q").value = s; $("#q").dispatchEvent(new w.Event("input", {bubbles: true})); await tick(w); };
+await type("petclinic"); t("검색: 과제", !!$('#hits a[href="#p-spring-petclinic"]') && $$(".cell:not(.dim)").length === 1); await type("/api/reservations"); t("검색: API", !!$('#hits a[href^="#f-spring-petclinic-"]')); await type("roomNumber"); t("검색: 팩터", /팩터/.test($("#hits").textContent)); await type("fullCrud"); t("검색: 테스트는 코드로", /github\.com/.test($("#hits a").href)); await type("없는말zzz"); t("검색: 없음", /없어요/.test($("#hits").textContent));
+await type("bbtg"); $("#q").dispatchEvent(new w.KeyboardEvent("keydown", {key: "Enter", bubbles: true})); await tick(w); t("엔터로 첫 결과", /^#p-/.test(w.location.hash), w.location.hash); await type("");
+
+/* 예시 값 */
+await go(w, "#p-token-stats"); t("처음에는 지어낸 값이 없다", !$$("#tab .ex").length); const s0 = ev("JSON.stringify(PJ.map(p=>state(p).txt))"); $("#fill").checked = true; $("#fill").onchange(); await tick(w); t("켜면 빗금과 예시 표시", $$("#tab .ex").length > 5 && $$("#tab .fake").length > 2); t("예시 값에는 링크가 없다", !$$("#tab .ex a, #tab a .ex").length); await go(w, "#home"); t("예시가 첫 페이지 상태를 바꾸지 않는다", s0 === ev("JSON.stringify(PJ.map(p=>state(p).txt))")); ev("Sample.on=false");
+
+/* 링크: 안쪽은 모두 열리고, 바깥은 허용한 주소뿐 */
+const inn = new Set(), out = new Set(); const all = ["#home", "#t-all", ...ev("TD.tags.map(t=>'#t-'+t[0])"), ...ev("PJ.flatMap(p=>['','--trend','--api','--quality'].map(s=>'#p-'+p.n+s))"), ...ev("PJ.flatMap(p=>(p.api?.apis||[]).map((a,i)=>'#f-'+p.n+'-'+i))")];
+for (const h of all) { await go(w, h); $$("#page a[href]").forEach(a => { const x = a.getAttribute("href"); (x.startsWith("#") ? inn : out).add(x); }); $$("#page a[href^=http]").forEach(a => { if (a.getAttribute("target") !== "_blank") t("새 창으로 열기", false, a.outerHTML.slice(0, 80)); }); }
+ev("PJ.flatMap(p=>p.api?.tests||[]).concat(Object.values(FACT).flat().flatMap(e=>e.tests))").forEach(x => x.u && out.add(x.u));
+let ib = []; for (const h of inn) { await go(w, h); if (h !== "#home" && $("h1").textContent === "품질 현황") ib.push(h); } t("안쪽 링크가 모두 열린다", !ib.length, `${inn.size}개 ${ib.slice(0, 3)}`);
+const host = [...new Set([...out].map(u => new URL(u).host))]; t("바깥 링크 주소", host.every(h => ["github.com", "reports.dev-temp-mail.com", "sonar.dev-temp-mail.com"].includes(h)), host.join(", ")); (await import("fs")).writeFileSync("/tmp/links.txt", [...out].join("\n"));
+t("화면 오류 없음", !errs.length, errs.slice(0, 2).join(" "));
+console.log(`${n - bad}/${n} 통과`); process.exit(bad ? 1 : 0);

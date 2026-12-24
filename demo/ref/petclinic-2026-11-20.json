@@ -1,0 +1,531 @@
+{
+"commit": "b6f939355e8790202ddfc71e3f3507252745ed37",
+"startedAt": "2026-11-20T13:10:22Z",
+"totalSec": 515,
+"reportBase": "/suts/petclinic/runs/20261120-131022Z-b6f9393-manual-036c288d/",
+"kpis": {
+"pass": 1.0
+},
+"stages": [
+{
+"id": "S00",
+"label": "준비",
+"sec": 20,
+"note": ""
+},
+{
+"id": "S01",
+"label": "기존 블랙박스 테스트",
+"sec": 18,
+"note": "테스트 35개"
+},
+{
+"id": "S02",
+"label": "bbtg 정적 분석",
+"sec": 4,
+"note": ""
+},
+{
+"id": "S03",
+"label": "jQA 온톨로지",
+"sec": 20,
+"note": ""
+},
+{
+"id": "S04",
+"label": "온톨로지 시각화",
+"sec": 1,
+"note": ""
+},
+{
+"id": "S05",
+"label": "OWL 온톨로지",
+"sec": 0,
+"note": ""
+},
+{
+"id": "S06",
+"label": "BDD 시나리오 생성",
+"sec": 1,
+"note": ""
+},
+{
+"id": "S07",
+"label": "생성 E2E 실행",
+"sec": 259,
+"note": "9묶음 실행"
+},
+{
+"id": "S08",
+"label": "커버리지 집계",
+"sec": 30,
+"note": ""
+},
+{
+"id": "S09",
+"label": "hotspot 분석",
+"sec": 2,
+"note": "상위 10개 산출"
+},
+{
+"id": "S10",
+"label": "변경 영향 분석(TIA)",
+"sec": 132,
+"note": "테스트 134개 색인"
+},
+{
+"id": "S11",
+"label": "SonarQube",
+"sec": 25,
+"note": ""
+},
+{
+"id": "S12",
+"label": "방식 비교",
+"sec": 1,
+"note": ""
+},
+{
+"id": "S13",
+"label": "게시",
+"sec": 0,
+"note": "게시 결과는 별도 기록"
+}
+],
+"gens": [
+{
+"id": "base-c5806ec8-r1",
+"arm": "base",
+"scenarios": 31,
+"passed": 21,
+"failed": 10
+},
+{
+"id": "base-c5806ec8-r2",
+"arm": "base",
+"scenarios": 30,
+"passed": 18,
+"failed": 12
+},
+{
+"id": "base-c5806ec8-r3",
+"arm": "base",
+"scenarios": 28,
+"passed": 16,
+"failed": 12
+},
+{
+"id": "jqa-3e687e21-r1",
+"arm": "jqa",
+"scenarios": 38,
+"passed": 21,
+"failed": 17
+},
+{
+"id": "jqa-3e687e21-r2",
+"arm": "jqa",
+"scenarios": 40,
+"passed": 30,
+"failed": 10
+},
+{
+"id": "jqa-3e687e21-r3",
+"arm": "jqa",
+"scenarios": 39,
+"passed": 22,
+"failed": 17
+},
+{
+"id": "owl-9223890a-r1",
+"arm": "owl",
+"scenarios": 43,
+"passed": 23,
+"failed": 20
+},
+{
+"id": "owl-9223890a-r2",
+"arm": "owl",
+"scenarios": 39,
+"passed": 23,
+"failed": 16
+},
+{
+"id": "owl-9223890a-r3",
+"arm": "owl",
+"scenarios": 41,
+"passed": 24,
+"failed": 17
+}
+],
+"coverage": [
+{
+"name": "blackbox",
+"tc": 35,
+"attributed": 27,
+"line": 0.41515151515151516,
+"branch": 0.308300395256917,
+"aggLine": 0.6090909090909091
+},
+{
+"name": "e2e-base-c5806ec8-r1",
+"tc": 31,
+"attributed": 31,
+"line": 0.1984848484848485,
+"branch": 0.1225296442687747,
+"aggLine": 0.43333333333333335
+},
+{
+"name": "e2e-base-c5806ec8-r2",
+"tc": 30,
+"attributed": 30,
+"line": 0.12424242424242424,
+"branch": 0.05928853754940711,
+"aggLine": 0.3560606060606061
+},
+{
+"name": "e2e-base-c5806ec8-r3",
+"tc": 28,
+"attributed": 28,
+"line": 0.11969696969696969,
+"branch": 0.05138339920948617,
+"aggLine": 0.3575757575757576
+},
+{
+"name": "e2e-jqa-3e687e21-r1",
+"tc": 38,
+"attributed": 38,
+"line": 0.1606060606060606,
+"branch": 0.08695652173913043,
+"aggLine": 0.3924242424242424
+},
+{
+"name": "e2e-jqa-3e687e21-r2",
+"tc": 40,
+"attributed": 40,
+"line": 0.19393939393939394,
+"branch": 0.1225296442687747,
+"aggLine": 0.4303030303030303
+},
+{
+"name": "e2e-jqa-3e687e21-r3",
+"tc": 39,
+"attributed": 39,
+"line": 0.1787878787878788,
+"branch": 0.09090909090909091,
+"aggLine": 0.41515151515151516
+},
+{
+"name": "e2e-owl-9223890a-r1",
+"tc": 43,
+"attributed": 43,
+"line": 0.16666666666666666,
+"branch": 0.08695652173913043,
+"aggLine": 0.3984848484848485
+},
+{
+"name": "e2e-owl-9223890a-r2",
+"tc": 39,
+"attributed": 39,
+"line": 0.18181818181818182,
+"branch": 0.09486166007905138,
+"aggLine": 0.41515151515151516
+},
+{
+"name": "e2e-owl-9223890a-r3",
+"tc": 41,
+"attributed": 41,
+"line": 0.19242424242424241,
+"branch": 0.10276679841897234,
+"aggLine": 0.4166666666666667
+}
+],
+"hotspots": [
+{
+"name": "Owner.getPet",
+"file": "src/main/java/org/springframework/samples/petclinic/owner/Owner.java",
+"method": "getPet",
+"score": 27.345
+},
+{
+"name": "PetController.processUpdateForm",
+"file": "src/main/java/org/springframework/samples/petclinic/owner/PetController.java",
+"method": "processUpdateForm",
+"score": 24.7132
+},
+{
+"name": "ReservationService.create",
+"file": "src/main/java/org/springframework/samples/petclinic/boarding/ReservationService.java",
+"method": "create",
+"score": 16.2977
+},
+{
+"name": "ReservationService.update",
+"file": "src/main/java/org/springframework/samples/petclinic/boarding/ReservationService.java",
+"method": "update",
+"score": 12.482
+},
+{
+"name": "OwnerController.processFindForm",
+"file": "src/main/java/org/springframework/samples/petclinic/owner/OwnerController.java",
+"method": "processFindForm",
+"score": 10.5914
+},
+{
+"name": "PetTypeFormatter.parse",
+"file": "src/main/java/org/springframework/samples/petclinic/owner/PetTypeFormatter.java",
+"method": "parse",
+"score": 10.5914
+},
+{
+"name": "OwnerController.processUpdateOwnerForm",
+"file": "src/main/java/org/springframework/samples/petclinic/owner/OwnerController.java",
+"method": "processUpdateOwnerForm",
+"score": 7.0609
+},
+{
+"name": "ReservationRestController.update",
+"file": "src/main/java/org/springframework/samples/petclinic/boarding/ReservationRestController.java",
+"method": "update",
+"score": 4.2697
+},
+{
+"name": "NamedEntity.toString",
+"file": "src/main/java/org/springframework/samples/petclinic/model/NamedEntity.java",
+"method": "toString",
+"score": 3.5305
+},
+{
+"name": "PetController.updatePetDetails",
+"file": "src/main/java/org/springframework/samples/petclinic/owner/PetController.java",
+"method": "updatePetDetails",
+"score": 3.5305
+}
+],
+"tia": {
+"selected": 68,
+"indexedTests": 134,
+"deterministic": 0,
+"conservative": 68,
+"allSelectedConservative": true
+},
+"sonar": {
+"vuln": 18,
+"bugs": 2,
+"smells": 69,
+"cov": "57.1",
+"ncloc": 1778,
+"total": 89,
+"url": "https://sonar.dev-temp-mail.com/dashboard?id=spring-petclinic-td",
+"matrix": {
+"CODE_SMELL/CRITICAL": 12,
+"CODE_SMELL/MINOR": 27,
+"CODE_SMELL/MAJOR": 23,
+"BUG/MINOR": 1,
+"VULNERABILITY/CRITICAL": 14,
+"VULNERABILITY/MAJOR": 2,
+"BUG/MAJOR": 1,
+"VULNERABILITY/BLOCKER": 2,
+"CODE_SMELL/INFO": 4,
+"CODE_SMELL/BLOCKER": 3
+},
+"vulnBlocker": 2,
+"vulnCritical": 14,
+"vulnMajor": 2
+},
+"compare": {
+"generation": "불성립",
+"effect": "차이 불명확",
+"thresholds": {
+"compile": ">= 0.90",
+"undefined": "<= 0.10",
+"passed": ">= 0.70",
+"endpoint": ">= 0.80"
+},
+"arms": [
+{
+"arm": "base",
+"scenarios": 29.666666666666668,
+"compile": 1.0,
+"passed": 0.6162826420890937,
+"endpoint": 0.4901960784313726,
+"line": 0.14747474747474745,
+"tokens": 59347.666666666664,
+"seconds": 199.08833333333334
+},
+{
+"arm": "jqa",
+"scenarios": 39.0,
+"compile": 1.0,
+"passed": 0.6222447143499775,
+"endpoint": 0.6862745098039217,
+"line": 0.17777777777777778,
+"tokens": 81911.33333333333,
+"seconds": 204.601
+},
+{
+"arm": "owl",
+"scenarios": 41.0,
+"compile": 1.0,
+"passed": 0.5699977214441195,
+"endpoint": 0.6862745098039217,
+"line": 0.1803030303030303,
+"tokens": 83122.0,
+"seconds": 256.2606666666667
+}
+]
+},
+"runs": [
+{
+"id": "20261120-131022Z-b6f9393-manual-036c288d",
+"at": "2026-11-20T13:10:22Z",
+"pass": 1.0,
+"line": 0.41515151515151516,
+"gate": "OK",
+"stages": [
+1,
+1,
+1,
+1,
+1,
+1,
+1,
+1,
+1,
+1,
+1,
+1,
+1,
+1
+]
+},
+{
+"id": "20261120-125628Z-b6f9393-manual-c5748158",
+"at": "2026-11-20T12:56:28Z",
+"pass": 1.0,
+"line": 0.41515151515151516,
+"gate": "OK",
+"stages": [
+1,
+1,
+1,
+1,
+1,
+1,
+1,
+1,
+1,
+1,
+1,
+1,
+1,
+1
+]
+},
+{
+"id": "20261120-103242Z-b6f9393-manual-799115cf",
+"at": "2026-11-20T10:32:42Z",
+"pass": null,
+"line": 0.41515151515151516,
+"gate": "OK",
+"stages": [
+1,
+1,
+1,
+1,
+1,
+1,
+1,
+1,
+1,
+1,
+1,
+1,
+1,
+1
+]
+},
+{
+"id": "20261120-101905Z-b6f9393-manual-ebeb4107",
+"at": "2026-11-20T10:19:06Z",
+"pass": null,
+"line": 0.41515151515151516,
+"gate": "OK",
+"stages": [
+1,
+1,
+1,
+1,
+1,
+1,
+1,
+1,
+1,
+1,
+1,
+1,
+1,
+1
+]
+},
+{
+"id": "20261118-211430Z-b6f9393-manual-90d073dd",
+"at": "2026-11-18T21:14:30Z",
+"pass": null,
+"line": 0.41515151515151516,
+"gate": "OK",
+"stages": [
+1,
+1,
+0,
+0,
+0,
+0,
+0,
+0,
+1,
+1,
+0,
+1,
+0,
+1
+]
+}
+],
+"reports": [
+[
+"커버리지",
+"coverage/coverage.html",
+"테스트별로 지키는 코드"
+],
+[
+"hotspot",
+"hotspot/hotspots.html",
+"먼저 손볼 코드"
+],
+[
+"변경 영향(TIA)",
+"tia/tia.html",
+"변경에 영향받는 테스트"
+],
+[
+"Sonar 품질 결과",
+"sonar/sonar.html",
+"정적 분석 이슈"
+],
+[
+"방식 비교",
+"compare/compare.html",
+"생성 방식 판정"
+],
+[
+"jQA 온톨로지",
+"ontology/jqa.html",
+"코드 구조 그래프"
+],
+[
+"OWL 온톨로지",
+"ontology/owl.html",
+"도메인 지식 그래프"
+]
+]
+}
