@@ -36,6 +36,14 @@ Python 3과 Node만 쓴다(외부 패키지 없음, `vendor/d3-hierarchy.min.js`
 
 `factor-views/`에 있다. 같은 order-api 데이터를 서로 다른 방식으로 그렸다. 그중 노선도·관문·꽃잎과 직접 조합을 고른 화면(`#/factors`)으로 묶었다. 설명과 확인 방법은 [factor-views/README.md](factor-views/README.md).
 
+## API 커버리지 시각화 시안 10가지
+
+`api-coverage-views/`에 있다(2026-12-24). 과제의 전체 API와 테스트가 확인한 응답 비율을 열 가지로 그렸다. `site/index.html`을 브라우저로 열면 바로 보인다. 위 공개 링크의 목업 화면에는 넣지 않았다. 설명과 확인 방법은 [api-coverage-views/README.md](api-coverage-views/README.md).
+
+## 다음 단계
+
+이 폴더는 2026-12-24까지 만든 목업을 모두 모아 둔 보관본이다. 이 목업들을 한 흐름으로 묶은 데모는 브랜치 `demo/dashboard-v1`의 `demo/`에 있다.
+
 ## 구현으로 옮길 때 (제안 문서 요약)
 
 - 1단계: 점 격자 벽 첫 화면, 지금 첫 화면으로 전환(페이지 두 개 `index.html`/`list.html`, JS 없이도 읽힘), 칸 → `projects/<이름>/index.html`, 글자 크기. 새 CSS는 `static/v3`.
