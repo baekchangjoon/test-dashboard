@@ -13,7 +13,7 @@ REPORT = "https://reports.dev-temp-mail.com"
 SONAR = "https://sonar.dev-temp-mail.com/dashboard?id="
 ts = lambda s: calendar.timegm(time.strptime(s[:19], "%Y-%m-%dT%H:%M:%S"))
 day = lambda s, h=3: ts(s + "T%02d:00:00" % h)   # 날짜만 있는 기록은 그날 정오(KST)로 둔다
-ASOF = ts("2026-12-27T13:40:45")
+ASOF = ts("2026-12-27T15:10:45")
 
 TAGS = [("quality-tools", "품질 도구"), ("test-suites", "테스트 스위트"), ("sut-testbeds", "테스트 대상·샘플"), ("ai-devtools", "AI·개발 생산성"), ("infra-misc", "인프라·개인·기타")]
 assign = json.load(open(REF + "/tags.json"))["assign"]
@@ -95,6 +95,17 @@ def api_report(r, x, j, e):
     if q["line"] is not None: e.update(l=q["line"], cu=x["html_url"])
     if q["branch"] is not None: e.update(b=q["branch"], bu=x["html_url"])
 
+# Pages에 올라간 Allure 리포트(tainted-spring-blackbox-tests의 pages-reports.yml). 아직 사이트가 없으면 빈 채로 둔다.
+PAGES = json.load(open(f"{W}/pages.json")) if os.path.exists(f"{W}/pages.json") else {"base": "", "reports": []}
+ALLURE = {(q["repo"], q["kind"], q["run"]): q for q in PAGES["reports"]}
+def link_report(r, k, e):
+    """그 실행의 Allure 리포트가 있으면 통과 수와 링크를 리포트에 맞춘다. 작업 수로만 알던 결과는 테스트 건수가 된다."""
+    q = ALLURE.get((r, k, e.pop("rid", None)))
+    if not q: return
+    n = q["total"] - q["skipped"]
+    if e["m"] == "건" and (e["p"], e["n"]) != (q["passed"], n): print(f"건수가 다름: {r} {k} {q['run']} 데모 {e['p']}/{e['n']} 리포트 {q['passed']}/{n}")
+    e.update(p=q["passed"], n=n, m="건", s=int(bool(e["s"]) and not q["failed"]), u=f"{PAGES['base']}{r}/{k}/{q['run']}.html", src="Allure 리포트")
+
 def kinds(r):
     """실행 하나에서 종류별 결과를 만든다."""
     runs, res, sonar_runs = [], {"unit": [], "api": [], "e2e": []}, []
@@ -119,7 +130,7 @@ def kinds(r):
             if k and j["name"] != "JUnit Report": by.setdefault(k, []).append(j)
         for k, js in by.items():
             ok = [j for j in js if j["conclusion"] in GOOD]
-            e = dict(t=t, s=int(len(ok) == len(js)), p=len(ok), n=len(js), m="작업", u=url)
+            e = dict(t=t, s=int(len(ok) == len(js)), p=len(ok), n=len(js), m="작업", u=url, rid=x["id"])
             if len(js) == 1: e["u"] = js[0]["html_url"]
             bad = [j["name"] for j in js if j["conclusion"] in BAD]
             if bad: e["why"] = ", ".join(bad)
@@ -146,6 +157,8 @@ def kinds(r):
             if not near or not e["s"]: keep.append(e)
         for t, (n, p, sk, f), url, con in J:
             e = dict(t=t, s=int(f == 0), p=p, n=n - sk, m="건", u=url, src="JUnit Report 검사")
+            ci = [x for x in json.load(open(f"{W}/runs/{r}.json"))["workflow_runs"] if x["name"] == "CI" and 0 <= t - ts(x["created_at"]) < 7200]
+            if ci: e["rid"] = max(ci, key=lambda x: x["created_at"])["id"]
             keep.append(e)
         res["unit"] = sorted(keep, key=lambda e: e["t"])
         # 커버리지는 배지 파일에만 남아 있다. 배지를 올린 그 실행에만 붙이고, 다른 실행으로 이어 쓰지 않는다.
@@ -156,6 +169,8 @@ def kinds(r):
             if abs(e["t"] - bt) > 900: continue
             run = next(x for x in json.load(open(f"{W}/runs/{r}.json"))["workflow_runs"] if x["name"] == "CI" and x["event"] == "push" and 0 <= bt - ts(x["created_at"]) < 1200)
             e.update(l=bl, ln="Instruction", b=bb, cdoc=[["커버리지 배지 파일", f"{G}{r}/commit/{bh}"], ["배지를 올린 실행", run["html_url"]]])
+    for k, L in res.items():
+        for e in L: link_report(r, k, e)
     return runs, [w[1] for w in wfs], res, sonar_runs
 
 def sonar_pr(r):

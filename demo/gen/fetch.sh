@@ -26,3 +26,6 @@ sonar() { gh api "repos/baekchangjoon/$1/pulls?state=all&per_page=100" -q '.[]|[
 export -f sonar; mkdir -p pr; jq -r '.items[].name' sr.json | xargs -P8 -L1 bash -c 'sonar "$@"' _
 # 생성 API 테스트의 건수와 커버리지(API_REPORT 한 줄)
 for f in jobs/tainted-spring-*.json; do r=$(basename $f .json); r=${r%-*}; jq -r --arg r $r '.jobs[]|select(.name=="api / API test" and (.conclusion=="success" or .conclusion=="failure"))|"\($r) \(.id)"' $f; done | xargs -r -P8 -L1 bash -c 'log "$@"' _
+# Pages에 올라간 Allure 리포트 목록(통과 수와 주소)
+S=https://$O.github.io/tainted-spring-blackbox-tests/
+curl -fsSL "${S}reports.json" | jq --arg b "$S" '{base:$b,reports:.}' > pages.json
