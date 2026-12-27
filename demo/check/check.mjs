@@ -31,6 +31,14 @@ let nk = 0; for (const p of ev("PJ.map(p=>p.n)")) for (const s of ["", "--qualit
 { const rows = async h => { await go(w, h); return $("#tab").textContent.replace(/\s+/g, " "); }, a = await rows("#p-hotspot-analysis"), b = await rows("#p-hotspot-analysis--trend"), q = await rows("#p-hotspot-analysis--quality"), y = await rows("#p-spring-petclinic");
   t("Instruction 커버리지를 Line으로 적지 않는다", /Line coverage ?기록 없음/.test(a) && /Instruction coverage ?93\.6%/.test(a) && /Instruction 93\.6%/.test(b) && !/Line \d/.test(b) && /Instruction ?93\.6%/.test(q) && /Line coverage ?\d/.test(y) && !/Instruction/.test(y)); }
 
+/* tainted-spring 서비스 8개: main의 CI가 남긴 생성 API 테스트 결과 */
+{ const S = ev("PJ.filter(p=>p.res.api.some(e=>e.set==='gen'&&e.u)).map(p=>p.n)"), wrong = []; let sum = 0;
+  for (const n of S) { const e = ev(`byName["${n}"].res.api.filter(e=>e.u).at(-1)`); sum += e.p; await go(w, "#p-" + n); const b = $("[data-kind=api]"), x = b.textContent.replace(/\s+/g, " "), U = [...b.querySelectorAll("a.num")].map(a => a.getAttribute("href"));
+    if (!x.includes(`${e.p} / ${e.n}`) || !x.includes(`${e.l}%`) || b.querySelector(".norep,.norepbox") || !U.length || !U.every(u => new RegExp(`/${n}/(runs|actions/runs)/\\d+$`).test(u)) || (e.q && !/격리\(실행 안 함\)/.test(x))) wrong.push(n);
+    await go(w, `#p-${n}--trend`); const c = $("#ch-api"); if (c.querySelector("path.l2")?.getAttribute("d").includes("L") || !/서로 다른 테스트라/.test(c.textContent) || ![...c.querySelectorAll("a.pt")].length) wrong.push(n + " 추이"); }
+  t("서비스 8개의 API 테스트 숫자가 실제 실행으로 간다", S.length === 8 && sum === 56 && !wrong.length, `${S.length}개, 테스트 ${sum}개 ${wrong.join(", ")}`);
+  t("첫 페이지에서도 API 통과로 센다", ev("PJ.filter(p=>p.n.startsWith('tainted-spring-')&&state(p).ks.api==='ok').length") === 8); }
+
 /* 숫자와 점의 링크가 어디로 가는지: 실행, 작업, 검사, 게시 리포트, Sonar만 된다. 문서와 배지 파일은 출처 표시(.srcdoc)로만 나온다. */
 const G = "https://github\\.com/baekchangjoon/[\\w.-]+/", RP = "https://reports\\.dev-temp-mail\\.com/(_test/[\\w-]+/)?suts/[\\w-]+/runs/[\\w-]+/";
 const KIND = [["작업", G + "actions/runs/\\d+/job/\\d+$"], ["실행", G + "actions/runs/\\d+$"], ["테스트 검사", G + "runs/\\d+$"], ["실행 목록", G + "actions$"],

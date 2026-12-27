@@ -12,7 +12,7 @@ for r in $(jq -r '.items[].name' sr.json); do
   jq -s '{workflow_runs:([.[].workflow_runs[]]|unique_by(.id)|sort_by(.created_at)|reverse)}' runs/$r.pages > runs/$r.json; rm runs/$r.pages
 done; rm -f page.json
 job() { f=jobs/$1-$2.json; [ -s $f ] || gh api "repos/baekchangjoon/$1/actions/runs/$2/jobs?per_page=100" > $f || rm -f $f; }
-chk() { f=chk/$1-$2.json; [ -s $f ] || gh api "repos/baekchangjoon/$1/commits/$2/check-runs?filter=all&per_page=100" > $f || rm -f $f; }
+chk() { f=chk/$1-$2.json; gh api "repos/baekchangjoon/$1/commits/$2/check-runs?filter=all&per_page=100" > $f || rm -f $f; }
 log() { f=logs/$1-$2.log; [ -s $f ] || gh api "repos/baekchangjoon/$1/actions/jobs/$2/logs" > $f 2>/dev/null || rm -f $f; }
 export -f job chk log
 for f in runs/*.json; do r=$(basename $f .json); jq -r --arg r $r '.workflow_runs[]|"\($r) \(.id)"' $f; done | xargs -P8 -L1 bash -c 'job "$@"' _
@@ -21,3 +21,5 @@ for f in chk/*.json; do jq -r --arg f $(basename $f .json) '.check_runs[]|select
 for r in quality-skills spring-chaos-harness test-impact-analysis hotspot-analysis; do
   for f in jobs/$r-*.json; do jq -r --arg r $r '.jobs[]|select((.conclusion=="success" or .conclusion=="failure") and .name!="JUnit Report" and .started_at > (now-88*86400|todate))|"\($r) \(.id)"' $f; done
 done | xargs -P8 -L1 bash -c 'log "$@"' _
+# 생성 API 테스트의 건수와 커버리지(API_REPORT 한 줄)
+for f in jobs/tainted-spring-*.json; do r=$(basename $f .json); r=${r%-*}; jq -r --arg r $r '.jobs[]|select(.name=="api / API test" and (.conclusion=="success" or .conclusion=="failure"))|"\($r) \(.id)"' $f; done | xargs -r -P8 -L1 bash -c 'log "$@"' _

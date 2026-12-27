@@ -13,7 +13,7 @@ REPORT = "https://reports.dev-temp-mail.com"
 SONAR = "https://sonar.dev-temp-mail.com/dashboard?id="
 ts = lambda s: calendar.timegm(time.strptime(s[:19], "%Y-%m-%dT%H:%M:%S"))
 day = lambda s, h=3: ts(s + "T%02d:00:00" % h)   # 날짜만 있는 기록은 그날 정오(KST)로 둔다
-ASOF = ts("2026-12-24T08:20:00")
+ASOF = ts("2026-12-27T12:34:00")
 
 TAGS = [("quality-tools", "품질 도구"), ("test-suites", "테스트 스위트"), ("sut-testbeds", "테스트 대상·샘플"), ("ai-devtools", "AI·개발 생산성"), ("infra-misc", "인프라·개인·기타")]
 assign = json.load(open(REF + "/tags.json"))["assign"]
@@ -39,7 +39,7 @@ KIND = {
  "token-stats": [("unit", r"^pytest$")],
 }
 for s in "analytics auth-user bff-gateway community counseling diary mindgraph notification".split():
-    KIND["tainted-spring-" + s] = [("unit", r"^build$")]
+    KIND["tainted-spring-" + s] = [("unit", r"^build$"), ("api", r"^api / API test$")]
 SKIP_WF = {("kn-estimator", "docker"), ("spring-petclinic", "SonarQube")}
 E2E_CLASS = r"^(DbFault|ServiceResource|CtkExperiment|ServicePrecondition|ResourceInjector|ResourceLimit|ServiceInjector|HarnessSelf|CtkContainersSelf|InstanceFaultsSelf|SqlFaultsSelf|HelperSweepSelf|InjectorExtensionSelf|SelfTestEnum)"
 GOOD, BAD = {"success", "neutral"}, {"failure", "timed_out", "startup_failure"}
@@ -52,11 +52,12 @@ def log(r, j):
 def git(repo, *a):
     return subprocess.run(["git", "-C", f"{C}/{repo}", *a], capture_output=True, text=True).stdout
 
-junit = {}
+junit, apichk = {}, {}
 for l in open(W + "/outs.tsv"):
     key, name, con, t, title, url = l.rstrip("\n").split("\t")
     m = re.match(r"(\d+) tests run, (\d+) passed, (\d+) skipped, (\d+) failed", title)
-    if m: junit.setdefault(key.rsplit("-", 1)[0], []).append((ts(t), [int(x) for x in m.groups()], url, con))
+    if m and name == "JUnit Report": junit.setdefault(key.rsplit("-", 1)[0], []).append((ts(t), [int(x) for x in m.groups()], url, con))
+    if m and name == "API test report": apichk.setdefault(key, []).append((ts(t), int(m[1]), int(m[2]), url))
 
 badge = []
 for l in git("hotspot-analysis", "log", "--format=%H %cI", "badges").split("\n"):
@@ -75,6 +76,23 @@ def loc(repo):
             try: n += sum(1 for l in open(f"{C}/{repo}/{f}", errors="ignore") if l.strip())
             except OSError: pass
     return n
+
+def api_report(r, x, j, e):
+    """공통 워크플로(tainted-spring-blackbox-tests의 api-report.yml)가 로그에 남긴 API_REPORT 한 줄로 작업 수 대신 테스트 건수와 커버리지를 넣는다."""
+    q = [json.loads(l[len("API_REPORT "):]) for l in log(r, j["id"]) if l.startswith("API_REPORT {")]
+    e.update(set="gen", name="생성 테스트")
+    if not q or not q[-1]["total"]: return   # 테스트 전에 멈춘 실행은 작업 실패로 둔다
+    q = q[-1]; n = q["total"] - q["skipped"]
+    e.update(p=q["passed"], n=n, m="건", u=x["html_url"], src="CI 실행")
+    # 건수는 그 실행의 API test report 검사로, 커버리지는 숫자가 적힌 실행 요약으로 건다
+    a, b = ts(j["started_at"]), ts(j["completed_at"])
+    chk = [c for c in apichk.get(f"{r}-{x['head_sha']}", []) if a <= c[0] <= b + 60]
+    if chk:
+        if (chk[-1][1], chk[-1][2]) != (q["total"], q["passed"]): raise SystemExit(f"{r} {x['id']}: 로그와 검사의 건수가 다름")
+        e["u"] = chk[-1][3]
+    if q["quarantined"]: e["q"] = q["quarantined"]
+    if q["line"] is not None: e.update(l=q["line"], cu=x["html_url"])
+    if q["branch"] is not None: e.update(b=q["branch"], bu=x["html_url"])
 
 def kinds(r):
     """실행 하나에서 종류별 결과를 만든다."""
@@ -104,6 +122,7 @@ def kinds(r):
             if len(js) == 1: e["u"] = js[0]["html_url"]
             bad = [j["name"] for j in js if j["conclusion"] in BAD]
             if bad: e["why"] = ", ".join(bad)
+            if k == "api" and r.startswith("tainted-spring-"): api_report(r, x, js[0], e)
             if r == "quality-skills":
                 cnt = [int(m[1]) for j in js if j["name"] in ("selftest", "loadtest") for l in log(r, j["id"]) for m in [re.match(r"Ran (\d+) tests? in", l)] if m]
                 if cnt and not bad: e.update(p=sum(cnt), n=sum(cnt), m="건", src="실행 로그의 'Ran N tests' 합계")
@@ -229,7 +248,8 @@ for n in names:
         e = dict(t=ts(d["at"]), src="문서에 적힌 값", m="건", s=d.get("s", 1), p=d.get("p"), n=d.get("n"), doc=src)
         for k in ("l", "b"):
             if k in d: e[k] = d[k]; e["cdoc"] = src
-        if "q" in d: e["q"] = d["q"]
+        if "q" in d: e["q"] = d["q"]; e["n"] -= d["q"]   # 격리한 테스트는 돌리지 않았으므로 전체에서 빼고 따로 적는다
+        if n.startswith("tainted-spring-") and d["kind"] == "api": e.update(set="hand" if "docRepo" in d else "gen", name="사람이 쓴 전체 흐름 테스트" if "docRepo" in d else "생성 테스트")
         res[d["kind"]].append(e)
     for k in res: res[k].sort(key=lambda e: e["t"])
     q = (snap.get(n) or {}).get("sq"); so = None
