@@ -38,7 +38,7 @@ baekchangjoon 공개 저장소 34개의 테스트 결과를 피라미드 구조�
 | 과제 | 값 | 까닭 |
 |---|---|---|
 | tainted-spring-* 서비스 8개 | API test 건수와 라인 커버리지 | 로컬에서 돌린 결과가 README에만 적혀 있다. CI는 이 테스트를 돌리지 않고, 결과 파일도 저장소에 없다 |
-| hotspot-analysis | Unit 라인·브랜치 커버리지 | CI가 계산하지만 배지 파일에만 남긴다. 실행 화면, 로그, 산출물에는 숫자가 없다. 배지를 올린 실행 12개에만 값을 붙였다 |
+| hotspot-analysis | Unit Instruction·Branch 커버리지 | 배지 도구가 Line 대신 Instruction을 재서 Line 값은 없다. CI가 계산하지만 배지 파일에만 남긴다. 실행 화면, 로그, 산출물에는 숫자가 없다. 배지를 올린 실행 12개에만 값을 붙였다 |
 | spring-petclinic | 2026-11-21의 E2E 73/80 | 실행 번호는 백서에 있지만 게시 주소가 적혀 있지 않다 |
 
 ## 다시 만들기

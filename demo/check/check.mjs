@@ -27,6 +27,10 @@ t("Sonar New code와 Overall", /New code.*Overall.*Gate.*Bug2.*Vulnerability18.*
 const naked = () => { const r = d.createTreeWalker($("#tab"), 4), o = []; let x; while (x = r.nextNode()) if (/^\s*\d[\d,.]*%?( \/ [\d,.]+)?\s*$/.test(x.data) && !x.parentElement.closest("a,.ex,.tia,svg,.src,.mut,.norep")) o.push(x.data.trim()); return o; };
 let nk = 0; for (const p of ev("PJ.map(p=>p.n)")) for (const s of ["", "--quality"]) { await go(w, `#p-${p}${s}`); nk += naked().length; } t("링크가 없는 결과 숫자는 리포트 없음으로 표시된다", nk === 0, `${nk}개 빠짐`);
 
+/* hotspot-analysis의 배지 값은 Instruction 커버리지다. Line이라고 부르지 않는다. */
+{ const rows = async h => { await go(w, h); return $("#tab").textContent.replace(/\s+/g, " "); }, a = await rows("#p-hotspot-analysis"), b = await rows("#p-hotspot-analysis--trend"), q = await rows("#p-hotspot-analysis--quality"), y = await rows("#p-spring-petclinic");
+  t("Instruction 커버리지를 Line으로 적지 않는다", /Line coverage ?기록 없음/.test(a) && /Instruction coverage ?93\.6%/.test(a) && /Instruction 93\.6%/.test(b) && !/Line \d/.test(b) && /Instruction ?93\.6%/.test(q) && /Line coverage ?\d/.test(y) && !/Instruction/.test(y)); }
+
 /* 숫자와 점의 링크가 어디로 가는지: 실행, 작업, 검사, 게시 리포트, Sonar만 된다. 문서와 배지 파일은 출처 표시(.srcdoc)로만 나온다. */
 const G = "https://github\\.com/baekchangjoon/[\\w.-]+/", RP = "https://reports\\.dev-temp-mail\\.com/(_test/[\\w-]+/)?suts/[\\w-]+/runs/[\\w-]+/";
 const KIND = [["작업", G + "actions/runs/\\d+/job/\\d+$"], ["실행", G + "actions/runs/\\d+$"], ["테스트 검사", G + "runs/\\d+$"], ["실행 목록", G + "actions$"],

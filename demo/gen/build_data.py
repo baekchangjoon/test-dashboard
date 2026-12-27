@@ -129,12 +129,13 @@ def kinds(r):
             keep.append(e)
         res["unit"] = sorted(keep, key=lambda e: e["t"])
         # 커버리지는 배지 파일에만 남아 있다. 배지를 올린 그 실행에만 붙이고, 다른 실행으로 이어 쓰지 않는다.
+        # jacoco.svg는 Line이 아니라 Instruction 커버리지다(cicirello/jacoco-badge-generator). Line 값은 어디에도 없다.
         # 실행 화면에는 커버리지 숫자가 나오지 않으므로 숫자에 링크를 걸지 않고 출처만 적는다.
         for bt, bl, bb, bh in badge:
             e = min(res["unit"], key=lambda e: abs(e["t"] - bt))
             if abs(e["t"] - bt) > 900: continue
             run = next(x for x in json.load(open(f"{W}/runs/{r}.json"))["workflow_runs"] if x["name"] == "CI" and x["event"] == "push" and 0 <= bt - ts(x["created_at"]) < 1200)
-            e.update(l=bl, b=bb, cdoc=[["커버리지 배지 파일", f"{G}{r}/commit/{bh}"], ["배지를 올린 실행", run["html_url"]]])
+            e.update(l=bl, ln="Instruction", b=bb, cdoc=[["커버리지 배지 파일", f"{G}{r}/commit/{bh}"], ["배지를 올린 실행", run["html_url"]]])
     return runs, [w[1] for w in wfs], res, sonar_runs
 
 def doc(repo, sha, path, line): return f"{G}{repo}/blob/{sha}/{path}#L{line}"
