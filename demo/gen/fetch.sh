@@ -21,5 +21,8 @@ for f in chk/*.json; do jq -r --arg f $(basename $f .json) '.check_runs[]|select
 for r in quality-skills spring-chaos-harness test-impact-analysis hotspot-analysis; do
   for f in jobs/$r-*.json; do jq -r --arg r $r '.jobs[]|select((.conclusion=="success" or .conclusion=="failure") and .name!="JUnit Report" and .started_at > (now-88*86400|todate))|"\($r) \(.id)"' $f; done
 done | xargs -P8 -L1 bash -c 'log "$@"' _
+# PR마다 SonarQube가 남긴 검사(게이트, 새 이슈 수)
+sonar() { gh api "repos/baekchangjoon/$1/pulls?state=all&per_page=100" -q '.[]|[.number,.head.sha]|@tsv' | while read -r n s; do gh api "repos/baekchangjoon/$1/commits/$s/check-runs?per_page=100&check_name=SonarQube%20Code%20Analysis" -q '.check_runs[]|select(.completed_at)|{n:'$n',at:.completed_at,c:.conclusion,u:.html_url,s:.output.summary}'; done > pr/$1.json; }
+export -f sonar; mkdir -p pr; jq -r '.items[].name' sr.json | xargs -P8 -L1 bash -c 'sonar "$@"' _
 # 생성 API 테스트의 건수와 커버리지(API_REPORT 한 줄)
 for f in jobs/tainted-spring-*.json; do r=$(basename $f .json); r=${r%-*}; jq -r --arg r $r '.jobs[]|select(.name=="api / API test" and (.conclusion=="success" or .conclusion=="failure"))|"\($r) \(.id)"' $f; done | xargs -r -P8 -L1 bash -c 'log "$@"' _

@@ -39,6 +39,13 @@ let nk = 0; for (const p of ev("PJ.map(p=>p.n)")) for (const s of ["", "--qualit
   t("서비스 8개의 API 테스트 숫자가 실제 실행으로 간다", S.length === 8 && sum === 56 && !wrong.length, `${S.length}개, 테스트 ${sum}개 ${wrong.join(", ")}`);
   t("첫 페이지에서도 API 통과로 센다", ev("PJ.filter(p=>p.n.startsWith('tainted-spring-')&&state(p).ks.api==='ok').length") === 8); }
 
+/* Sonar가 돈 과제는 모두 표시된다: 값이 없으면 PR의 New code 게이트, 그것도 없으면 분석만 돎 */
+{ const L = ev("PJ.filter(p=>p.sr.some(r=>r[1])||p.sn.length||p.sonar).map(p=>[p.n,state(p).ks.sonar,!!p.sonar,p.sn.length])"), only = L.filter(x => x[1] === "ran").map(x => x[0]);
+  t("Sonar가 돈 과제에 빈 표시가 없다", L.every(x => ["ok", "bad", "ran"].includes(x[1])), `${L.length}개, 분석만 돎 ${only.join(", ")}`);
+  await go(w, "#p-tainted-spring-community"); const x = $("#sonar"), u = [...x.querySelectorAll("a.num")].map(a => a.getAttribute("href"));
+  t("값이 없는 과제는 New code를 PR 검사로 보여 주고 Overall은 없다고 적는다", /New code ?Gate ?통과 ?Bug ?0/.test(x.textContent.replace(/\s+/g, " ")) && /값은 SonarQube 서버에만/.test(x.textContent) && u.length === 5 && u.every(h => /\/tainted-spring-community\/runs\/\d+$/.test(h)), `${u.length}`);
+  await go(w, "#p-spring-chaos-harness--trend"); t("실패한 PR 게이트도 나온다", $$('[data-plot="sn"] a.pt').length === ev('byName["spring-chaos-harness"].sn.length') && $$('[data-plot="sn"] a.pt').some(e => /실패, 새 이슈 13건/.test(e.dataset.tip))); }
+
 /* 숫자와 점의 링크가 어디로 가는지: 실행, 작업, 검사, 게시 리포트, Sonar만 된다. 문서와 배지 파일은 출처 표시(.srcdoc)로만 나온다. */
 const G = "https://github\\.com/baekchangjoon/[\\w.-]+/", RP = "https://reports\\.dev-temp-mail\\.com/(_test/[\\w-]+/)?suts/[\\w-]+/runs/[\\w-]+/";
 const KIND = [["작업", G + "actions/runs/\\d+/job/\\d+$"], ["실행", G + "actions/runs/\\d+$"], ["테스트 검사", G + "runs/\\d+$"], ["실행 목록", G + "actions$"],
@@ -50,7 +57,7 @@ const kindOf = u => KIND.find(([, r]) => r.test(u))?.[0] || "모름", OKK = new 
     $$("#tab .norep").forEach(e => { if (!e.closest("section").querySelector(".norepbox .srcdoc")) lone.push(h); }); }
   t("숫자와 점은 실행이나 리포트로만 간다", !wrong.length, wrong.slice(0, 3).join(" / ")); t("리포트 없는 숫자에는 출처가 있다", !lone.length, [...new Set(lone)].slice(0, 3).join(" ")); console.log("  링크 종류:", JSON.stringify(tab));
   t("문서에만 있는 결과는 상태에 세지 않는다", ev("PJ.every(p=>['unit','api','e2e'].every(k=>{const s=state(p).ks[k];return !(s==='ok'||s==='bad')||inP(p.res[k]).some(e=>e.u&&e.s!==null)}))"));
-  t("데이터의 결과 링크도 실행이나 리포트뿐이다", ev("PJ.flatMap(p=>[...Object.values(p.res).flat().flatMap(e=>[e.u,e.cu,e.bu]),p.sonar?.u,p.hot?.u,p.tia?.u,...p.sr.map(r=>r[2])]).filter(Boolean)").every(u => OKK.has(kindOf(u)))); }
+  t("데이터의 결과 링크도 실행이나 리포트뿐이다", ev("PJ.flatMap(p=>[...Object.values(p.res).flat().flatMap(e=>[e.u,e.cu,e.bu]),p.sonar?.u,p.hot?.u,p.tia?.u,...p.sr.map(r=>r[2]),...p.sn.map(e=>e.u)]).filter(Boolean)").every(u => OKK.has(kindOf(u)))); }
 
 /* 추이 */
 await go(w, "#p-hotspot-analysis--trend"); t("추이 순서", $$("#tab .ch>header h2").map(h => h.textContent).join("|") === "CI pass rate|Unit test|API test|E2E test|Sonar");

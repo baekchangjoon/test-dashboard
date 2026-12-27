@@ -28,10 +28,12 @@ const kindState = x => { const e = lastOf(x.l, e => e.s !== null && e.u); return
 const runU = (p, r) => `${GH}${p.n}/actions/runs/${r[3]}`;
 // 워크플로마다 마지막 실행을 본다. BuildFailed는 GitHub이 워크플로 파일을 못 읽었을 때 붙는 임시 이름이라 뺀다.
 const ciBad = p => { const m = {}; inP(p.runs).forEach(r => { if (r[2] < 2 && p.wf[r[1]] !== "BuildFailed") m[r[1]] = r; }); return Object.values(m).filter(r => !r[2]); };
+// Sonar 게이트: 과제 전체를 잰 값이 있으면 그것, 없으면 가장 최근 PR에서 바뀐 코드를 잰 게이트.
+const sonarOf = p => p.sonar && Period.has(p.sonar.t) ? p.sonar : inP(p.sn).at(-1) || null;
 const STATE = new Map();
 const state = p => { if (STATE.has(p)) return STATE.get(p);
   const ks = {}, any = {};
-  KINDS.forEach(([k]) => { if (k === "sonar") { any.sonar = !!p.sonar; ks.sonar = p.sonar && Period.has(p.sonar.t) ? (p.sonar.g ? "ok" : "bad") : p.sonar ? "old" : "no"; }
+  KINDS.forEach(([k]) => { if (k === "sonar") { const s = sonarOf(p); any.sonar = !!(p.sonar || p.sn.length || p.sr.length); ks.sonar = s ? (s.g ? "ok" : "bad") : inP(p.sr).some(r => r[1]) ? "ran" : any.sonar ? "old" : "no"; }
     else { const x = pick(p, k), h = x.all.some(e => e.s !== null); any[k] = h; ks[k] = kindState(x); } });
   const runs = inP(p.runs), bad = KINDS.filter(([k]) => ks[k] === "bad").map(k => k[1]), ci = ciBad(p);
   if (ci.length && !["unit", "api", "e2e"].some(k => ks[k] === "bad")) bad.push("CI");
@@ -39,14 +41,14 @@ const state = p => { if (STATE.has(p)) return STATE.get(p);
   const ever = p.runs.length || Object.values(any).some(Boolean);
   const st = bad.length ? "bad" : ran ? "ok" : ever ? "old" : "no";
   const txt = bad.length ? `${bad[0]} 실패` : ran ? (okl.length ? `${okl[0]} 통과` : "CI 통과") : ever ? "기간 내 실행 없음" : "기록 없음";
-  const more = bad.length > 1 ? bad.length - 1 : 0, ts = [...runs.map(r => r[0]), ...KINDS.slice(0, 3).flatMap(([k]) => inP(p.res[k]).map(e => e.t)), ...(p.sonar && Period.has(p.sonar.t) ? [p.sonar.t] : [])];
+  const more = bad.length > 1 ? bad.length - 1 : 0, ts = [...runs.map(r => r[0]), ...KINDS.slice(0, 3).flatMap(([k]) => inP(p.res[k]).map(e => e.t)), ...(sonarOf(p) ? [sonarOf(p).t] : [])];
   const o = {st, txt, more, bad, ks, last: ts.length ? Math.max(...ts) : null, runs}; STATE.set(p, o); return o; };
 const RANK = {bad: 0, ok: 1, old: 2, no: 3}, order = l => [...l].sort((a, b) => RANK[state(a).st] - RANK[state(b).st] || state(b).bad.length - state(a).bad.length || (state(b).last || 0) - (state(a).last || 0) || a.n.localeCompare(b.n));
-const WORD = {ok: "통과", bad: "실패", doc: "문서에만 있음", old: "기간 내 실행 없음", no: "기록 없음"};
+const WORD = {ok: "통과", bad: "실패", doc: "문서에만 있음", ran: "분석만 돎, 값 없음", old: "기간 내 실행 없음", no: "기록 없음"};
 const kmark = (k, s) => `<span class="k ${s}" title="${k[1]} ${WORD[s]}">${k[2]}</span>`;
 const kmarks = p => `<span class="ks" aria-hidden="true">${KINDS.map(k => kmark(k, state(p).ks[k[0]])).join("")}</span>`;
 const badge = s => `<span class="st ${s}">${s === "ok" ? "✓ " : s === "bad" ? "✕ " : ""}${WORD[s]}</span>`;
-const LEG = `<p class="legend"><span><i class="k ok">✓</i>통과</span><span><i class="k bad">✕</i>실패</span><span><i class="k old">–</i>이 기간에 실행 없음</span><span><i class="k doc">≡</i>문서에만 있음</span><span><i class="k no">–</i>기록 없음</span><span>U Unit · A API · E E2E · S Sonar</span></p>`;
+const LEG = `<p class="legend"><span><i class="k ok">✓</i>통과</span><span><i class="k bad">✕</i>실패</span><span><i class="k old">–</i>이 기간에 실행 없음</span><span><i class="k doc">≡</i>문서에만 있음</span><span><i class="k ran">·</i>분석만 돎</span><span><i class="k no">–</i>기록 없음</span><span>U Unit · A API · E E2E · S Sonar</span></p>`;
 // 숫자의 링크는 그 값이 나온 실행이나 리포트로만 건다. 없으면 링크 없이 숫자만 두고, 문서는 docs()로 출처라고 적어 보여 준다.
 const num = (v, u, tip) => u ? `<a class="num" href="${esc(u)}" target="_blank" rel="noopener"${tip ? ` title="${esc(tip)}"` : ""}>${v}</a>` : `<span class="num norep" title="실행 리포트가 없는 값이에요">${v}</span>`;
 const docs = l => l.map(([n, u]) => `<a class="srcdoc" href="${esc(u)}" target="_blank" rel="noopener">${esc(n)} ↗</a>`).join(", ");
@@ -57,7 +59,7 @@ const HEADS = `<div class="row th" aria-hidden="true"><div>과제</div><div>Unit
 const rowOf = p => { const S = state(p);
   const kind = k => { const x = pick(p, k), s = S.ks[k]; return s === "no" || s === "old" ? `<div class="v none"><i>${KINDS.find(q => q[0] === k)[1]}</i>${s === "old" ? "실행 없음" : "–"}</div>` : `<div class="v"><i>${KINDS.find(q => q[0] === k)[1]}</i><span class="k ${s}" title="${WORD[s]}">${s === "ok" ? "✓" : s === "bad" ? "✕" : "≡"}</span>${x.n ? num(`${x.n.p}/${x.n.n}`, x.n.u, `${x.n.m === "작업" ? "CI 작업 수" : "테스트 수"}, ${daytime(x.n.t)}`) : ""}</div>`; };
   const r = S.runs.filter(r => r[2] < 2), ok = r.filter(r => r[2]).length;
-  return `<div class="row" data-p="${p.n}"><div class="who"><a href="#p-${p.n}">${esc(p.n)}</a><small title="${esc(p.d)}">${esc(p.d || "설명 없음")}</small></div>${kind("unit")}${kind("api")}${kind("e2e")}<div class="v${S.ks.sonar === "no" || S.ks.sonar === "old" ? " none" : ""}"><i>Sonar</i>${S.ks.sonar === "ok" || S.ks.sonar === "bad" ? `<span class="k ${S.ks.sonar}">${S.ks.sonar === "ok" ? "✓" : "✕"}</span>${num(S.ks.sonar === "ok" ? "통과" : "실패", p.sonar.u, day(p.sonar.t))}` : S.ks.sonar === "old" ? "실행 없음" : "–"}</div><div class="v${r.length ? "" : " none"}"><i>CI 통과율</i>${r.length ? num(pc(pctOf(ok, r.length)), `${GH}${p.n}/actions`, `${r.length}번 중 ${ok}번 통과`) : "–"}</div><div class="dt">${S.last ? md(S.last) : "–"}</div></div>`; };
+  return `<div class="row" data-p="${p.n}"><div class="who"><a href="#p-${p.n}">${esc(p.n)}</a><small title="${esc(p.d)}">${esc(p.d || "설명 없음")}</small></div>${kind("unit")}${kind("api")}${kind("e2e")}<div class="v${S.ks.sonar === "no" || S.ks.sonar === "old" ? " none" : ""}"><i>Sonar</i>${S.ks.sonar === "ok" || S.ks.sonar === "bad" ? `<span class="k ${S.ks.sonar}">${S.ks.sonar === "ok" ? "✓" : "✕"}</span>${num(S.ks.sonar === "ok" ? "통과" : "실패", sonarOf(p).u, `${sonarOf(p).pr ? `PR #${sonarOf(p).pr}의 New code, ` : ""}${day(sonarOf(p).t)}`)}` : S.ks.sonar === "ran" ? `<span class="k ran">·</span>${num("분석함", inP(p.sr).at(-1)[2], `값 없음, ${daytime(inP(p.sr).at(-1)[0])}`)}` : S.ks.sonar === "old" ? "실행 없음" : "–"}</div><div class="v${r.length ? "" : " none"}"><i>CI 통과율</i>${r.length ? num(pc(pctOf(ok, r.length)), `${GH}${p.n}/actions`, `${r.length}번 중 ${ok}번 통과`) : "–"}</div><div class="dt">${S.last ? md(S.last) : "–"}</div></div>`; };
 const group = (t, l) => { const L = order(l), c = q => L.filter(p => state(p).st === q).length; return `<section class="grp" id="g-${t}" tabindex="-1" aria-label="${esc(TAGN[t])} 과제"><h3>${esc(TAGN[t])}<span>${L.length}개${c("bad") ? ` · 실패 ${c("bad")}` : ""}</span></h3>${HEADS}${L.map(rowOf).join("")}</section>`; };
 
 /* ---------- 검색 ---------- */

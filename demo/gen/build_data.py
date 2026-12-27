@@ -157,6 +157,14 @@ def kinds(r):
             e.update(l=bl, ln="Instruction", b=bb, cdoc=[["커버리지 배지 파일", f"{G}{r}/commit/{bh}"], ["배지를 올린 실행", run["html_url"]]])
     return runs, [w[1] for w in wfs], res, sonar_runs
 
+def sonar_pr(r):
+    """PR 검사 "SonarQube Code Analysis"에 남은 게이트와 새 이슈 수. 바뀐 코드(New code)만 잰 값이다."""
+    p = f"{W}/pr/{r}.json"; L = []
+    for x in (json.loads(l) for l in open(p)) if os.path.exists(p) else []:
+        num = lambda rx: (lambda m: int(m[1]) if m else None)(re.search(rx, x["s"], re.I))
+        L.append(dict(t=ts(x["at"]), g=int(x["c"] == "success"), iss=num(r"(\d+) New Issues?"), hot=num(r"(\d+) Security Hotspots?"), pr=x["n"], u=x["u"]))
+    return sorted(L, key=lambda e: e["t"])
+
 def doc(repo, sha, path, line): return f"{G}{repo}/blob/{sha}/{path}#L{line}"
 def lineno(path, pat):
     for i, l in enumerate(open(path, errors="ignore"), 1):
@@ -258,7 +266,7 @@ for n in names:
         so = dict(t=day(q["last"]), g=int(q["gate"] == "OK"), bug=q["bugs"], vul=q["vuln"], sm=q["smells"], cov=q["cov"], loc=q["ncloc"], u=SONAR + key, src="2026-11-21에 모은 값")
         if n == "spring-petclinic": so["mx"] = pet["sonar"]["matrix"]; so["t"] = ts(pet["startedAt"])
     p = dict(n=n, d=m["description"] or "", tag=assign[n][0], guess=int(bool(assign[n][2])), lang=m["language"] or "", fork=int(m["fork"]), pushed=ts(m["pushed_at"]), loc=loc(n),
-             sha=SHA[n], wf=wf, runs=runs, res=res, sonar=so, sr=sr)
+             sha=SHA[n], wf=wf, runs=runs, res=res, sonar=so, sn=sonar_pr(n), sr=sr)
     out.append(p)
 P = {p["n"]: p for p in out}
 
