@@ -13,7 +13,7 @@ REPORT = "https://reports.dev-temp-mail.com"
 SONAR = "https://sonar.dev-temp-mail.com/dashboard?id="
 ts = lambda s: calendar.timegm(time.strptime(s[:19], "%Y-%m-%dT%H:%M:%S"))
 day = lambda s, h=3: ts(s + "T%02d:00:00" % h)   # 날짜만 있는 기록은 그날 정오(KST)로 둔다
-ASOF = ts("2026-12-27T12:34:00")
+ASOF = ts("2026-12-27T13:40:45")
 
 TAGS = [("quality-tools", "품질 도구"), ("test-suites", "테스트 스위트"), ("sut-testbeds", "테스트 대상·샘플"), ("ai-devtools", "AI·개발 생산성"), ("infra-misc", "인프라·개인·기타")]
 assign = json.load(open(REF + "/tags.json"))["assign"]
@@ -84,12 +84,13 @@ def api_report(r, x, j, e):
     if not q or not q[-1]["total"]: return   # 테스트 전에 멈춘 실행은 작업 실패로 둔다
     q = q[-1]; n = q["total"] - q["skipped"]
     e.update(p=q["passed"], n=n, m="건", u=x["html_url"], src="CI 실행")
-    # 건수는 그 실행의 API test report 검사로, 커버리지는 숫자가 적힌 실행 요약으로 건다
+    # 건수는 그 실행의 Allure 리포트로, 없으면 API test report 검사로, 커버리지는 숫자가 적힌 실행 요약으로 건다
     a, b = ts(j["started_at"]), ts(j["completed_at"])
     chk = [c for c in apichk.get(f"{r}-{x['head_sha']}", []) if a <= c[0] <= b + 60]
     if chk:
         if (chk[-1][1], chk[-1][2]) != (q["total"], q["passed"]): raise SystemExit(f"{r} {x['id']}: 로그와 검사의 건수가 다름")
         e["u"] = chk[-1][3]
+    if q.get("report"): e["u"] = q["report"]   # 압축하지 않고 올린 Allure 리포트(HTML 하나)
     if q["quarantined"]: e["q"] = q["quarantined"]
     if q["line"] is not None: e.update(l=q["line"], cu=x["html_url"])
     if q["branch"] is not None: e.update(b=q["branch"], bu=x["html_url"])

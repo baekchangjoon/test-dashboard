@@ -34,7 +34,7 @@ let nk = 0; for (const p of ev("PJ.map(p=>p.n)")) for (const s of ["", "--qualit
 /* tainted-spring 서비스 8개: main의 CI가 남긴 생성 API 테스트 결과 */
 { const S = ev("PJ.filter(p=>p.res.api.some(e=>e.set==='gen'&&e.u)).map(p=>p.n)"), wrong = []; let sum = 0;
   for (const n of S) { const e = ev(`byName["${n}"].res.api.filter(e=>e.u).at(-1)`); sum += e.p; await go(w, "#p-" + n); const b = $("[data-kind=api]"), x = b.textContent.replace(/\s+/g, " "), U = [...b.querySelectorAll("a.num")].map(a => a.getAttribute("href"));
-    if (!x.includes(`${e.p} / ${e.n}`) || !x.includes(`${e.l}%`) || b.querySelector(".norep,.norepbox") || !U.length || !U.every(u => new RegExp(`/${n}/(runs|actions/runs)/\\d+$`).test(u)) || (e.q && !/격리\(실행 안 함\)/.test(x))) wrong.push(n);
+    if (!x.includes(`${e.p} / ${e.n}`) || !x.includes(`${e.l}%`) || b.querySelector(".norep,.norepbox") || !/\/artifacts\/\d+$/.test(U[0]) || !U.every(u => new RegExp(`/${n}/actions/runs/\\d+(/artifacts/\\d+)?$`).test(u)) || (e.q && !/격리\(실행 안 함\)/.test(x))) wrong.push(n);
     await go(w, `#p-${n}--trend`); const c = $("#ch-api"); if (c.querySelector("path.l2")?.getAttribute("d").includes("L") || !/서로 다른 테스트라/.test(c.textContent) || ![...c.querySelectorAll("a.pt")].length) wrong.push(n + " 추이"); }
   t("서비스 8개의 API 테스트 숫자가 실제 실행으로 간다", S.length === 8 && sum === 56 && !wrong.length, `${S.length}개, 테스트 ${sum}개 ${wrong.join(", ")}`);
   t("첫 페이지에서도 API 통과로 센다", ev("PJ.filter(p=>p.n.startsWith('tainted-spring-')&&state(p).ks.api==='ok').length") === 8); }
@@ -48,9 +48,9 @@ let nk = 0; for (const p of ev("PJ.map(p=>p.n)")) for (const s of ["", "--qualit
 
 /* 숫자와 점의 링크가 어디로 가는지: 실행, 작업, 검사, 게시 리포트, Sonar만 된다. 문서와 배지 파일은 출처 표시(.srcdoc)로만 나온다. */
 const G = "https://github\\.com/baekchangjoon/[\\w.-]+/", RP = "https://reports\\.dev-temp-mail\\.com/(_test/[\\w-]+/)?suts/[\\w-]+/runs/[\\w-]+/";
-const KIND = [["작업", G + "actions/runs/\\d+/job/\\d+$"], ["실행", G + "actions/runs/\\d+$"], ["테스트 검사", G + "runs/\\d+$"], ["실행 목록", G + "actions$"],
+const KIND = [["작업", G + "actions/runs/\\d+/job/\\d+$"], ["실행", G + "actions/runs/\\d+$"], ["Allure 리포트", G + "actions/runs/\\d+/artifacts/\\d+$"], ["테스트 검사", G + "runs/\\d+$"], ["실행 목록", G + "actions$"],
   ["게시 리포트", RP + "(index|coverage/coverage|cucumber/[\\w-]+/index|hotspot/hotspots|tia/tia)\\.html$"], ["Sonar", "https://sonar\\.dev-temp-mail\\.com/dashboard\\?id=[\\w-]+$"], ["문서", "\\.(md|svg|txt)(#|$)"], ["소스", "/blob/"]].map(([k, r]) => [k, new RegExp(r)]);
-const kindOf = u => KIND.find(([, r]) => r.test(u))?.[0] || "모름", OKK = new Set(["작업", "실행", "테스트 검사", "실행 목록", "게시 리포트", "Sonar"]);
+const kindOf = u => KIND.find(([, r]) => r.test(u))?.[0] || "모름", OKK = new Set(["작업", "실행", "Allure 리포트", "테스트 검사", "실행 목록", "게시 리포트", "Sonar"]);
 { const tab = {}, wrong = [], lone = [];
   for (const h of ["#home", "#t-all", ...ev("PJ.flatMap(p=>['','--trend','--quality'].map(s=>'#p-'+p.n+s))")]) { await go(w, h); const nm = h.startsWith("#p-") ? (h.match(/--(\w+)$/)?.[1] || "glance") : "list", c = tab[nm] ??= {};
     $$("#page a.num, #page a.pt").forEach(a => { const u = a.getAttribute("href"); if (u.startsWith("#")) return; const k = kindOf(u); c[k] = (c[k] || 0) + 1; if (!OKK.has(k) || (k === "실행 목록" && !a.closest(".row"))) wrong.push(`${h} ${a.textContent.trim()} ${u}`); });
