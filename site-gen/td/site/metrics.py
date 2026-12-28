@@ -248,7 +248,7 @@ def _unverified_names(base: Path) -> frozenset[str]:
 # --- CI 결과(공통 결과 형식) -----------------------------------------------------------------------------
 
 def ci_results(project_dir: Path, project: Project, snapshot: dict | None) -> tuple[list[dict], list[str]]:
-    """종류마다 가장 최근 결과 한 건과 버린 파일의 사유. 상태 판정(`values`)에는 쓰지 않는다.
+    """종류마다 가장 최근 결과 한 건(상세가 있으면 `detail`)과 버린 파일의 사유. 상태 판정(`values`)에는 쓰지 않는다.
 
     `stale`은 마지막 수집 시각을 기준으로 정한다(다시 그릴 때마다 값이 바뀌지 않게 지금 시각을 쓰지 않는다).
     """
@@ -264,7 +264,7 @@ def ci_results(project_dir: Path, project: Project, snapshot: dict | None) -> tu
         finished = _parse_time(latest["finishedAt"])
         stale = collected is not None and finished is not None and \
             collected - finished > timedelta(days=project.collect.stale_after_days)
-        rows.append({**latest, "stale": stale})
+        rows.append({**latest, "stale": stale, "detail": results.load_detail(project_dir, latest)})
     return rows, reasons
 
 

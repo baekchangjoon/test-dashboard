@@ -265,6 +265,18 @@ html:not(.js) .proj-page .panel+.panel{border-top:2px solid var(--line);padding-
 .proj-page .ministages i.x{background:var(--sunk);border:1px dashed var(--muted)}
 .proj-page .verdict-card{border-left:4px solid var(--warn)}
 .proj-page tr.old td{opacity:.62}
+.proj-page .to-detail{text-decoration:none}
+.proj-page .to-detail .st{text-decoration:underline;text-underline-offset:3px}
+.proj-page .to-detail:hover .st{background:var(--sunk)}
+/* 결과 상세 페이지 */
+.result-page{display:grid;gap:16px;min-width:0}
+.result-page h3{margin:0;font-size:13px}
+.result-page .fails,.result-page .fail{display:grid;gap:8px;min-width:0}
+.result-page .fail{border-left:3px solid var(--crit);padding-left:12px;overflow-wrap:anywhere}
+.result-page pre{margin:0;padding:10px 12px;max-height:320px;overflow:auto;background:var(--sunk);border-radius:8px;font:12px/1.5 var(--mono);white-space:pre-wrap;overflow-wrap:anywhere}
+.result-page td:not(.n){white-space:normal;overflow-wrap:anywhere}
+.result-page td{vertical-align:top}
+.result-page .path{min-width:140px}
 .proj-page .links-inline{display:inline-flex;flex-wrap:wrap;gap:4px 12px}
 .proj-page .hist{height:22px}
 /* 추이 차트 */

@@ -8,7 +8,7 @@
   4. CI가 올린 결과 파일(JUnit, JaCoCo 등)을 받아 공통 결과 JSON으로 바꾼다(`td.collect_results`). 앞 단계의 값이 예산을
      먼저 쓰도록 맨 뒤에 둔다.
   5. 공개로 확정된 과제의 `projects/<name>/snapshots/<YYYYMMDD>.json`과 `latest.json`,
-     `projects/<name>/results/<종류>/<실행 번호>.json`, 사이트 수준 `projects/_collect.json`(미확인 과제 이름)을 임시 파일 뒤 `os.replace`로 쓴다.
+     `projects/<name>/results/<종류>/<실행 번호>.json`과 상세(`detail/`), 사이트 수준 `projects/_collect.json`(미확인 과제 이름)을 임시 파일 뒤 `os.replace`로 쓴다.
 
 GitLab 과제는 같은 값을 REST API로 읽는다(`td.collect_gitlab`). 모든 GitHub 호출은 `[gh, "api", "-i", path]`(셸 없음)이고 상태 줄·헤더·본문을 함께 읽는다. 수집 전체는 한 번 정한
 마감 시각(예산) 안에서만 돈다. Sonar 토큰은 환경 변수 `SONAR_TOKEN`으로만 받는다. 게시되는 파일과 표준 출력에는
@@ -39,7 +39,7 @@ from typing import Callable, Mapping
 
 import yaml
 
-from td import collect_gitlab, collect_results, dashboard_config, redact, state
+from td import collect_gitlab, collect_results, dashboard_config, redact, results, state
 from td import sonar as sonar_api
 from td.collect_results import FetchError
 from td.dashboard_config import Config, ConfigError, Host, Project
@@ -515,7 +515,7 @@ class _Visible:
     sonar: dict | None = None
     sonar_state: str = "skipped"
     recent_runs: list[dict] | None = None
-    results: list[dict] = field(default_factory=list)
+    results: list[results.Collected] = field(default_factory=list)
     results_state: str = "none"
     problems: list[dict] = field(default_factory=list)
 
@@ -606,11 +606,16 @@ def collect(cfg: Config, site: Path, suts_dir: Path, *, now: datetime, env: Mapp
         for relative in (f"snapshots/{date}.json", "latest.json"):
             _write_json_atomic(project_dir / relative, snapshot)
             written.append(f"projects/{item.project.name}/{relative}")
-        for document in item.results:
-            document = redact.redact_obj(document, env=redact_env)
-            relative = f"results/{document['kind']}/{document['source']['run']}.json"
-            _write_json_atomic(project_dir / relative, document)
-            written.append(f"projects/{item.project.name}/{relative}")
+        for document, detail in item.results:
+            kind, run = document["kind"], document["source"]["run"]
+            files = [(f"results/{kind}/{run}.json", redact.redact_obj(document, env=redact_env))]
+            if detail is not None:      # 상세를 먼저 쓴다: 결과 JSON이 있으면 상세도 있다
+                files.insert(0, (results.detail_path(kind, run), _redact_strings(detail, clean)))
+            else:
+                (project_dir / results.detail_path(kind, run)).unlink(missing_ok=True)
+            for relative, content in files:
+                _write_json_atomic(project_dir / relative, content)
+                written.append(f"projects/{item.project.name}/{relative}")
         if "failed" in (item.ci_state, item.sonar_state, item.results_state):
             failed_names.append(item.project.name)
             _log(f"일부 출처를 읽지 못했다: {item.project.name}")
@@ -629,6 +634,15 @@ def collect(cfg: Config, site: Path, suts_dir: Path, *, now: datetime, env: Mapp
         reasons.append(REASON_BUDGET)
     return {"status": "degraded" if reasons else "ok", "reasons": reasons, "written": written,
             "excluded": sorted(excluded), "unverified": sorted(unverified)}
+
+
+def _redact_strings(detail: dict, clean: Callable[[str], str]) -> dict:
+    """상세의 글을 한 번에 가린다. `redact`는 부를 때마다 설정 파일을 읽어, 테스트 수천 건을 하나씩 넘기면 느리다."""
+    rows = [(item, key) for item in (*detail["tests"], *detail["files"]) for key, value in item.items() if isinstance(value, str)]
+    separator = "\n\x00\n"        # 원본에서 제어 문자를 뺐으므로 값 안에 나오지 않는다
+    for (item, key), text in zip(rows, clean(separator.join(item[key] for item, key in rows)).split(separator), strict=True):
+        item[key] = text
+    return detail
 
 
 def _was_public(site: Path, name: str) -> bool:

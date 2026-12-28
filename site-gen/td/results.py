@@ -15,17 +15,21 @@ from __future__ import annotations
 
 import collections
 import fnmatch
+import functools
 import io
 import json
+import re
 import xml.etree.ElementTree as ElementTree
 import zipfile
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Iterator, NamedTuple
 from xml.parsers import expat
 
 from jsonschema import Draft202012Validator
 
 SCHEMA_PATH = Path(__file__).parent / "schemas" / "result.schema.json"
+DETAIL_SCHEMA_PATH = Path(__file__).parent / "schemas" / "result-detail.schema.json"
 KIND_LABELS = {"unit": "Unit test", "api": "API test", "e2e": "E2E test"}
 KINDS = tuple(KIND_LABELS)
 SOURCE_LABELS = {"github": "CI · GitHub", "gitlab": "CI · GitLab", "direct": "직접 실행"}
@@ -43,6 +47,28 @@ TRX = "{http://microsoft.com/schemas/VisualStudio/TeamTest/2010}"
 
 PASSED, FAILED, SKIPPED = "passed", "failed", "skipped"
 _MERGE_ORDER = {SKIPPED: 0, PASSED: 1, FAILED: 2}      # 여러 묶음의 같은 테스트를 합칠 때 큰 쪽이 이긴다
+
+
+MAX_DETAIL_TESTS = 5_000        # 상세에 남기는 테스트 수(실패, 건너뜀, 통과 순서로 남긴다)
+MAX_DETAIL_FILES = 3_000        # 상세에 남기는 소스 파일 수(안 지나간 줄이 많은 것부터)
+MAX_MESSAGES = 200              # 실패 메시지를 남기는 테스트 수
+MAX_MESSAGE_CHARS = 4_000
+MAX_NAME_CHARS = 300
+
+
+class Case(NamedTuple):
+    """테스트 하나."""
+    suite: str
+    name: str
+    status: str
+    seconds: float | None = None
+    message: str = ""
+
+
+class Collected(NamedTuple):
+    """실행 하나에서 읽은 것: 결과 JSON과, 상세 페이지가 쓰는 테스트·파일 목록(남길 것이 없으면 None)."""
+    document: dict
+    detail: dict | None
 
 
 class ResultError(Exception):
@@ -143,16 +169,36 @@ def read_bundle(body: bytes, rules: tuple[FileRule, ...], label: str) -> tuple[l
 
 # --- 테스트 건수 ----------------------------------------------------------------------------------
 
-def _junit_cases(root: ElementTree.Element):
+def _seconds(text) -> float | None:
+    """`0.133`, `1,234.5`, TRX의 `00:00:01.25`를 초로. 읽을 수 없으면 None."""
+    try:
+        total = 0.0
+        for part in str(text or "").replace(",", "").split(":"):
+            total = total * 60 + float(part)
+    except ValueError:
+        return None
+    return round(total, 3) if 0 <= total < 1e7 else None
+
+
+def _message(*parts: str | None) -> str:
+    """메시지와 스택을 잇는다. 스택이 메시지로 시작하면 메시지를 두 번 쓰지 않는다."""
+    texts = [text.strip() for text in parts if text and text.strip()]
+    if len(texts) == 2 and texts[0] in texts[1]:
+        texts = texts[1:]
+    return "\n".join(texts)
+
+
+def _junit_cases(root: ElementTree.Element) -> Iterator[Case]:
     for case in root.iter("testcase"):
-        if case.find("failure") is not None or case.find("error") is not None:
-            status = FAILED
+        problem = next((node for tag in ("failure", "error") if (node := case.find(tag)) is not None), None)
+        if problem is not None:
+            status, message = FAILED, _message(problem.get("message"), problem.text)
         else:
-            status = SKIPPED if case.find("skipped") is not None else PASSED
-        yield (case.get("classname") or "", case.get("name") or ""), status
+            status, message = (SKIPPED if case.find("skipped") is not None else PASSED), ""
+        yield Case(case.get("classname") or "", case.get("name") or "", status, _seconds(case.get("time")), message)
 
 
-def _trx_cases(root: ElementTree.Element):
+def _trx_cases(root: ElementTree.Element) -> Iterator[Case]:
     classes = {}
     for test in root.iter(f"{TRX}UnitTest"):
         method = test.find(f"{TRX}TestMethod")
@@ -161,12 +207,15 @@ def _trx_cases(root: ElementTree.Element):
         outcome = result.get("outcome") or ""
         status = PASSED if outcome == "Passed" else (
             FAILED if outcome in ("Failed", "Error", "Timeout", "Aborted") else SKIPPED)
-        yield (classes.get(result.get("testId"), ""), result.get("testName") or ""), status
+        info = f"{TRX}Output/{TRX}ErrorInfo/{TRX}"
+        message = _message(result.findtext(f"{info}Message"), result.findtext(f"{info}StackTrace")) if status == FAILED else ""
+        yield Case(classes.get(result.get("testId"), ""), result.get("testName") or "", status,
+                   _seconds(result.get("duration")), message)
 
 
-def count_tests(bundles: list[list[bytes]], label: str = "테스트 결과") -> dict | None:
-    """묶음마다의 테스트 결과 파일들을 합쳐 {passed, failed, skipped}로 센다. 테스트가 0건이면 None."""
-    merged: dict[tuple, str] = {}
+def read_tests(bundles: list[list[bytes]], label: str = "테스트 결과") -> list[Case]:
+    """묶음마다의 테스트 결과 파일들을 합친 테스트 목록(모듈 설명의 규칙대로 같은 테스트는 한 번만)."""
+    merged: dict[tuple, Case] = {}
     for files in bundles:
         seen: collections.Counter = collections.Counter()
         for data in files:
@@ -177,16 +226,23 @@ def count_tests(bundles: list[list[bytes]], label: str = "테스트 결과") -> 
                 cases = _trx_cases(root)
             else:
                 continue            # 글롭에 걸린 다른 XML
-            for key, status in cases:
+            for case in cases:
+                key = (case.suite, case.name)
                 seen[key] += 1
-                numbered = (*key, seen[key])
-                current = merged.get(numbered)
-                if current is None or _MERGE_ORDER[status] > _MERGE_ORDER[current]:
-                    merged[numbered] = status
-    if not merged:
-        return None
-    counts = collections.Counter(merged.values())
-    return {name: counts[name] for name in (PASSED, FAILED, SKIPPED)}
+                current = merged.get((*key, seen[key]))
+                if current is None or _MERGE_ORDER[case.status] > _MERGE_ORDER[current.status]:
+                    merged[(*key, seen[key])] = case
+    return list(merged.values())
+
+
+def _counts(cases: list[Case]) -> dict | None:
+    counts = collections.Counter(case.status for case in cases)
+    return {name: counts[name] for name in (PASSED, FAILED, SKIPPED)} if cases else None
+
+
+def count_tests(bundles: list[list[bytes]], label: str = "테스트 결과") -> dict | None:
+    """테스트 목록을 {passed, failed, skipped}로 센다. 테스트가 0건이면 None."""
+    return _counts(read_tests(bundles, label))
 
 
 # --- 커버리지 -------------------------------------------------------------------------------------
@@ -199,7 +255,7 @@ def _int(value) -> int:
 
 
 def _jacoco_lines(root: ElementTree.Element):
-    """(줄 식별자, 덮였는가, 덮인 분기 수, 전체 분기 수). 모듈 이름은 보고서 이름과 group 이름으로 구분한다."""
+    """((모듈, 파일), 줄 번호, 덮였는가, 덮인 분기 수, 전체 분기 수). 모듈은 보고서 이름과 group 이름으로 구분한다."""
     def walk(node, module):
         for group in node.findall("group"):
             yield from walk(group, (*module, group.get("name")))
@@ -207,8 +263,8 @@ def _jacoco_lines(root: ElementTree.Element):
             for source in package.findall("sourcefile"):
                 for line in source.findall("line"):
                     covered, missed = _int(line.get("cb")), _int(line.get("mb"))
-                    yield ((*module, package.get("name"), source.get("name"), line.get("nr")),
-                           _int(line.get("ci")) > 0, covered, covered + missed)
+                    path = "/".join(part for part in (package.get("name"), source.get("name")) if part)
+                    yield (module, path), _int(line.get("nr")), _int(line.get("ci")) > 0, covered, covered + missed
     yield from walk(root, (root.get("name"),))
 
 
@@ -220,12 +276,12 @@ def _cobertura_lines(root: ElementTree.Element):
             if "(" in condition and "/" in condition:
                 left, _, right = condition.rsplit("(", 1)[1].rstrip(") ").partition("/")
                 covered, total = _int(left), _int(right)
-            yield (node.get("filename"), line.get("number")), _int(line.get("hits")) > 0, covered, total
+            yield ((), node.get("filename") or ""), _int(line.get("number")), _int(line.get("hits")) > 0, covered, total
 
 
-def count_coverage(files: list[bytes], label: str = "커버리지") -> dict | None:
-    """커버리지 파일들을 줄 단위로 합쳐 {line: {covered, total}, branch: {…} | None}. 읽을 줄이 없으면 None."""
-    lines: dict[tuple, tuple[bool, int, int]] = {}
+def read_lines(files: list[bytes], label: str = "커버리지") -> dict[tuple, dict[int, tuple[bool, int, int]]]:
+    """커버리지 파일들을 줄 단위로 합쳐 {(모듈, 파일): {줄: (덮였는가, 덮인 분기 수, 전체 분기 수)}}."""
+    merged: dict[tuple, dict[int, tuple[bool, int, int]]] = {}
     for data in files:
         root = _parse_xml(data, label)
         if root.tag == "report":
@@ -234,45 +290,145 @@ def count_coverage(files: list[bytes], label: str = "커버리지") -> dict | No
             rows = _cobertura_lines(root)
         else:
             continue
-        for key, hit, covered, total in rows:
-            old_hit, old_covered, old_total = lines.get(key, (False, 0, 0))
-            lines[key] = (hit or old_hit, max(covered, old_covered), max(total, old_total))
-    if not lines:
-        return None
-    branch_total = sum(total for _, _, total in lines.values())
+        for source, number, hit, covered, total in rows:
+            lines = merged.setdefault(source, {})
+            old_hit, old_covered, old_total = lines.get(number, (False, 0, 0))
+            lines[number] = (hit or old_hit, max(covered, old_covered), max(total, old_total))
+    return merged
+
+
+def _shares(lines) -> dict:
+    """줄들의 {line: {covered, total}, branch: {…} | None}."""
+    lines = list(lines)
+    branch_total = sum(total for _, _, total in lines)
     return {
-        "line": {"covered": sum(1 for hit, _, _ in lines.values() if hit), "total": len(lines)},
-        "branch": {"covered": sum(covered for _, covered, _ in lines.values()), "total": branch_total}
-        if branch_total else None,
+        "line": {"covered": sum(1 for hit, _, _ in lines if hit), "total": len(lines)},
+        "branch": {"covered": sum(covered for _, covered, _ in lines), "total": branch_total} if branch_total else None,
     }
+
+
+def count_coverage(files: list[bytes], label: str = "커버리지") -> dict | None:
+    """커버리지 파일들의 Line과 Branch. 읽을 줄이 없으면 None."""
+    merged = read_lines(files, label)
+    return _shares(line for lines in merged.values() for line in lines.values()) if merged else None
+
+
+# --- 상세(테스트와 파일 목록) --------------------------------------------------------------------------
+
+# 공개 사이트에 올리는 글이다. CI 기계의 경로와 흔한 모양의 비밀값을 가린다(모든 비밀값을 알아볼 수는 없다).
+_LOCAL_PATH = re.compile(r"(?<![\w.\-~])(?:/Users/|/home/)[^/\s\"'<>:]*|(?<![\w.\-~])(?:/private/var/|/var/folders/)")
+_SECRETS = re.compile(
+    r"\beyJ[\w-]{8,}\.[\w-]{4,}(?:\.[\w-]*)?|\b(?:gh[pousr]_|github_pat_|glpat-|squ_|sqp_|xox[abprs]-)[\w-]{8,}|\bAKIA[0-9A-Z]{16}\b"
+    r"|(?i:(?<=bearer )|(?<=basic ))[\w.~+/=-]{8,}"
+    r"|(?i:(?<=password=)|(?<=passwd=)|(?<=secret=)|(?<=token=)|(?<=api_key=)|(?<=apikey=))[^\s&\"',;]+")
+_CONTROL = re.compile(r"[\x00-\x08\x0b-\x1f\x7f]")
+
+
+def _public(text: str, limit: int) -> str:
+    """가린 뒤에 자른다(자르기가 비밀값을 반쯤 남겨 가림을 피하지 않게)."""
+    text = _CONTROL.sub("", text[:limit * 20])
+    text = _SECRETS.sub("<가림>", _LOCAL_PATH.sub("~", text))
+    return text if len(text) <= limit else text[:limit].rstrip() + "…"
+
+
+def _ranges(numbers: list[int]) -> str:
+    """[3, 4, 5, 9] -> "3-5, 9"."""
+    parts: list[list[int]] = []
+    for number in sorted(numbers):
+        if parts and number == parts[-1][1] + 1:
+            parts[-1][1] = number
+        else:
+            parts.append([number, number])
+    return ", ".join(str(first) if first == last else f"{first}-{last}" for first, last in parts)
+
+
+def _detail(document: dict, cases: list[Case], lines: dict) -> dict | None:
+    """상세 페이지의 재료. 목록의 건수가 결과 JSON과 다르면(서버가 건수만 준 경우 등) 테스트 목록을 남기지 않는다."""
+    kept_cases = cases if _counts(cases) == document["tests"] else []
+    order = {FAILED: 0, SKIPPED: 1, PASSED: 2}
+    tests = []
+    for case in sorted(kept_cases, key=lambda item: order[item.status])[:MAX_DETAIL_TESTS]:
+        item = {"suite": _public(case.suite, MAX_NAME_CHARS), "name": _public(case.name, MAX_NAME_CHARS),
+                "status": case.status, "seconds": case.seconds}
+        if case.message and len(tests) < MAX_MESSAGES:
+            item["message"] = _public(case.message, MAX_MESSAGE_CHARS)
+        tests.append(item)
+    many_modules = len({module for module, _path in lines}) > 1
+    files = []
+    if document["coverage"]:
+        for (module, path), rows in lines.items():
+            name = "/".join((*(part for part in module if part), path)) if many_modules else path
+            files.append({"file": _public(name, MAX_NAME_CHARS), **_shares(rows.values()),
+                          "missed": _public(_ranges([number for number, row in rows.items() if not row[0]]), 2_000)})
+        files.sort(key=lambda item: (item["line"]["covered"] - item["line"]["total"], item["file"]))
+    if not tests and not files:
+        return None
+    return {"schema": 1, "project": document["project"], "kind": document["kind"], "run": document["source"]["run"],
+            "tests": tests, "testsLeftOut": len(kept_cases) - len(tests),
+            "files": files[:MAX_DETAIL_FILES], "filesLeftOut": max(0, len(files) - MAX_DETAIL_FILES)}
+
+
+def detail_path(kind: str, run: str) -> str:
+    """과제 디렉터리 아래 상세 재료의 자리. 결과 JSON의 글롭(`results/<종류>/*.json`)에 걸리지 않는 곳이다."""
+    return f"results/{kind}/detail/{run}.json"
+
+
+def page_path(kind: str, run: str) -> str:
+    """과제 디렉터리 아래 상세 페이지의 자리."""
+    return f"results/{kind}/{run}.html"
+
+
+def load_detail(project_dir: Path, document: dict) -> dict | None:
+    """결과 JSON 한 건의 상세. 없거나 깨졌거나 다른 실행의 것이면 None(페이지와 링크를 만들지 않는다)."""
+    kind, run = document["kind"], document["source"]["run"]
+    try:
+        detail = json.loads((Path(project_dir) / detail_path(kind, run)).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    if document["outcome"] != MEASURED or _errors(detail, DETAIL_SCHEMA_PATH) or \
+            (detail["project"], detail["kind"], detail["run"]) != (document["project"], kind, run):
+        return None
+    if detail["tests"] and len(detail["tests"]) + detail["testsLeftOut"] != sum(document["tests"][key] for key in _MERGE_ORDER):
+        return None
+    return detail
 
 
 # --- 결과 JSON ------------------------------------------------------------------------------------
 
 def build(*, project: str, host: str, repo: str, kind: str, source: dict, commit: str, branch: str, finished_at: str,
-          run_failed: bool, bundles: list[tuple[list[bytes], list[bytes]]], counted: dict | None = None) -> dict:
-    """결과 JSON 한 건. bundles는 묶음마다의 (테스트 결과 파일들, 커버리지 파일들)이다.
+          run_failed: bool, bundles: list[tuple[list[bytes], list[bytes]]],
+          reported: tuple[dict | None, list[Case]] = (None, [])) -> Collected:
+    """결과 JSON 한 건과 상세. bundles는 묶음마다의 (테스트 결과 파일들, 커버리지 파일들)이다.
 
     통과율과 커버리지는 늘 같은 실행에서 온다. 테스트 건수가 없으면 커버리지만 있어도 측정으로 보지 않는다.
-    counted는 파일이 없을 때만 쓰는, 서버가 센 건수다(GitLab 테스트 리포트).
+    reported는 파일이 없을 때만 쓰는, 서버가 센 건수와 테스트 목록이다(GitLab 테스트 리포트).
     """
-    tests = count_tests([test_files for test_files, _ in bundles]) or counted
-    coverage = count_coverage([data for _, files in bundles for data in files]) if tests else None
+    cases = read_tests([test_files for test_files, _ in bundles])
+    tests = _counts(cases)
+    if tests is None:
+        tests, cases = reported
+    lines = read_lines([data for _, files in bundles for data in files]) if tests else {}
+    coverage = _shares(line for rows in lines.values() for line in rows.values()) if lines else None
     outcome = MEASURED if tests else (FAILED_WITHOUT_RESULT if run_failed else NO_RESULT)
-    return {"schema": 1, "project": project, "host": host, "repo": repo, "kind": kind, "source": source, "commit": commit,
-            "branch": branch, "finishedAt": finished_at, "outcome": outcome, "tests": tests, "coverage": coverage}
+    document = {"schema": 1, "project": project, "host": host, "repo": repo, "kind": kind, "source": source,
+                "commit": commit, "branch": branch, "finishedAt": finished_at, "outcome": outcome, "tests": tests,
+                "coverage": coverage}
+    return Collected(document, _detail(document, cases, lines) if tests else None)
 
 
-_validator: Draft202012Validator | None = None
+@functools.lru_cache(maxsize=None)
+def _validator(path: Path) -> Draft202012Validator:
+    return Draft202012Validator(json.loads(path.read_text(encoding="utf-8")))
+
+
+def _errors(document, path: Path) -> list[str]:
+    return [f"{'.'.join(str(part) for part in error.absolute_path) or '<root>'}: {error.message}"
+            for error in _validator(path).iter_errors(document)]
 
 
 def problems_in(document) -> list[str]:
     """스키마를 어긴 곳(없으면 빈 목록)."""
-    global _validator
-    if _validator is None:
-        _validator = Draft202012Validator(json.loads(SCHEMA_PATH.read_text(encoding="utf-8")))
-    return [f"{'.'.join(str(part) for part in error.absolute_path) or '<root>'}: {error.message}"
-            for error in _validator.iter_errors(document)]
+    return _errors(document, SCHEMA_PATH)
 
 
 def belongs_to(document: dict, project) -> bool:

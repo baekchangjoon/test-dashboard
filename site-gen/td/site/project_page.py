@@ -135,6 +135,16 @@ def _share(part: dict | None) -> str:
     return pct(part["covered"] / part["total"]) if part else "—"
 
 
+def _pass_text(tests: dict) -> tuple[str, list[str], str]:
+    """(통과 수, 덧붙일 말, 색). 건너뛴 테스트는 분모에 넣지 않는다."""
+    total = tests["passed"] + tests["failed"]
+    notes = [f"실패 {tests['failed']}"] if tests["failed"] else []
+    if tests["skipped"] and total:
+        notes.append(f"건너뜀 {tests['skipped']}")
+    return (f"{tests['passed']}/{total}" if total else "모두 건너뜀", notes,
+            "s-crit" if tests["failed"] else ("s-good" if total else "s-none"))
+
+
 def _results_view(project: dict) -> dict | None:
     """"CI 테스트 결과" 카드. 결과 수집을 한 적 없는 과제(예전 스냅숏)는 None."""
     state = project["resultsState"]
@@ -142,20 +152,19 @@ def _results_view(project: dict) -> dict | None:
         return None
     rows = []
     for item in project["results"]:
-        tests, coverage = item["tests"], item["coverage"]
+        coverage, detail = item["coverage"], item["detail"]
         measured = item["outcome"] == results.MEASURED
+        page = results.page_path(item["kind"], item["source"]["run"]) if detail else None
         if measured:
-            total = tests["passed"] + tests["failed"]
-            text = f"{tests['passed']}/{total}" if total else "모두 건너뜀"
-            notes = [f"실패 {tests['failed']}"] if tests["failed"] else []
-            if tests["skipped"] and total:
-                notes.append(f"건너뜀 {tests['skipped']}")
-            level = "s-crit" if tests["failed"] else ("s-good" if total else "s-none")
+            text, notes, level = _pass_text(item["tests"])
+            tests_href = f"{page}#{'failed' if item['tests']['failed'] else 'tests'}" if detail and detail["tests"] else None
         else:
             failed = item["outcome"] == results.FAILED_WITHOUT_RESULT
             text, notes, level = ("결과 없이 실패", [], "s-warn") if failed else ("결과 파일 없음", [], "s-none")
+            tests_href = item["source"]["url"] if failed else None      # 까닭은 실행 로그에만 있다
         rows.append({
             "kind": item["kind"], "label": results.KIND_LABELS[item["kind"]], "text": text, "level": level,
+            "testsHref": tests_href, "coverageHref": f"{page}#coverage" if detail and detail["files"] else None,
             "note": " · ".join(notes), "line": _share(coverage["line"]) if coverage else None,
             "branch": _share(coverage["branch"]) if coverage else None, "measured": measured,
             "source": results.SOURCE_LABELS[item["source"]["type"]], "href": item["source"]["url"],
@@ -404,6 +413,56 @@ def render_project(env, project: dict, cfg: Config, base: Path, entry: dict) -> 
         stale=_date_text(stale) if stale else None,
         data_json=json_for_script({"schema": 1, "project": entry, "series": series_doc}))
     return html, series_doc
+
+
+CASE_LABELS = {results.PASSED: ("통과", "s-good"), results.FAILED: ("실패", "s-crit"), results.SKIPPED: ("건너뜀", "s-none")}
+OPEN_GROUPS = 5         # 묶음이 이보다 많으면 접어 둔다(실패한 테스트는 위에 따로 펼쳐 보인다)
+
+
+def _share_view(part: dict | None) -> dict:
+    return {"text": _share(part), "sub": f"{part['covered']}/{part['total']}" if part else ""}
+
+
+def _case_groups(cases: list[dict]) -> list[dict]:
+    """테스트를 클래스로 묶는다. 실패가 있는 묶음이 먼저다."""
+    suites: dict[str, list[dict]] = {}
+    for case in cases:
+        suites.setdefault(case["suite"], []).append(case)
+    groups = []
+    for suite, items in suites.items():
+        count = {status: sum(1 for case in items if case["status"] == status) for status in CASE_LABELS}
+        notes = [f"{CASE_LABELS[status][0]} {number}" for status, number in count.items() if number]
+        groups.append({"suite": suite or "(이름 없음)", "failed": count[results.FAILED], "note": " · ".join(notes), "cases": [
+            {**case, "label": CASE_LABELS[case["status"]][0], "level": CASE_LABELS[case["status"]][1],
+             "time": "—" if case["seconds"] is None else f"{case['seconds']:.2f}초"} for case in items]})
+    groups.sort(key=lambda group: (not group["failed"], group["suite"]))
+    for group in groups:
+        group["open"] = len(groups) <= OPEN_GROUPS
+    return groups
+
+
+def render_results(env, project: dict) -> list[tuple[str, str]]:
+    """과제의 결과 상세 페이지들: (과제 디렉터리 아래 경로, HTML). 상세가 있는 결과만 그린다."""
+    pages = []
+    for item in project["results"]:
+        detail = item["detail"]
+        if not detail:
+            continue
+        tests, coverage = item["tests"], item["coverage"] or {}
+        passed, notes, level = _pass_text(tests)
+        total = sum(tests.values())
+        headline = f"테스트 {total}건 중 {tests['failed']}건이 실패했습니다" if tests["failed"] else f"테스트 {total}건 중 실패가 없습니다"
+        pages.append((results.page_path(item["kind"], item["source"]["run"]), env.get_template("result.html.j2").render(
+            static_href="../../../../static/v2/", project_name=project["name"], label=results.KIND_LABELS[item["kind"]],
+            headline=headline, passed=passed, note=" · ".join(notes), level=level,
+            meta=f"{item['branch']} 브랜치 · 커밋 {item['commit'][:7]} · {_time_text(item['finishedAt'])} UTC에 끝남",
+            source={"label": results.SOURCE_LABELS[item["source"]["type"]], "href": item["source"]["url"]},
+            line=_share_view(coverage.get("line")), branch=_share_view(coverage.get("branch")),
+            failures=[case for case in detail["tests"] if case["status"] == results.FAILED],
+            groups=_case_groups(detail["tests"]), tests_left_out=detail["testsLeftOut"],
+            files=[{**file, "line": _share_view(file["line"]), "branch": _share_view(file["branch"])} for file in detail["files"]],
+            files_left_out=detail["filesLeftOut"])))
+    return pages
 
 
 def render_landing(env, sut: str, project_name: str | None) -> str:
