@@ -30,6 +30,19 @@
 
 2026-12-28에 GitLab 16.11의 공개 프로젝트(`test-dashboard/collect-trial`)를 토큰 없이 읽었다. 파이프라인 5개를 각각 최신으로 두고 과제 페이지까지 만들어 통과 3/3, 실패 2/3(Line, Branch 있음과 없음), "결과 파일 없음", "결과 없이 실패"가 맞게 나왔다. 토큰을 쓰는 읽기와 산출물을 다른 저장소로 넘기는 서버는 가짜 서버로만 시험했다.
 
+## 실제 GitHub에서 확인한 것
+
+2026-12-28에 등록된 과제 4개를 실제 `gh`로 읽고, 받은 묶음을 `testsuite` 속성으로 따로 세어 견주었다. 모두 같았다.
+
+| 과제 | 화면 | 고른 실행 |
+|---|---|---|
+| hotspot-analysis | Unit 333/333 | 52227901896 |
+| spring-chaos-harness | Unit 327/327, E2E 30/30 | Gate 46795320002, Compare 52175320173 |
+| token-stats | Unit 587/587, 건너뜀 1 | 52124262526 |
+| CEF-Browser | "CI에 올라온 테스트 결과 파일이 없습니다." | 보관 기간 7일이 지나 산출물이 없다 |
+
+한 종류를 두 워크플로가 올리면 가장 최근 실행만 보인다. spring-chaos-harness의 E2E는 매주 도는 Compare가 보이고, push 때 도는 Gate의 44건은 가려진다.
+
 ## 고친 기존 테스트
 
 - `test_dashboard_config.py`의 "`schema`가 1이 아님" 두 건: `schema: 2`가 올바른 값이 되어 `schema: 3`으로 바꿨다(REQ-076).
