@@ -406,17 +406,21 @@ def _remove_det_files(out_dir: Path) -> None:
         (out_dir / name).unlink(missing_ok=True)
 
 
-def render_det_html(viz_doc: dict, css_href: str, nav_html: str | None = None) -> str:
+def render_det_html(viz_doc: dict, css_href: str, nav_html: str | None = None, run_links=None) -> str:
     """det-viz 문서 → 단독으로 열리는 det.html 문자열. Cytoscape와 detviz.js를 인라인하고 데이터는 JSON 스크립트에 싣는다."""
     from td.site.pages import STATIC_DIR, jinja_env, json_for_script
     summary = viz_doc["aggregates"]["summary"]
+    methods = {str(name) for entry in (viz_doc["factors"].get("sources") or {}).values() for name in entry.get("methods") or []}
+    files = {name: run_links.class_file(name) for name in sorted(methods)} if run_links else {}
     return jinja_env().get_template("det.html.j2").render(
         gen_id=viz_doc.get("genId"), summary=summary, css_href=css_href, nav_html=nav_html, data_json=json_for_script(viz_doc),
+        gen_href=run_links.generation(viz_doc.get("genId")) if run_links else None,
+        links_json=json_for_script({"files": {name: href for name, href in files.items() if href}}),
         cytoscape_js=(STATIC_DIR / "vendor" / "cytoscape.min.js").read_text(encoding="utf-8"),
         viz_js=(STATIC_DIR / "detviz.js").read_text(encoding="utf-8"))
 
 
-def _render_det_page(out_dir: Path, document: dict, css_href: str, nav_html: str | None = None) -> None:
+def _render_det_page(out_dir: Path, document: dict, css_href: str, nav_html: str | None = None, run_links=None) -> None:
     """det.html을 그리거나 지운다. det-viz.json이 있고 viz ok일 때만 그린다. viz 키가 없으면 absent로 보고 문서는 그대로 둔다.
     렌더 실패(또는 ok인데 det-viz.json이 없음)는 det 파일을 지우고 메모리 문서의 viz를 failed로 바꾼다(compare.html은 계속)."""
     viz = _viz_block(document)
@@ -430,7 +434,7 @@ def _render_det_page(out_dir: Path, document: dict, css_href: str, nav_html: str
         from td import detviz
         viz_doc = json.loads(data_path.read_text(encoding="utf-8"))
         detviz.validate(viz_doc)
-        (out_dir / DET_HTML_FILE).write_text(render_det_html(viz_doc, css_href, nav_html), encoding="utf-8")
+        (out_dir / DET_HTML_FILE).write_text(render_det_html(viz_doc, css_href, nav_html, run_links), encoding="utf-8")
     except Exception as exc:  # noqa: BLE001 - 시각화 실패는 compare 결과를 실패시키지 않는다(REQ-209)
         _remove_det_files(out_dir)
         _mark_viz_failed(document, _failure_reason("det 조합 시각화 렌더 실패", exc))
@@ -457,18 +461,21 @@ def _build_det_viz(run_dir: Path, out_dir: Path, document: dict) -> None:
 
 
 # --- 화면 ---------------------------------------------------------------------------------------
-def render_page(out_dir, document: dict, css_href: str = "app.css", copy_css: bool = True, nav_html: str | None = None) -> Path:
+def render_page(out_dir, document: dict, css_href: str = "app.css", copy_css: bool = True, nav_html: str | None = None,
+                run_links=None) -> Path:
     """`compare.html`을 쓴다. copy_css=True면 단독 열람용으로 app.css를 같은 디렉터리에 둔다(사이트 조립은 False와
     `…/static/v2/app.css`, 공통 띠 nav_html). det.html을 먼저 그리고(또는 지우고), compare.html은 det.html 파일이 있을 때만
     링크한다. det.html 실패는 `document`의 deterministic.viz를 failed로 바꿀 수 있다(호출자가 바뀐 문서를 저장한다)."""
+    from td.site import links
     from td.site.pages import copy_app_css, jinja_env, static_href_of
     out_dir = Path(out_dir)
     if copy_css:
         copy_app_css(out_dir)
-    _render_det_page(out_dir, document, css_href, nav_html)
+    _render_det_page(out_dir, document, css_href, nav_html, run_links)
     template = jinja_env().get_template("compare.html.j2")
     html = template.render(doc=document, css_href=css_href, static_href=static_href_of(css_href), nav_html=nav_html,
-                           rows=display_rows(document), dots=dot_plots(document),
+                           rows=display_rows(document), dots=dot_plots(document), dot_keys=[key for key, _ in DOT_METRICS],
+                           run_links=run_links or links.NO_LINKS,
                            regime_labels={arm: regime_label(entry.get("inputRegime")) for arm, entry in document["arms"].items()},
                            reference_arms=REFERENCE_ARMS, det_viz=_viz_block(document),
                            det_link=(out_dir / DET_HTML_FILE).is_file())
@@ -538,8 +545,10 @@ def dot_plots(document: dict) -> list[dict]:
         for index, (arm, entry) in enumerate(document["arms"].items()):
             values = entry["metrics"][key]["values"] if entry["status"] == "ok" else []
             points = [round(left + v * (width - left - right), 1) for v in values if v is not None]
+            measured = [gen["genId"] for gen in entry.get("generations") or [] if gen.get("status") == "measured"]
+            gens = [gen for gen, v in zip(measured, values) if v is not None] if len(measured) == len(values) else []
             stat = entry["metrics"][key]
-            rows.append({"arm": arm, "y": 20 + index * row_h, "color": DOT_COLORS[arm], "points": points,
+            rows.append({"arm": arm, "y": 20 + index * row_h, "color": DOT_COLORS[arm], "points": points, "gens": gens,
                          "values": [f"{v * 100:.1f}%" for v in values if v is not None], "skipped": entry["status"] != "ok",
                          "range": (round(left + stat["min"] * (width - left - right), 1),
                                    round(left + stat["max"] * (width - left - right), 1)) if stat["n"] else None})

@@ -14,7 +14,7 @@ from pathlib import Path
 
 from td import dashboard_config
 from td.dashboard_config import Config, ConfigError
-from td.site import metrics, project_page
+from td.site import links, metrics, project_page
 from td.site.pages import STATIC_DIR, jinja_env, json_for_script, read_json as _read
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
@@ -217,6 +217,31 @@ def projects_document(projects: list[dict], cfg: Config) -> dict:
             "summary": metrics.aggregate(projects, cfg), "rules": dashboard_config.rules_text(cfg)}
 
 
+# 첫 화면 위쪽 수치가 여는 곳: 아래 표를 그 열로 정렬하거나 그 상태로 거른다(지표 → 동작, 값, 필요한 열)
+SUMMARY_LINKS = {
+    "ci.successRateAll": ("sort", "ci.successRate"), "sonar.gatePassCount": ("sort", "sonar.gate"),
+    "sonar.coverageNonZeroCount": ("sort", "sonar.coverage"), "status.noneCount": ("filter", "none"),
+}
+
+
+def _summary_links(cfg: Config) -> dict[str, dict]:
+    found = {}
+    for name, (kind, value) in SUMMARY_LINKS.items():
+        if kind == "filter":
+            found[name] = {"kind": kind, "value": value, "title": "이 과제만 보기"}
+        elif value in cfg.home["columns"]:
+            found[name] = {"kind": kind, "value": value, "title": f"{COLUMN_LABELS[value]} 순으로 보기"}
+    return found
+
+
+def _cell_link(column: str, project: dict) -> links.Link | None:
+    """첫 화면 표의 칸이 여는 곳: 과제 페이지에서 그 값이 있는 자리. 최근 변경은 저장소의 커밋 목록이다."""
+    if column == "repo.pushedAt":
+        repo = links.repo_of(project)
+        return links.link(repo.commits(project["branch"]), "커밋 목록") if repo else None
+    return links.value(project, column, project_href(project["name"]))
+
+
 def _home_rows(projects: list[dict], cfg: Config) -> list[dict]:
     """템플릿이 그릴 행: 칸마다 글자·설명·정렬 값, 상세의 지표."""
     rows = []
@@ -224,7 +249,9 @@ def _home_rows(projects: list[dict], cfg: Config) -> list[dict]:
         cells = {}
         for column in cfg.home["columns"]:
             text, title = dashboard_config.cell_text(column, project)
-            cells[column] = {"text": text, "title": title, "sort": _sort_value(column, project, cfg)}
+            measured = text != "—" and text not in (dashboard_config.TEXT_NOT_CONNECTED, dashboard_config.TEXT_UNMEASURED)
+            cells[column] = {"text": text, "title": title, "sort": _sort_value(column, project, cfg),
+                             "link": _cell_link(column, project) if measured or project["ciHistory"] and column == "ci.history" else None}
         values = project["values"]
         if values.get("ci.runs") and values.get("ci.successes") is not None and "ci.successRate" in cells:
             # 성공 수가 없으면 "0 / N회"로 쓰지 않고 줄을 뺀다(없는 값을 0으로 채우지 않는다)
@@ -232,10 +259,16 @@ def _home_rows(projects: list[dict], cfg: Config) -> list[dict]:
         detail_names = ((DETAIL_METRICS_CI if project["repo"] else ()) + DETAIL_METRICS_SONAR
                         + (DETAIL_METRICS_PIPELINE if project["pipeline"] else ()))
         detail = [{"metric": name, "label": dashboard_config.CATALOG[name].label,
-                   "text": dashboard_config.cell_text(name, project)[0]} for name in detail_names]
+                   "text": dashboard_config.cell_text(name, project)[0],
+                   "link": _cell_link(name, project) if values.get(name) is not None else None} for name in detail_names]
+        verdict, page = project["verdict"], project_href(project["name"])
+        run_page = Path(project["latestRunDir"]) / "index.html" if project["latestRunDir"] else None
         stale = project["stale"]
         rows.append({
             "project": project, "cells": cells, "detail": detail,
+            "reasons": [(text, links.reason(project, metric, page)) for text, metric in zip(verdict["reasons"], verdict["metrics"])],
+            "runLink": links.link(f"suts/{project['sut']}/runs/{run_page.parent.name}/index.html", "최근 실행 결과")
+            if run_page and run_page.is_file() else None,
             "stale": f"{stale[:4]}-{stale[4:6]}-{stale[6:8]}" if stale else None,
             "advice": (dashboard_config.none_advice(cfg) if project["verdict"]["level"] == "none"
                        else DETAIL_ADVICE[project["verdict"]["level"]]),
@@ -258,7 +291,9 @@ def render_home(env, projects: list[dict], cfg: Config, document: dict, test_ind
     return env.get_template("home.html.j2").render(
         static_href="static/v2/", projects=projects, rows=_home_rows(projects, cfg), columns=columns,
         filters=filters, headline=headline, headline_text=headline_text(headline),
-        none_count=counts["none"], none_sources="·".join(dashboard_config.none_sources(cfg)), summary=document["summary"], rules=document["rules"],
+        none_count=counts["none"], none_sources="·".join(dashboard_config.none_sources(cfg)), summary=document["summary"],
+        rules_href=links.DASHBOARD_FILES + "dashboard.yaml",
+        summary_links=_summary_links(cfg), rules=document["rules"],
         zero_coverage=zero_coverage, zero_note=ZERO_COVERAGE_NOTE, empty_text=EMPTY_TEXT,
         data_date=f"{data_date[:4]}-{data_date[4:6]}-{data_date[6:8]}" if data_date else None,
         data_json=json_for_script(document), test_index_href=test_index_href)

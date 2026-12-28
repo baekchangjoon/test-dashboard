@@ -39,10 +39,11 @@ from typing import Callable, Mapping
 
 import yaml
 
-from td import collect_gitlab, collect_results, dashboard_config, redact, results, state
+from td import collect_gitlab, collect_results, dashboard_config, redact, results, source_paths, state
 from td import sonar as sonar_api
 from td.collect_results import FetchError
-from td.dashboard_config import Config, ConfigError, Host, Project
+from td.dashboard_config import GITHUB_URL, Config, ConfigError, Host, Project
+from td.repo_links import RepoLinks
 from td.site.metrics import COLLECT_STATE_FILE, load_snapshots
 
 READ_TIMEOUT_SEC = 30          # 요청당 읽기 제한(남은 전체 예산보다 길면 남은 예산으로 줄인다)
@@ -383,6 +384,25 @@ def summarize_runs(conclusions_newest_first: list) -> dict:
             "history": [1 if conclusion in SUCCESS_CONCLUSIONS else 0 for conclusion in reversed(counted)]}
 
 
+def recent_links(runs_newest_first: list[dict], links, at_key: str) -> list[dict]:
+    """`history`와 같은 실행을 같은 순서(오래된 것부터)로: `{run, url, at, ok}`. 주소는 응답의 값이 아니라 번호로 만든다."""
+    return [{"run": str(run["id"]), "url": links.run(run["id"]), "at": str(run.get(at_key) or ""),
+             "ok": run["conclusion"] in SUCCESS_CONCLUSIONS}
+            for run in reversed(runs_newest_first)
+            if run.get("conclusion") in SUCCESS_CONCLUSIONS | FAILURE_CONCLUSIONS and isinstance(run.get("id"), int)]
+
+
+def checks_url(check_runs: list, names: list[str], links) -> str | None:
+    """실패한 검사를 볼 곳: 하나면 그 검사, 여럿이면 그 커밋의 검사 목록. 그 저장소의 주소가 아니면 쓰지 않는다."""
+    failed = [check for check in check_runs if isinstance(check, dict) and check.get("name") in names
+              and check.get("conclusion") in FAILURE_CONCLUSIONS]
+    if len(names) == 1 and failed:
+        url = str(max(failed, key=lambda check: check.get("started_at") or "").get("html_url") or "")
+        if re.fullmatch(re.escape(links.url) + r"/[A-Za-z0-9/_?=&#.-]+", url):
+            return url
+    return next((links.checks(check.get("head_sha")) for check in failed if links.checks(check.get("head_sha"))), None)
+
+
 def failed_checks(check_runs: list) -> list[str]:
     """이름마다 가장 늦게 시작한 검사만 본다. 그것이 끝났고 결론이 실패 분류면 그 이름을 센다(진행 중은 세지 않는다)."""
     latest: dict[str, dict] = {}
@@ -413,6 +433,8 @@ def _collect_ci(ctx: _Context, repo: str, branch: str) -> tuple[dict | None, str
     except FetchError as exc:
         problems.append({"source": "ci", "reason": f"Actions 실행 목록을 읽지 못했다: {exc}"})
     check_names: list[str] | None = None
+    check_page: str | None = None
+    links = RepoLinks("github", f"{GITHUB_URL}/{repo}")
     branch_path = urllib.parse.quote(branch, safe="")
     try:
         status, payload = ctx.gh(f"repos/{repo}/commits/{branch_path}/check-runs?per_page={CHECKS_PER_PAGE}")
@@ -421,6 +443,7 @@ def _collect_ci(ctx: _Context, repo: str, branch: str) -> tuple[dict | None, str
             if not isinstance(check_runs, list):
                 raise FetchError("Check Runs 응답의 모양이 틀리다")
             check_names = failed_checks(check_runs)
+            check_page = checks_url(check_runs, check_names, links)
     except FetchError as exc:
         problems.append({"source": "ci", "reason": f"최신 커밋의 검사 결과를 읽지 못했다: {exc}"})
     if run_summary is None and check_names is None and problems:
@@ -429,6 +452,8 @@ def _collect_ci(ctx: _Context, repo: str, branch: str) -> tuple[dict | None, str
                               "lastFailed": None, "history": []})
     ci["failedChecks"] = len(check_names) if check_names is not None else None
     ci["failedCheckNames"] = check_names or []
+    ci["recent"] = recent_links(recent_runs or [], links, "created_at")
+    ci["checksUrl"] = check_page
     if problems:
         return ci, "failed", problems, recent_runs
     return ci, ("ok" if ci["runs"] else "none"), problems, recent_runs
@@ -442,20 +467,48 @@ def _collect_gitlab_ci(ctx: _Context, host: Host, repo: str, branch: str
     except FetchError as exc:
         return None, "failed", [{"source": "ci", "reason": f"파이프라인 목록을 읽지 못했다: {exc}"}], None
     ci = summarize_runs([collect_gitlab.CONCLUSIONS.get(item["status"]) for item in pipelines])
-    ci.update(failedChecks=None, failedCheckNames=[])
+    links = RepoLinks("gitlab", f"{host.url}/{repo}")
+    ci.update(failedChecks=None, failedCheckNames=[], checksUrl=None, recent=recent_links(
+        [{**item, "conclusion": collect_gitlab.CONCLUSIONS.get(item["status"]), "created_at": collect_gitlab.utc(item.get("created_at"))}
+         for item in pipelines], links, "created_at"))
     latest = next((item for item in pipelines if item["status"] in collect_gitlab.CONCLUSIONS), None)
     if latest is None:
         return ci, "none", [], pipelines
     try:
-        names = sorted({job["name"] for job in collect_gitlab.jobs(ctx, host, repo, latest["id"])
-                        if job.get("status") == "failed" and not job.get("allow_failure")})
+        failed = {job["name"]: job["id"] for job in collect_gitlab.jobs(ctx, host, repo, latest["id"])
+                  if job.get("status") == "failed" and not job.get("allow_failure")}
+        names = sorted(failed)
     except FetchError as exc:
         return ci, "failed", [{"source": "ci", "reason": f"작업 목록을 읽지 못했다: {exc}"}], pipelines
     ci.update(failedChecks=len(names), failedCheckNames=names)
+    if names:
+        ci["checksUrl"] = f"{links.url}/-/jobs/{failed[names[0]]}" if len(names) == 1 else links.run(latest["id"])
     return ci, "ok", [], pipelines
 
 
 # --- Sonar 수집 ---------------------------------------------------------------------------------
+
+def _attach_sources(ctx: _Context, host: Host, repo: str, collected: list[results.Collected]) -> None:
+    """새로 읽은 결과의 테스트 클래스와 파일에 저장소 경로를 단다. 파일 목록은 커밋마다 한 번 읽고, 못 읽어도 결과는 그대로 쓴다."""
+    trees: dict[str, source_paths.Tree | None] = {}
+    for document, detail in collected:
+        commit = document["commit"]
+        if detail is None or not re.fullmatch(r"[0-9a-f]{7,64}", commit):
+            continue
+        if commit not in trees:
+            trees[commit] = (collect_gitlab.source_tree(ctx, host, repo, commit) if host.type == "gitlab"
+                             else collect_results.source_tree(ctx, repo, commit))
+        if trees[commit] is not None:
+            source_paths.attach(detail, trees[commit])
+
+
+def _dashboard_url(base: str, key: str) -> str | None:
+    """SonarQube 과제 화면. 이 PC에서만 열리는 주소(localhost 등)는 남기지 않는다."""
+    name = urllib.parse.urlsplit(base).hostname or ""
+    if "." not in name or name.startswith("127."):
+        return None
+    return f"{base}/dashboard?{urllib.parse.urlencode({'id': key})}"
+
 
 def _collect_sonar(ctx: _Context, key: str) -> tuple[dict | None, str, list[dict]]:
     """(sonar 값, 출처 상태 ok|absent|failed, 문제 목록). 프로젝트 404는 실패가 아니라 없음이다."""
@@ -476,6 +529,7 @@ def _collect_sonar(ctx: _Context, key: str) -> tuple[dict | None, str, list[dict
     measures = {item.get("metric"): item.get("value")
                 for item in (measures_doc.get("component") or {}).get("measures") or [] if isinstance(item, dict)}
     return {
+        **({"url": url} if (url := _dashboard_url(ctx.sonar_url, key)) else {}),
         "gate": gate if isinstance(gate, str) and gate else "NONE",
         "coverage": _to_float(measures.get("coverage")),
         "bugs": _to_int(measures.get("bugs")),
@@ -585,6 +639,7 @@ def collect(cfg: Config, site: Path, suts_dir: Path, *, now: datetime, env: Mapp
             item.results, item.results_state, problems = collect_results.collect_github(
                 ctx, item.project, branch, item.recent_runs, project_dir)
         item.problems += problems
+        _attach_sources(ctx, host, item.project.repo, item.results)
 
     # 5. 쓰기(공개로 확정된 과제만)
     written: list[str] = []

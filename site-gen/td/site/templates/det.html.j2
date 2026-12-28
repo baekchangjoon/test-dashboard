@@ -1,3 +1,4 @@
+{% from "_links.html.j2" import lk %}
 <!doctype html>
 <html lang="ko">
 <head>
@@ -54,7 +55,7 @@ details.heat-ep summary { cursor: pointer; overflow-wrap: anywhere; }
 <header class="site-header"><div class="wrap"><strong>test-dashboard</strong> / <a href="compare.html">arm 비교 판정</a></div></header>
 <main class="wrap">
 <h1>det 조합 시각화</h1>
-<p class="muted">generation {{ gen_id }} · 엔드포인트 {{ summary.endpoints }} · 필드 {{ summary.fields }} · 클래스 {{ summary.classes }}(valid 포함). 집계는 모델 안(inModel) 케이스만 센다.</p>
+<p class="muted">generation {{ lk(gen_id, gen_href) }} · 엔드포인트 {{ summary.endpoints }} · 필드 {{ summary.fields }} · 클래스 {{ summary.classes }}(valid 포함). 집계는 모델 안(inModel) 케이스만 센다.</p>
 
 <h2>요약</h2>
 <section class="det-summary" id="det-summary" aria-label="요약 띠"></section>
@@ -87,6 +88,7 @@ details.heat-ep summary { cursor: pointer; overflow-wrap: anywhere; }
 <div id="det-unresolved"></div>
 <p class="muted">원본 데이터: <a href="det-viz.json">det-viz.json</a></p>
 </main>
+<script type="application/json" id="td-links">{{ links_json | safe }}</script>
 <script type="application/json" id="td-data">{{ data_json | safe }}</script>
 <script>
 {{ cytoscape_js | safe }}

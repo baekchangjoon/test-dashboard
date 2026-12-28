@@ -180,7 +180,7 @@ def test_build_projects_values_sources_and_order(tmp_path):
     kn = by_name["kn"]
     assert not kn["pipeline"] and kn["values"]["sonar.gate"] == "OK" and kn["values"]["sonar.coverage"] == 80.0
     assert kn["sources"] == {"ci": "ok", "sonar": "ok"} and kn["ciHistory"] == [1] * 10 and kn["stale"] is None
-    assert kn["verdict"] == {"level": "good", "label": "양호", "reasons": [], "partial": False}
+    assert kn["verdict"] == {"level": "good", "label": "양호", "reasons": [], "metrics": [], "partial": False}
     assert kn["headline"] == "판정 규칙에 걸린 항목이 없습니다"
     assert pet["sources"] == {"ci": None, "sonar": None}
     # 정렬: 수준 순서(crit, warn, none, good) 안에서 이름(대소문자 무시)

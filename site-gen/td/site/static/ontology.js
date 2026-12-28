@@ -75,6 +75,15 @@
   });
 
   // --- 속성 패널 ---
+  // 클래스 이름은 저장소의 그 파일로 연결한다(td-links에 있는 것만)
+  var linkData = document.getElementById("td-links");
+  var files = linkData ? JSON.parse(linkData.textContent).files || {} : {};
+  function classLink(text) {
+    if (!Object.prototype.hasOwnProperty.call(files, text)) return document.createTextNode(text);
+    var link = el("a", text, "lk");
+    link.href = files[text];
+    return link;
+  }
   var panel = document.getElementById("panel");
   function selectNode(node) {
     cy.elements().unselect();
@@ -94,7 +103,15 @@
     Object.keys(props).forEach(function (key) {
       var value = props[key];
       list.appendChild(el("dt", key));
-      list.appendChild(el("dd", typeof value === "string" ? value : JSON.stringify(value, null, 2)));
+      var cell = el("dd");
+      if (typeof value === "string") cell.appendChild(classLink(value));
+      else if (Array.isArray(value) && value.some(function (item) { return files[item]; })) {
+        value.forEach(function (item, position) {
+          if (position) cell.appendChild(document.createTextNode("\n"));
+          cell.appendChild(classLink(String(item)));
+        });
+      } else cell.textContent = JSON.stringify(value, null, 2);
+      list.appendChild(cell);
     });
     panel.appendChild(list);
     var neighbors = node.neighborhood("node");

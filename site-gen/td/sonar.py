@@ -216,15 +216,18 @@ def export(key: str, *, client: SonarClient | None = None, ce_task_id: str | Non
 
 
 # --- 렌더링 -----------------------------------------------------------------------------------------
-def render(doc: dict, out_dir, css_href: str = APP_CSS, copy_css: bool = True, nav_html: str | None = None) -> Path:
+def render(doc: dict, out_dir, css_href: str = APP_CSS, copy_css: bool = True, nav_html: str | None = None,
+           run_links=None) -> Path:
     """`sonar.html`을 쓴다. copy_css=True면 단독 열람용으로 app.css를 같은 디렉터리에 둔다(사이트 조립은 False와
-    `…/static/v2/app.css`, 공통 띠 nav_html)."""
+    `…/static/v2/app.css`, 공통 띠 nav_html, 같은 run의 주소 run_links)."""
+    from td.site import links
     out_dir = Path(out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
     if copy_css:
         copy_app_css(out_dir)
     html = jinja_env().get_template("sonar.html.j2").render(doc=doc, css_href=css_href, static_href=static_href_of(css_href),
-                                                            nav_html=nav_html, rows=HTML_ROWS, max_items=MAX_ITEMS)
+                                                            nav_html=nav_html, rows=HTML_ROWS, max_items=MAX_ITEMS,
+                                                            run_links=run_links or links.NO_LINKS, links=links)
     target = out_dir / "sonar.html"
     target.write_text(html)
     return target

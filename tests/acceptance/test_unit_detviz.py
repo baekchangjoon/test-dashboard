@@ -843,7 +843,7 @@ def test_req209_render_error(tmp_path, monkeypatch):
     """(d) det.html 템플릿 예외 → compare.html은 생기고 링크 없음, det.html 없음, viz failed."""
     from td import compare
 
-    def broken(viz_doc, css_href, nav_html=None):
+    def broken(viz_doc, css_href, nav_html=None, run_links=None):
         raise RuntimeError("template exploded")
     monkeypatch.setattr(compare, "render_det_html", broken)
     run_dir, _gen = _det_compare_run(tmp_path, monkeypatch)
@@ -864,7 +864,7 @@ def test_req209_rerender_error(tmp_path, monkeypatch):
     out = _run_compare(run_dir)
     assert (out / "det.html").is_file()
 
-    def broken(viz_doc, css_href, nav_html=None):
+    def broken(viz_doc, css_href, nav_html=None, run_links=None):
         raise RuntimeError("rerender exploded")
     monkeypatch.setattr(compare, "render_det_html", broken)
     assert layout.RERENDER["compare/"] is layout._rerender_compare
@@ -1039,7 +1039,7 @@ def test_req211_static_rules(tmp_path):
     html = compare.render_det_html(detviz.build(gen_dir, s07_dir), "site.css")
     assert "<script src=" not in html and not re.search(r"<script[^>]*\bsrc\s*=", html)
     assert "Cytoscape Consortium" in html and script.strip()[:200] in html
-    assert html.count('<script type="application/json"') == 1
+    assert html.count('<script type="application/json"') == 2     # 데이터(td-data)와 링크(td-links)
 
 
 def _scroll_widths(page) -> list[int]:

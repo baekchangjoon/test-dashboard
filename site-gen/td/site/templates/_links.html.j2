@@ -1,0 +1,15 @@
+{# 글자를 링크로 그리는 공통 매크로(REQ-346). link는 주소 문자열, td.site.links.Link, 또는 None(글자 그대로)이다.
+   바깥 주소에는 rel을 붙이고, 로그인이 필요한 곳(SonarQube)은 자물쇠 표시와 title로 알린다. #}
+{% macro lk(text, link, cls="") -%}
+{%- set href = link if link is string else (link.href if link else "") -%}
+{%- if href -%}
+<a class="lk{{ ' ' ~ cls if cls }}{{ ' lk-auth' if link is not string and link.auth }}" href="{{ href }}"{% if link is not string and link.title %} title="{{ link.title }}"{% endif %}{% if href.startswith("http") %} rel="noopener noreferrer"{% endif %}>{{ text }}</a>
+{%- else -%}{{ text }}{%- endif -%}
+{%- endmacro %}
+{% macro login_note(kpis) -%}
+{% if kpis | selectattr("link") | selectattr("link.auth") | list %}<p class="sub dim login-note"><span class="lk-auth">자물쇠</span> 표시가 있는 값은 SonarQube를 엽니다. 로그인해야 볼 수 있습니다.</p>{% endif %}
+{%- endmacro %}
+{# KPI 칸의 값과 덧붙인 말. sub는 (글자, 링크)의 목록이다. #}
+{% macro kpi(k) -%}
+<div><span>{{ k.label }}</span><b>{{ lk(k.text, k.link) }}</b>{% if k.sub %}<small>{% for text, link in k.sub %}{% if not loop.first %} · {% endif %}{{ lk(text, link) }}{% endfor %}</small>{% endif %}</div>
+{%- endmacro %}

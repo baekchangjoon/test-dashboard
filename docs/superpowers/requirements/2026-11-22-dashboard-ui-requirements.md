@@ -270,7 +270,7 @@
 
 #### REQ-111 — 행 펼침
 - 유형: Functional / 우선순위: Must
-- 수용기준: 화면에서 과제 행을 누르면 그 행의 바로 다음 형제 요소로 상세 행이 생기고 눌린 행의 `aria-expanded`가 `true`다. 상세에 판정 사유, 그 과제의 지표, "과제 페이지 열기" 링크가 있다. 파이프라인 과제의 상세에는 테스트 통과율, 귀속 라인 커버리지, Sonar 게이트, hotspot 1위 이름이 있다. 같은 행을 다시 누르면 상세가 사라진다. 다른 행을 누르면 앞의 상세가 닫힌다. 행에 초점을 두고 Enter를 눌러도 같다.
+- 수용기준: 화면에서 과제 행(링크가 아닌 곳. REQ-348)을 누르면 그 행의 바로 다음 형제 요소로 상세 행이 생기고 눌린 행의 `aria-expanded`가 `true`다. 상세에 판정 사유, 그 과제의 지표, "과제 페이지 열기" 링크가 있다. 파이프라인 과제의 상세에는 테스트 통과율, 귀속 라인 커버리지, Sonar 게이트, hotspot 1위 이름이 있다. 같은 행을 다시 누르면 상세가 사라진다. 다른 행을 누르면 앞의 상세가 닫힌다. 행에 초점을 두고 Enter를 눌러도 같다.
 - 검증 레벨: Int
 
 #### REQ-112 — 스크립트 없는 첫 화면
@@ -477,7 +477,7 @@
 | REQ-108 | SUT 안내 페이지 | test_dashboard_project.py::test_req108_sut_landing | Int | 🟢 passed |
 | REQ-109 | 과제 표와 결론 문장 | test_dashboard_home.py::test_req109_headline_omits_zero_side<br>test_dashboard_home.py::test_req109_rows_order_headline | Int | 🟢 passed |
 | REQ-110 | 거르기와 정렬 | test_dashboard_home.py::test_req110_filter_keeps_sort_and_hides_detail<br>test_dashboard_home.py::test_req110_filter_search_sort | Int | 🟢 passed |
-| REQ-111 | 행 펼침 | test_dashboard_home.py::test_req111_inline_expand<br>test_dashboard_home.py::test_req111_name_link_expands_with_script | Int | 🟢 passed |
+| REQ-111 | 행 펼침 | test_dashboard_home.py::test_req111_inline_expand<br>test_dashboard_home.py::test_req111_name_link_opens_project_and_row_expands | Int | 🟢 passed |
 | REQ-112 | 스크립트 없는 첫 화면 | test_dashboard_home.py::test_req112_without_javascript | Int | 🟢 passed |
 | REQ-113 | 없는 값의 표기 | test_dashboard_home.py::test_req113_failed_ci_source_cells<br>test_dashboard_home.py::test_req113_missing_not_zero | Int | 🟢 passed |
 | REQ-114 | 표시와 각주 | test_dashboard_home.py::test_req114_tags_rules_links | Int | 🟢 passed |

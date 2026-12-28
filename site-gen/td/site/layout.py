@@ -36,9 +36,11 @@ REPORTS: dict[str, tuple[str, str]] = {
 REPORTS_EXTRA: dict[str, list[tuple[str, str]]] = {
     "ontology/": [("OWL 온톨로지 그래프", "owl.html")],
     "compare/": [("det 조합 시각화", "det.html")],
+    "hotspot/": [("hotspot API 리포트", "api_report.html")],
 }
-# 진입 파일이 없으면 링크하지 않는 디렉터리(S04는 jqa/owl 중 한쪽만 있을 수 있다, S12의 det.html은 det 시각화가 있을 때만)
-LINK_ONLY_IF_PRESENT = {"ontology/", "compare/"}
+# 진입 파일이 없으면 링크하지 않는 디렉터리(S04는 jqa/owl 중 한쪽만 있을 수 있다, S12의 det.html은 det 시각화가 있을 때만,
+# hotspot API 리포트는 도구가 만들었을 때만)
+LINK_ONLY_IF_PRESENT = {"ontology/", "compare/", "hotspot/"}
 
 # 리포트 카드의 한 줄 설명(시안 project.html "리포트 바로가기"): 사이트 경로 -> 설명
 # 키는 사이트 경로, 또는 같은 디렉터리의 추가 진입 파일이면 그 파일까지(`ontology/owl.html`)
@@ -47,6 +49,7 @@ REPORT_NOTES: dict[str, str] = {
     "ontology/owl.html": "도메인 지식 그래프",
     "coverage/": "테스트별로 지키는 코드",
     "hotspot/": "먼저 손볼 코드",
+    "hotspot/api_report.html": "API별 위험 지점",
     "tia/": "변경에 영향받는 테스트",
     "sonar/": "정적 분석 이슈",
     "compare/": "생성 방식 판정",
@@ -88,35 +91,36 @@ def expand_layout(stage_id: str, outputs: dict) -> list[tuple[str, str, str]]:
     return entries
 
 
-# 복사된 리포트를 새 디자인 틀로 다시 만드는 훅: 사이트 경로 -> fn(복사된 디렉터리, css_href, nav_html).
+# 복사된 리포트를 새 디자인 틀로 다시 만드는 훅: 사이트 경로 -> fn(복사된 디렉터리, css_href, nav_html, run_links).
+# run_links는 같은 run의 화면과 저장소 주소다(`td.site.links.RunLinks`).
 # css_href는 `…/static/v2/app.css`이고 nav_html은 템플릿이 그리는 공통 띠다(이 리포트들은 NAV_INJECT에 없다).
 # 단독 열람용 사본 app.css는 복사에서 뺐다(COPY_IGNORE).
-def _rerender_coverage(target: Path, css_href: str, nav_html: str) -> None:
+def _rerender_coverage(target: Path, css_href: str, nav_html: str, run_links=None) -> None:
     if (target / "coverage.json").exists():
         from td import coverage
         coverage.render_page(target, json.loads((target / "coverage.json").read_text()), css_href=css_href, copy_css=False,
-                             nav_html=nav_html)
+                             nav_html=nav_html, run_links=run_links)
 
 
-def _rerender_sonar(target: Path, css_href: str, nav_html: str) -> None:
+def _rerender_sonar(target: Path, css_href: str, nav_html: str, run_links=None) -> None:
     if (target / "sonar.json").exists():
         from td import sonar
-        sonar.render(json.loads((target / "sonar.json").read_text()), target, css_href=css_href, copy_css=False, nav_html=nav_html)
+        sonar.render(json.loads((target / "sonar.json").read_text()), target, css_href=css_href, copy_css=False, nav_html=nav_html, run_links=run_links)
 
 
-def _rerender_compare(target: Path, css_href: str, nav_html: str) -> None:
+def _rerender_compare(target: Path, css_href: str, nav_html: str, run_links=None) -> None:
     """게시 사본의 compare.html·det.html을 다시 그린다. det.html 렌더가 실패해 문서의 viz가 바뀌면 사본 compare.json도 바꾼다."""
     path = target / "compare.json"
     if path.exists():
         from td import compare
         document = json.loads(path.read_text())
         before = json.dumps(document, sort_keys=True)
-        compare.render_page(target, document, css_href=css_href, copy_css=False, nav_html=nav_html)
+        compare.render_page(target, document, css_href=css_href, copy_css=False, nav_html=nav_html, run_links=run_links)
         if json.dumps(document, sort_keys=True) != before:
             compare.write_document(target, document)
 
 
-RERENDER: dict[str, Callable[[Path, str, str], None]] = {
+RERENDER: dict[str, Callable[..., None]] = {
     "coverage/": _rerender_coverage,
     "sonar/": _rerender_sonar,
     "compare/": _rerender_compare,

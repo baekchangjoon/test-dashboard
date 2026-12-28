@@ -7,11 +7,12 @@
 from __future__ import annotations
 
 import math
+import re
 from pathlib import Path
 
 from td import dashboard_config, results
 from td.dashboard_config import CATALOG, Config, cell_text, format_value
-from td.site import charts, metrics
+from td.site import charts, links, metrics
 from td.site.nav import STAGE_LABELS
 from td.site.pages import format_duration, json_for_script
 
@@ -96,10 +97,12 @@ def _spark(points: list[dict], metric: str) -> dict | None:
     return {"lines": [" ".join(line) for line in lines if len(line) > 1], "dot": last}
 
 
-def _kpi(metric: str, label: str, project: dict, *, text: str | None = None, sub: str = "", level: str = "",
-         spark: dict | None = None) -> dict:
-    return {"metric": metric, "label": label, "text": text if text is not None else cell_text(metric, project)[0],
-            "sub": sub, "level": level, "spark": spark}
+def _kpi(metric: str, label: str, project: dict, *, text: str | None = None, sub: str | list = "", level: str = "",
+         spark: dict | None = None, link: links.Link | None = None) -> dict:
+    """KPI 칸. sub는 글자이거나 (글자, 링크)의 목록이다. 값이 없으면 링크도 없다."""
+    text = text if text is not None else cell_text(metric, project)[0]
+    return {"metric": metric, "label": label, "text": text, "sub": [(sub, None)] if isinstance(sub, str) and sub else list(sub),
+            "level": level, "spark": spark, "link": link if project["values"].get(metric) is not None else None}
 
 
 def _gate_level(gate) -> str:
@@ -123,6 +126,7 @@ def _stage_view(stages: list[dict], duration_value) -> dict:
         seconds = stage["sec"]
         items.append({"id": stage["id"], "label": STAGE_LABELS[stage["id"]], "status": status, "statusText": status_text,
                       "css": STATUS_CLASS.get(status, "s-none"), "reason": stage["reason"],
+                      "link": links.stage_link(stage["href"]),
                       "duration": format_duration(seconds) if seconds is not None or stage["id"] != "S13" else "—",
                       "width": f"{max(1.0, math.sqrt((seconds or 0) + 1)):.2f}"})
     troubled = [item["id"] for item in items[:-1] if item["status"] in ("failed", "degraded")]
@@ -168,7 +172,8 @@ def _results_view(project: dict) -> dict | None:
             "note": " · ".join(notes), "line": _share(coverage["line"]) if coverage else None,
             "branch": _share(coverage["branch"]) if coverage else None, "measured": measured,
             "source": results.SOURCE_LABELS[item["source"]["type"]], "href": item["source"]["url"],
-            "commit": item["commit"][:7], "commitHref": project["host"].commit_url(project["repo"], item["commit"]), "at": _time_text(item["finishedAt"]), "stale": item["stale"],
+            "commit": item["commit"][:7], "commitHref": project["host"].commit_url(project["repo"], item["commit"]),
+            "at": _time_text(item["finishedAt"]), "stale": item["stale"],
         })
     reasons = [text.removeprefix("results: ") for text in project["problems"] if text.startswith("results: ")]
     return {"rows": rows, "failed": state == "failed", "reasons": reasons}
@@ -181,18 +186,24 @@ def _overview_view(data: dict, project: dict) -> dict:
 def _overview_values(data: dict, project: dict) -> dict:
     values = project["values"]
     points = data["points"]
+
+    def link(metric: str) -> links.Link | None:
+        return links.metric(project, metric)
     if data["kind"] == "snapshot":
         ci_sub = (f"{values['ci.successes']} / {values['ci.runs']}회"
                   if values.get("ci.runs") and values.get("ci.successes") is not None else "")
         kpis = [
-            _kpi("ci.successRate", "CI 성공률", project, sub=ci_sub, spark=_spark(points, "ci.successRate")),
-            _kpi("sonar.gate", "Sonar 품질 게이트", project, level=_gate_level(values.get("sonar.gate"))),
-            _kpi("sonar.coverage", "Sonar 커버리지", project, spark=_spark(points, "sonar.coverage")),
-            _kpi("sonar.vulnerabilities", "열린 취약점", project, level=_count_level(values.get("sonar.vulnerabilities"))),
-            _kpi("sonar.bugs", "버그", project),
+            _kpi("ci.successRate", "CI 성공률", project, sub=ci_sub, spark=_spark(points, "ci.successRate"),
+                 link=link("ci.successRate")),
+            _kpi("sonar.gate", "Sonar 품질 게이트", project, level=_gate_level(values.get("sonar.gate")), link=link("sonar.gate")),
+            _kpi("sonar.coverage", "Sonar 커버리지", project, spark=_spark(points, "sonar.coverage"), link=link("sonar.coverage")),
+            _kpi("sonar.vulnerabilities", "열린 취약점", project, level=_count_level(values.get("sonar.vulnerabilities")),
+                 link=link("sonar.vulnerabilities")),
+            _kpi("sonar.bugs", "버그", project, link=link("sonar.bugs")),
         ]
         history = data["ciHistory"]
-        return {"kind": "snapshot", "kpis": kpis, "history": history,
+        return {"kind": "snapshot", "kpis": kpis, "history": _history_view(history, project["ciRecent"]), "ciPage": project["ciPage"],
+                "historyLinked": bool(project["ciRecent"]),
                 "historyFailures": sum(1 for outcome in history if not outcome),
                 "historyNote": cell_text("ci.history", project)[0], "pointCount": len(points)}
     pass_rate = values.get("tests.passRate")
@@ -202,17 +213,19 @@ def _overview_values(data: dict, project: dict) -> dict:
         _kpi("tests.passRate", "기존 테스트 통과율", project,
              sub=f"블랙박스 {data['testsTotal']}개" if data["testsTotal"] is not None else "",
              level="" if pass_rate is None else ("s-good" if pass_rate >= 1 else "s-warn"),
-             spark=_spark(points, "tests.passRate")),
+             spark=_spark(points, "tests.passRate"), link=link("tests.passRate")),
         _kpi("coverage.line", "테스트가 지키는 코드(라인)", project,
-             sub=(f"실행만 된 코드까지 {format_value('coverage.aggregateLine', values['coverage.aggregateLine'])}"
-                  if values.get("coverage.aggregateLine") is not None else ""),
-             spark=_spark(points, "coverage.line")),
-        _kpi("sonar.gate", "Sonar 품질 게이트", project, level=_gate_level(values.get("sonar.gate"))),
+             sub=([("실행만 된 코드까지 " + format_value("coverage.aggregateLine", values["coverage.aggregateLine"]),
+                    link("coverage.aggregateLine"))] if values.get("coverage.aggregateLine") is not None else ""),
+             spark=_spark(points, "coverage.line"), link=link("coverage.line")),
+        _kpi("sonar.gate", "Sonar 품질 게이트", project, level=_gate_level(values.get("sonar.gate")), link=link("sonar.gate")),
         _kpi("sonar.vulnerabilities", "열린 취약점", project, level=_count_level(values.get("sonar.vulnerabilities")),
-             sub=" · ".join(f"{SEVERITY_LABELS[severity]} {vulnerability_counts[severity]}"
-                            for severity in ("BLOCKER", "CRITICAL", "MAJOR")) if vulnerability_counts else ""),
+             link=link("sonar.vulnerabilities"),
+             sub=[(f"{SEVERITY_LABELS[severity]} {vulnerability_counts[severity]}",
+                   _issues_link(data["sonarLink"], "VULNERABILITY", severity) if vulnerability_counts[severity] else None)
+                  for severity in ("BLOCKER", "CRITICAL", "MAJOR")] if vulnerability_counts else ""),
         _kpi("tia.selectedRatio", "변경 시 다시 돌릴 테스트", project,
-             text=f"{impact['selected']} / {impact['indexedTests']}" if impact else "—",
+             text=f"{impact['selected']} / {impact['indexedTests']}" if impact else "—", link=link("tia.selectedRatio"),
              sub=f"정밀 선별 {impact['deterministic']}개" if impact and impact["deterministic"] is not None else ""),
     ]
     top = data["top"]
@@ -229,13 +242,26 @@ def _overview_values(data: dict, project: dict) -> dict:
             "pointCount": len(points)}
 
 
+def _history_view(history: list, recent: list[dict]) -> list[dict]:
+    """CI 이력의 칸. 실행별 주소가 이력과 맞을 때만 칸마다 그 실행을 연다(예전 스냅숏에는 주소가 없다)."""
+    if [int(item["ok"]) for item in recent] != [int(bool(outcome)) for outcome in history]:
+        return [{"ok": bool(outcome), "link": None} for outcome in history]
+    return [{"ok": item["ok"], "link": links.link(item["url"], f"{'성공' if item['ok'] else '실패'} · {_time_text(item['at'])} UTC")}
+            for item in recent]
+
+
+def _issues_link(report: dict | None, issue_type: str, severity: str) -> links.Link | None:
+    """Sonar 리포트의 이슈 표를 그 종류와 심각도로 거른 곳."""
+    return links.link(f"{report['href']}?type={issue_type}&severity={severity}#issues") if report else None
+
+
 def _hot_rows(top: list[dict], top_score) -> list[dict]:
     rows = []
     for rank, item in enumerate(top, start=1):
         score = item.get("score") if isinstance(item.get("score"), (int, float)) else None
         rows.append({"rank": rank, "name": str(item.get("name") or item.get("method") or "—"),
                      "file": str(item.get("file") or ""), "score": "—" if score is None else f"{score:.1f}",
-                     "width": _width(score, top_score)})
+                     "width": _width(score, top_score), "link": item.get("link")})
     return rows
 
 
@@ -248,11 +274,18 @@ def _trend_view(data: dict) -> dict:
         figures.append({"metric": name, "label": CATALOG[name].label, "svg": charts.trend_svg(CATALOG[name], chart_points)})
     rows = [{"id": point["id"], "idText": point["id"] if kind == "run" else _date_text(point["id"]),
              "at": _time_text(point.get("at")), "href": point.get("href"),
-             "cells": [{"metric": name, "text": format_value(name, point["values"].get(name))} for name in names]}
+             "cells": [{"metric": name, "text": format_value(name, point["values"].get(name)),
+                        "link": point["links"].get(name) if point["values"].get(name) is not None and "links" in point else None}
+                       for name in names]}
             for point in reversed(points)]
     return {"kind": kind, "figures": figures, "rows": rows,
             "columns": [{"metric": name, "label": CATALOG[name].label} for name in names],
             "guide": GUIDE_TRENDS[kind], "count": len(points), "shown": min(len(points), 30)}
+
+
+def _with_result(generation: dict, result: str) -> str | None:
+    """생성 묶음의 테스트 목록을 결과로 거른 곳. 0건이면 열 것이 없다."""
+    return generation["tests"].replace("#", f"&result={result}#") if generation["tests"] and generation[result] else None
 
 
 def _tests_view(data: dict) -> dict:
@@ -260,17 +293,20 @@ def _tests_view(data: dict) -> dict:
     scenario_total = sum(gen["scenarios"] or 0 for gen in generations)
     passed_total = sum(gen["passed"] or 0 for gen in generations)
     arms = sorted({gen["arm"] for gen in generations if gen["arm"]})
-    rows = [{**gen, "rateText": pct(gen["rate"]), "passedWidth": _width(gen["passed"], gen["scenarios"]),
+    rows = [{**gen, "passedHref": _with_result(gen, "passed"), "failedHref": _with_result(gen, "failed"),
+             "rateText": pct(gen["rate"]), "passedWidth": _width(gen["passed"], gen["scenarios"]),
              "failedWidth": _width(gen["failed"], gen["scenarios"])} for gen in generations]
     blackbox_sub = [f"통과율 {pct(tests['passRate'], 0)}"]
     if data["attributed"] is not None:
         blackbox_sub.append(f"커버리지가 귀속된 테스트 {data['attributed']}개")
     return {
         "blackbox": {"text": f"{tests['total']}개" if tests["total"] is not None else "—", "sub": " · ".join(blackbox_sub),
-                     "level": "" if tests["passRate"] is None else ("s-good" if tests["passRate"] >= 1 else "s-warn")},
+                     "level": "" if tests["passRate"] is None else ("s-good" if tests["passRate"] >= 1 else "s-warn"),
+                     "link": data["links"]["blackbox"] if tests["total"] is not None else None},
         "generated": {"text": f"{scenario_total}개" if generations else "—",
                       "sub": f"방식 {len(arms)}가지 · 묶음 {len(generations)}개" if generations else "생성 묶음 없음"},
         "generatedRate": {"text": pct(passed_total / scenario_total) if scenario_total else "—",
+                          "link": data["links"]["generated"] if scenario_total else None,
                           "sub": (f"컴파일 실패 {sum(gen['uncompilable'] or 0 for gen in generations)} · "
                                   f"정의 안 된 스텝 {sum(gen['undefined'] or 0 for gen in generations)}") if generations else ""},
         "rows": rows,
@@ -290,7 +326,7 @@ def _hotspot_view(data: dict) -> dict:
     return {"top": _hot_rows(top, max((item.get("score") or 0 for item in top), default=0)), "link": data["link"]}
 
 
-def _quality_view(data: dict) -> dict:
+def _quality_view(data: dict, project: dict) -> dict:
     ratings = data["ratings"]
 
     def rating_sub(kind: str, label: str) -> str:
@@ -301,19 +337,24 @@ def _quality_view(data: dict) -> dict:
     values = {"sonar.gate": data["gate"], "sonar.vulnerabilities": data["vulnerabilities"], "sonar.bugs": data["bugs"],
               "sonar.codeSmells": data["codeSmells"], "sonar.coverage": data["coverage"]}
     shown = {"values": values}
+
+    def link(metric: str) -> links.Link | None:
+        return links.metric(project, metric)
     kpis = [
-        _kpi("sonar.gate", "품질 게이트", shown, sub=gate_sub, level=_gate_level(data["gate"])),
+        _kpi("sonar.gate", "품질 게이트", shown, sub=gate_sub, level=_gate_level(data["gate"]), link=link("sonar.gate")),
         _kpi("sonar.vulnerabilities", "취약점", shown, sub=rating_sub("security", "보안"),
-             level=_count_level(data["vulnerabilities"])),
-        _kpi("sonar.bugs", "버그", shown, sub=rating_sub("reliability", "신뢰성")),
-        _kpi("sonar.codeSmells", "코드 스멜", shown, sub=rating_sub("maintainability", "유지보수")),
-        _kpi("sonar.coverage", "Sonar 커버리지", shown, sub=f"코드 {data['ncloc']:,}줄" if data["ncloc"] is not None else ""),
+             level=_count_level(data["vulnerabilities"]), link=link("sonar.vulnerabilities")),
+        _kpi("sonar.bugs", "버그", shown, sub=rating_sub("reliability", "신뢰성"), link=link("sonar.bugs")),
+        _kpi("sonar.codeSmells", "코드 스멜", shown, sub=rating_sub("maintainability", "유지보수"), link=link("sonar.codeSmells")),
+        _kpi("sonar.coverage", "Sonar 커버리지", shown, sub=f"코드 {data['ncloc']:,}줄" if data["ncloc"] is not None else "",
+             link=link("sonar.coverage")),
     ]
     matrix = None
     if data["issues"] is not None:
         top = max((count for row in data["issues"].values() for count in row.values()), default=0)
         matrix = [{"type": issue_type, "label": ISSUE_TYPE_LABELS[issue_type][0], "cells": [
             {"severity": severity, "count": count, "color": ISSUE_TYPE_LABELS[issue_type][1],
+             "link": _issues_link(data.get("link"), issue_type, severity) if count else None,
              "heat": f"{(0.25 + 0.75 * count / top) if count and top else 0:.2f}"}
             for severity, count in data["issues"][issue_type].items()]} for issue_type in data["issues"]]
     return {"kpis": kpis, "matrix": matrix, "severities": [(key, SEVERITY_LABELS[key]) for key in SEVERITY_LABELS],
@@ -329,9 +370,11 @@ def _generation_view(data: dict) -> dict:
 
         def cell(name: str, text: str) -> dict:
             ok = meets.get(name)
-            return {"name": name, "text": text, "css": "" if ok is None else ("ok" if ok else "bad")}
+            return {"name": name, "text": text, "css": "" if ok is None else ("ok" if ok else "bad"),
+                    "link": links.link(f"{data['link']['href']}#metric-{name}") if data["link"] and text != "—" else None}
         tokens, seconds = means["tokens"], means["seconds"]
-        rows.append({"arm": arm["arm"], "status": arm["status"], "reason": arm["reason"], "cells": [
+        rows.append({"arm": arm["arm"], "link": links.link(f"{data['link']['href']}#arm-{arm['arm']}") if data["link"] else None,
+                     "status": arm["status"], "reason": arm["reason"], "cells": [
             cell("scenarios", "—" if means["scenarios"] is None else f"{means['scenarios']:.1f}"),
             cell("compile", pct(means["compile"], 0)), cell("passed", pct(means["passed"])),
             cell("endpoint", pct(means["endpoint"])), cell("line", pct(means["line"])),
@@ -350,7 +393,7 @@ def _runs_view(data: dict) -> dict:
     rows = []
     for run in data["runs"]:
         values = run["values"]
-        rows.append({"id": run["id"], "at": _time_text(run["at"]), "page": run["page"],
+        rows.append({"id": run["id"], "at": _time_text(run["at"]), "page": run["page"], "links": run["links"],
                      "stages": [{"id": stage_id, "status": status or "", "css": STATUS_CLASS.get(status, "")}
                                 for stage_id, status in zip(metrics.STAGE_IDS, run["stages"])],
                      "passRate": format_value("tests.passRate", values.get("tests.passRate")),
@@ -362,7 +405,7 @@ def _runs_view(data: dict) -> dict:
 VIEW_BUILDERS = {
     "overview": _overview_view, "trend": lambda data, project: _trend_view(data),
     "tests": lambda data, project: _tests_view(data), "coverage": lambda data, project: _coverage_view(data),
-    "hotspot": lambda data, project: _hotspot_view(data), "quality": lambda data, project: _quality_view(data),
+    "hotspot": lambda data, project: _hotspot_view(data), "quality": _quality_view,
     "generation": lambda data, project: _generation_view(data), "runs": lambda data, project: _runs_view(data),
 }
 
@@ -397,20 +440,28 @@ def render_project(env, project: dict, cfg: Config, base: Path, entry: dict) -> 
                      "guide": _guide(tab, view, kind)})
     overview = data.get("overview") or {}
     stale = project["stale"]
-    meta = []
+    shown = {tab["id"] for tab in tabs}
+    repo = links.repo_of(project)
+    meta = [{"text": project["repo"], "link": links.link(repo.url, "저장소")}] if repo else []
     if project["pipeline"]:
         if overview.get("commit"):
-            meta.append({"text": f"커밋 {str(overview['commit'])[:7]}",
-                         "href": project["host"].commit_url(project["repo"], overview["commit"])})
-        meta.append({"text": f"최근 실행 {_time_text(overview.get('startedAt'))} UTC"})
-        meta.append({"text": f"실행 {overview.get('runCount', 0)}회"})
+            meta.append({"text": f"커밋 {str(overview['commit'])[:7]}", "link": links.link(overview.get("commitHref"), "커밋 보기")})
+        run_page = overview.get("runPage")
+        meta.append({"text": f"최근 실행 {_time_text(overview.get('startedAt'))} UTC",
+                     "link": links.link(run_page["href"], "실행 결과 열기") if run_page else None})
+        meta.append({"text": f"실행 {overview.get('runCount', 0)}회", "link": links.link("#panel-runs") if "runs" in shown else None})
     elif project["snapshots"]:
         meta.append({"text": f"최근 수집 {_date_text(project['snapshots'][-1]['date'])}"})
-        meta.append({"text": f"수집 {len(project['snapshots'])}일치"})
+        meta.append({"text": f"수집 {len(project['snapshots'])}일치", "link": links.link("#panel-trend") if "trend" in shown else None})
+    verdict = project["verdict"]
+    reasons = [(text, links.reason(project, metric)) for text, metric in zip(verdict["reasons"], verdict["metrics"])] \
+        if verdict["level"] in ("crit", "warn") else []
+    headline_parts = [(f"{verdict['label']}: ", None)] if reasons else [(project["headline"], None)]
+    for position, part in enumerate(reasons):
+        headline_parts += [(" · ", None), part] if position else [part]
     html = env.get_template("project.html.j2").render(
         static_href="../../static/v2/", home_href="../../index.html", project=project, tabs=tabs,
-        verdict=project["verdict"], headline=project["headline"], meta=meta,
-        run_page=overview.get("runPage") if project["pipeline"] else None,
+        verdict=verdict, headline_parts=headline_parts, meta=meta,
         stale=_date_text(stale) if stale else None,
         data_json=json_for_script({"schema": 1, "project": entry, "series": series_doc}))
     return html, series_doc
@@ -424,7 +475,20 @@ def _share_view(part: dict | None) -> dict:
     return {"text": _share(part), "sub": f"{part['covered']}/{part['total']}" if part else ""}
 
 
-def _case_groups(cases: list[dict]) -> list[dict]:
+MAX_MISSED_LINKS = 40       # 한 파일에서 링크로 만드는 구간 수(나머지는 글자로 둔다. 줄마다 링크가 수백 개면 읽기 어렵다)
+
+
+def _missed_parts(file: dict, repo, commit: str) -> list[tuple[str, str | None]]:
+    """"12-15, 20"을 구간마다 (글자, 저장소의 그 줄)로. 파일 경로를 모르면 링크가 없다."""
+    parts = []
+    for text in file["missed"].split(", ") if file["missed"] else []:
+        match = re.fullmatch(r"(\d+)(?:-(\d+))?", text)
+        linked = match and file.get("path") and len(parts) < MAX_MISSED_LINKS
+        parts.append((text, repo.file(commit, file["path"], int(match[1]), int(match[2] or match[1])) if linked else None))
+    return parts
+
+
+def _case_groups(cases: list[dict], file_href) -> list[dict]:
     """테스트를 클래스로 묶는다. 실패가 있는 묶음이 먼저다."""
     suites: dict[str, list[dict]] = {}
     for case in cases:
@@ -433,7 +497,8 @@ def _case_groups(cases: list[dict]) -> list[dict]:
     for suite, items in suites.items():
         count = {status: sum(1 for case in items if case["status"] == status) for status in CASE_LABELS}
         notes = [f"{CASE_LABELS[status][0]} {number}" for status, number in count.items() if number]
-        groups.append({"suite": suite or "(이름 없음)", "failed": count[results.FAILED], "note": " · ".join(notes), "cases": [
+        groups.append({"suite": suite or "(이름 없음)", "href": file_href(items[0].get("path")),
+                       "failed": count[results.FAILED], "note": " · ".join(notes), "cases": [
             {**case, "label": CASE_LABELS[case["status"]][0], "level": CASE_LABELS[case["status"]][1],
              "time": "—" if case["seconds"] is None else f"{case['seconds']:.2f}초"} for case in items]})
     groups.sort(key=lambda group: (not group["failed"], group["suite"]))
@@ -450,6 +515,7 @@ def render_results(env, project: dict) -> list[tuple[str, str]]:
         if not detail:
             continue
         tests, coverage = item["tests"], item["coverage"] or {}
+        repo, commit = links.repo_of(project), item["commit"]
         passed, notes, level = _pass_text(tests)
         total = sum(tests.values())
         headline = f"테스트 {total}건 중 {tests['failed']}건이 실패했습니다" if tests["failed"] else f"테스트 {total}건 중 실패가 없습니다"
@@ -457,12 +523,13 @@ def render_results(env, project: dict) -> list[tuple[str, str]]:
             static_href="../../../../static/v2/", project_name=project["name"], label=results.KIND_LABELS[item["kind"]],
             headline=headline, passed=passed, note=" · ".join(notes), level=level,
             branch_name=item["branch"], commit=item["commit"][:7], at=_time_text(item["finishedAt"]),
-            commit_href=project["host"].commit_url(project["repo"], item["commit"]),
+            commit_href=repo.commit(commit), branch_href=repo.branch(item["branch"]),
             source={"label": results.SOURCE_LABELS[item["source"]["type"]], "href": item["source"]["url"]},
             line=_share_view(coverage.get("line")), branch=_share_view(coverage.get("branch")),
-            failures=[case for case in detail["tests"] if case["status"] == results.FAILED],
-            groups=_case_groups(detail["tests"]), tests_left_out=detail["testsLeftOut"],
-            files=[{**file, "line": _share_view(file["line"]), "branch": _share_view(file["branch"])} for file in detail["files"]],
+            failures=[{**case, "href": repo.file(commit, case.get("path"))} for case in detail["tests"] if case["status"] == results.FAILED],
+            groups=_case_groups(detail["tests"], lambda path: repo.file(commit, path)), tests_left_out=detail["testsLeftOut"],
+            files=[{**file, "href": repo.file(commit, file.get("path")), "line": _share_view(file["line"]),
+                    "branch": _share_view(file["branch"]), "missed": _missed_parts(file, repo, commit)} for file in detail["files"]],
             files_left_out=detail["filesLeftOut"])))
     return pages
 

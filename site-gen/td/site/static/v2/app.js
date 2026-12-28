@@ -35,7 +35,7 @@
   // --- 게시 결과(S13): publish-log를 읽어 보여 준다(없으면 "게시 결과 없음" 유지) ---------------------
   var STATUS_CLASS = { passed: "s-good", degraded: "s-warn", failed: "s-crit" };
 
-  function updateS13(log) {
+  function updateS13(log, url) {
     if (!log.status) return;
     var button = document.querySelector('#stage-strip button[data-stage="S13"]');
     if (button) {
@@ -53,6 +53,18 @@
     }
     var reason = item.querySelector(".stage-reason");
     if (reason) reason.textContent = log.reason || "";
+    var name = item.querySelector("b");
+    if (name && !name.querySelector("a")) name.replaceChildren(rawLink(url, name.textContent));
+  }
+
+  // 게시 기록 원본(JSON)을 여는 링크
+  function rawLink(url, text) {
+    var link = document.createElement("a");
+    link.className = "lk";
+    link.href = url;
+    link.title = "게시 기록(JSON)";
+    link.textContent = text;
+    return link;
   }
 
   function setupPublishResult(box) {
@@ -71,8 +83,11 @@
         var host = hosts[name];
         item(name + ": " + (host && typeof host === "object" ? (host.status || JSON.stringify(host)) : String(host)));
       });
+      var raw = document.createElement("li");
+      raw.appendChild(rawLink(box.dataset.url, "게시 기록 열기"));
+      list.appendChild(raw);
       box.appendChild(list);
-      updateS13(log);
+      updateS13(log, box.dataset.url);
     }).catch(function () { /* 게시 결과 없음 유지 */ });
   }
 
@@ -154,11 +169,29 @@
       });
     }
 
+    function setFilter(level) {
+      state.filter = level;
+      filterButtons.forEach(function (button) { button.setAttribute("aria-pressed", String(button.dataset.filter === level)); });
+      applyFilter();
+    }
     filterButtons.forEach(function (button) {
-      button.addEventListener("click", function () {
-        state.filter = button.dataset.filter;
-        filterButtons.forEach(function (other) { other.setAttribute("aria-pressed", String(other === button)); });
-        applyFilter();
+      button.addEventListener("click", function () { setFilter(button.dataset.filter); });
+    });
+    // 위쪽 문장과 수치의 링크: 표를 그 상태로 거르거나 그 열로 정렬하고 표로 간다(스크립트가 없으면 표로 가기만 한다)
+    Array.prototype.forEach.call(document.querySelectorAll("a[data-filter-link], a[data-sort-link]"), function (link) {
+      link.addEventListener("click", function (event) {
+        event.preventDefault();
+        if (link.dataset.filterLink) {
+          if (search) search.value = "";
+          state.query = "";
+          setFilter(link.dataset.filterLink);
+        } else {
+          state.sortKey = link.dataset.sortLink;
+          state.sortDir = 1;
+          setFilter("all");
+          applySort();
+        }
+        (document.getElementById("tools") || table).scrollIntoView({ block: "start" });
       });
     });
     if (search) search.addEventListener("input", function () { state.query = search.value; applyFilter(); });
@@ -177,13 +210,9 @@
         if (open) open.focus();
         return;
       }
-      var link = event.target.closest("a");
-      if (link && !link.classList.contains("proj-link")) return;      // 상세의 "과제 페이지 열기" 등은 그대로 이동
-      if (link && (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey)) return;
+      if (event.target.closest("a[href]")) return;      // 글자의 링크는 그대로 이동하고, 줄의 나머지를 누르면 펼친다
       var row = event.target.closest("tr.proj");
-      if (!row) return;
-      if (link) event.preventDefault();     // 스크립트가 있으면 이름을 눌러도 펼친다(상세에 과제 페이지 링크가 있다)
-      toggle(row);
+      if (row) toggle(row);
     });
     tbody.addEventListener("keydown", function (event) {
       var row = event.target;
@@ -244,12 +273,25 @@
       select(tab, { focus: true, hash: true });
       tablist.scrollIntoView({ block: "nearest" });
     });
+    // #에 구역 안 요소의 id가 오면(예: #ci-history) 그 요소가 있는 탭을 고르고 그 자리로 간다
+    function selectElement(id) {
+      var element = id ? document.getElementById(id) : null;
+      var panel = element && element.closest('[role="tabpanel"]');
+      var tab = panel && panel !== element ? tabFor(panel.id) : null;
+      if (!tab) return false;
+      select(tab, {});
+      element.scrollIntoView({ block: "center" });
+      return true;
+    }
     window.addEventListener("hashchange", function () {
       var tab = tabFor(hashId());
       if (tab) select(tab, {});
+      else selectElement(hashId());
     });
     var initial = tabFor(hashId());      // 모르는 #이나 # 없음은 첫 탭
-    select(initial || tabs[0], { hash: !!initial && hashId() !== initial.dataset.tab });
+    if (initial || !selectElement(hashId())) {
+      select(initial || tabs[0], { hash: !!initial && hashId() !== initial.dataset.tab });
+    }
   }
 
   // --- 과제 페이지: 추이 차트의 툴팁과 같은 run 강조 -------------------------------------------------

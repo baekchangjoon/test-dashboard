@@ -406,6 +406,7 @@ def main(argv: list[str] | None = None) -> int:
     init.add_argument("--commit", required=True)
     init.add_argument("--trigger", default="manual")
     init.add_argument("--options-json", default="{}")
+    init.add_argument("--repository-json", default="null", help="SUT 저장소의 웹 주소(td.repo_links의 출력). null이면 남기지 않는다")
     setter = sub.add_parser("set")
     setter.add_argument("run_dir")
     setter.add_argument("path")
@@ -432,7 +433,8 @@ def main(argv: list[str] | None = None) -> int:
         elif args.cmd == "set":
             set_run_field(args.run_dir, args.path, json.loads(args.value_json))
         elif args.cmd == "init":
-            write_run_meta(args.run_dir, runId=args.run_id, sut=args.sut, commit=args.commit,
+            repository = json.loads(args.repository_json)
+            write_run_meta(args.run_dir, **({"repository": repository} if repository else {}), runId=args.run_id, sut=args.sut, commit=args.commit,
                            trigger=args.trigger, pr=None, startedAt=fmt_utc(now()),
                            options=json.loads(args.options_json))
     except Exception as exc:  # noqa: BLE001 - 호출자(run-all.sh)가 비-0을 보고 단계를 failed로 기록한다

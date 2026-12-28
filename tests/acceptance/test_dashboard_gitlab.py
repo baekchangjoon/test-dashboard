@@ -80,6 +80,10 @@ class FakeGitLab:
             return 200, {}, {"Shell": 10.0, "Java": 90.0}
         if rest == ["repository", "branches", "main"]:
             return 200, {}, {"commit": {"committed_date": "2026-12-28T16:23:52.000+09:00"}}
+        if rest == ["repository", "tree"] and "tree" in found:
+            asked = dict(urllib.parse.parse_qsl(query))
+            size, page = int(asked["per_page"]), int(asked["page"])
+            return 200, {}, [{"path": name, "type": "blob"} for name in found["tree"][(page - 1) * size:page * size]]
         if rest == ["pipelines"]:
             asked = dict(urllib.parse.parse_qsl(query))
             assert asked["scope"] == "finished" and asked["ref"] == "main"

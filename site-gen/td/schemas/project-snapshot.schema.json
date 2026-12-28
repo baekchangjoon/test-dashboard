@@ -44,7 +44,21 @@
             "lastFailed": {"type": ["boolean", "null"]},
             "failedChecks": {"type": ["integer", "null"], "minimum": 0},
             "failedCheckNames": {"type": "array", "items": {"type": "string"}},
-            "history": {"type": "array", "items": {"enum": [0, 1]}}
+            "history": {"type": "array", "items": {"enum": [0, 1]}},
+            "checksUrl": {"type": ["string", "null"], "pattern": "^https?://"},
+            "recent": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": ["run", "url", "at", "ok"],
+                "properties": {
+                  "run": {"type": "string"},
+                  "url": {"type": "string", "pattern": "^https?://"},
+                  "at": {"type": "string"},
+                  "ok": {"type": "boolean"}
+                }
+              }
+            }
           }
         }
       ]
@@ -56,6 +70,7 @@
           "type": "object",
           "required": ["gate", "coverage", "bugs", "vulnerabilities", "codeSmells", "ncloc", "ratings"],
           "properties": {
+            "url": {"type": "string", "pattern": "^https?://"},
             "gate": {"type": "string"},
             "coverage": {"type": ["number", "null"]},
             "bugs": {"type": ["integer", "null"], "minimum": 0},

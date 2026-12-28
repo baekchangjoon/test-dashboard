@@ -1,4 +1,5 @@
 {% extends "base_v2.html.j2" %}
+{% from "_links.html.j2" import lk %}
 {% block title %}호스팅 측정{% endblock %}
 {% block crumbs %}<a href="index.html"><strong>test-dashboard</strong></a><span class="crumb"><b>호스팅 측정</b></span>{% endblock %}
 {% macro num(value, digits) %}{% if value is none %}측정 실패{% else %}{{ ("%." ~ digits ~ "f")|format(value) }}{% endif %}{% endmacro %}
@@ -7,7 +8,7 @@
 {% if not doc %}
 <p class="note">측정 없음{% if reason %}: {{ reason }}{% endif %}. 다음 게시에서 다시 측정한다.</p>
 {% else %}
-<p class="muted">run {{ doc.runId }} ({{ doc.sut }}) 게시 직후 {{ doc.generatedAt }}에 측정했다. 정량값은 이 게시의 측정이고, 정성값은 <code>infra/hosting-qualitative.yaml</code>에서 온다.</p>
+<p class="muted">run {{ lk(doc.runId, "suts/" ~ doc.sut ~ "/runs/" ~ doc.runId ~ "/index.html") }} ({{ lk(doc.sut, "suts/" ~ doc.sut ~ "/index.html") }}) 게시 직후 {{ doc.generatedAt }}에 측정했다. 정량값은 이 게시의 측정이고, 정성값은 <code>{{ lk("infra/hosting-qualitative.yaml", files ~ "infra/hosting-qualitative.yaml") }}</code>에서 온다.</p>
 {% if "dash" not in doc.hosts %}<p class="note" id="hosting-scope">게시 대상은 S3 + CloudFront 하나다. Lightsail(dash 호스트) 게시는 2026-11-29에 중단해 더 재지 않는다.</p>{% endif %}
 <h2>정량값</h2>
 <div class="scroll"><table>
@@ -16,7 +17,7 @@
     <tr><th>배포 소요 시간(초)</th>{% for name, host in doc.hosts.items() %}<td class="num" data-host="{{ name }}" data-field="deploy">{{ num(host.quantitative.deploy.seconds, 2) }} s</td>{% endfor %}</tr>
     <tr><th>배포 시간 기준</th>{% for name, host in doc.hosts.items() %}<td class="muted">{{ host.quantitative.deploy.basis }}</td>{% endfor %}</tr>
     <tr><th>TTFB 중앙값(ms)</th>{% for name, host in doc.hosts.items() %}<td class="num" data-host="{{ name }}" data-field="ttfb">{{ num(host.quantitative.ttfb.medianMs, 1) }} ms</td>{% endfor %}</tr>
-    <tr><th>TTFB 표본</th>{% for name, host in doc.hosts.items() %}{% set t = host.quantitative.ttfb %}<td class="muted">성공 {{ t.ok }} / 실패 {{ t.failed }} (표본 {{ t.samples }}, timeout {{ t.timeoutSeconds }}초, warm 사전 요청 1회 뒤){% if t.medianMs is none %} - 성공 7개 미만이라 값 없음{% endif %}<br>{{ t.url }}</td>{% endfor %}</tr>
+    <tr><th>TTFB 표본</th>{% for name, host in doc.hosts.items() %}{% set t = host.quantitative.ttfb %}<td class="muted">성공 {{ t.ok }} / 실패 {{ t.failed }} (표본 {{ t.samples }}, timeout {{ t.timeoutSeconds }}초, warm 사전 요청 1회 뒤){% if t.medianMs is none %} - 성공 7개 미만이라 값 없음{% endif %}<br>{{ lk(t.url, t.url if (t.url or "").startswith("https://") else none) }}</td>{% endfor %}</tr>
     <tr><th>홈 HTML 전송(ms)</th>{% for name, host in doc.hosts.items() %}{% set h = host.quantitative.homeTransfer %}<td class="num" data-host="{{ name }}" data-field="home">{{ num(h.ms, 1) }} ms{% if h.bytes is not none %} ({{ h.bytes }} B){% endif %}</td>{% endfor %}</tr>
     <tr><th>홈 전송 기준</th>{% for name, host in doc.hosts.items() %}<td class="muted">{{ host.quantitative.homeTransfer.basis }}</td>{% endfor %}</tr>
     <tr><th>연결 고정</th>{% for name, host in doc.hosts.items() %}{% set c = host.quantitative.connection %}<td class="muted">{% if c.pinned %}Route53 권한 응답 A 레코드로 고정({{ c.source }}){% else %}고정 없음{% endif %}</td>{% endfor %}</tr>

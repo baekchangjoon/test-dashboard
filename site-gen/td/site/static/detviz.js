@@ -25,6 +25,26 @@
     if (className) node.className = className;
     return node;
   }
+  // 화면 안 항목(#case:, #slot:, #ep:)과 저장소 파일로 가는 링크
+  var linkData = document.getElementById("td-links");
+  var files = linkData ? JSON.parse(linkData.textContent).files || {} : {};
+  function anchor(text, href) {
+    var node = el("a", text, "lk");
+    node.href = href;
+    return node;
+  }
+  function caseLink(caseId) { return anchor(caseId, "#case:" + encodeURIComponent(caseId)); }
+  function slotLink(index) { return anchor("#" + index, "#slot:" + encodeURIComponent(index)); }
+  function endpointLink(endpoint) { return endpoint ? anchor(endpoint, "#ep:" + encodeURIComponent(endpoint)) : null; }
+  function methodLink(name) { return Object.prototype.hasOwnProperty.call(files, name) ? anchor(name, files[name]) : name; }
+  // 글자나 노드의 목록을 구분자와 함께 붙인다
+  function appendAll(parent, items, separator) {
+    items.forEach(function (item, position) {
+      if (position) parent.appendChild(document.createTextNode(separator));
+      parent.appendChild(typeof item === "string" ? document.createTextNode(item) : item);
+    });
+    return parent;
+  }
   function clear(node) {
     while (node.firstChild) node.removeChild(node.firstChild);
   }
@@ -112,7 +132,9 @@
     var list = el("dl");
     rows.forEach(function (row) {
       list.appendChild(el("dt", row[1]));
-      var value = el("dd", row[2] === null || row[2] === undefined || row[2] === "" ? "-" : row[2]);
+      var parts = Array.isArray(row[2]) ? row[2] : null;
+      var value = parts && parts.length ? appendAll(el("dd"), parts, row[3] || "\n")
+        : el("dd", parts || row[2] === null || row[2] === undefined || row[2] === "" ? "-" : row[2]);
       value.setAttribute("data-k", row[0]);
       list.appendChild(value);
     });
@@ -125,7 +147,7 @@
     var conditions = addresses.map(conditionOf).filter(function (text) { return text; });
     var cells = Object.keys(entry.cells || {}).sort().map(function (field) { return field + " = " + classLabel(entry.cells[field]); });
     panelRows("케이스 " + caseId, [
-      ["endpoint", "엔드포인트", result.endpoint],
+      ["endpoint", "엔드포인트", result.endpoint ? [endpointLink(result.endpoint)] : null],
       ["rule", "규칙", entry.rule],
       ["status", "상태", CASE_TEXT[result.status] || result.status],
       ["expect", "기대", result.expectStrict === null || result.expectStrict === undefined ? "-" : String(result.expectStrict)],
@@ -146,7 +168,7 @@
       ["label", "클래스", info.klass.label],
       ["kind", "종류", info.klass.kind],
       ["state", "상태", (STATES[agg.state] || ["?"])[0] + " " + agg.state],
-      ["cases", "케이스", (agg.cases || []).join(", ")],
+      ["cases", "케이스", (agg.cases || []).map(caseLink), ", "],
       ["boundaryCases", "경계 케이스 수", String(agg.boundaryCases || 0)],
       ["unresolved", "생성 불가", (agg.unresolved || []).map(function (u) { return "#" + u.index + " " + u.reason; }).join("\n")],
       ["condition", "조건식", addresses.map(conditionOf).filter(function (t) { return t; }).join("\n")],
@@ -158,7 +180,7 @@
     panelRows("출처", [
       ["address", "주소", address],
       ["kind", "종류", entry.kind],
-      ["methods", "메서드", (entry.methods || []).join("\n")],
+      ["methods", "메서드", (entry.methods || []).map(methodLink)],
       ["condition", "조건식", entry.condition],
       ["expected", "기대", entry.expected]
     ]);
@@ -167,7 +189,7 @@
     var slot = factors.unresolved[position];
     var cells = Object.keys(slot.cells || {}).sort().map(function (field) { return field + " = " + classLabel(slot.cells[field]); });
     panelRows("생성 불가 #" + slot.index, [
-      ["endpoint", "엔드포인트", slotEndpoint(position)],
+      ["endpoint", "엔드포인트", slotEndpoint(position) ? [endpointLink(slotEndpoint(position))] : null],
       ["rule", "규칙", slot.rule],
       ["reason", "사유", slot.reason],
       ["condition", "조건식", conditionOf(slot.source)],
@@ -329,7 +351,9 @@
     var noFields = [];
     factors.endpoints.forEach(function (entry) {
       if (!entry.fields.length) { noFields.push(entry.endpoint); return; }
-      box.appendChild(el("h3", entry.endpoint));
+      var title = el("h3");
+      title.appendChild(endpointLink(entry.endpoint));
+      box.appendChild(title);
       var wrap = el("div", null, "scroll");
       var table = el("table", null, "grid-table");
       var body = el("tbody");
@@ -446,7 +470,7 @@
       tr.appendChild(el("td", group.reason));
       tr.appendChild(el("td", group.rule));
       tr.appendChild(el("td", group.cases.length, "num"));
-      tr.appendChild(el("td", group.cases.join(", ")));
+      tr.appendChild(appendAll(el("td"), group.cases.map(caseLink), ", "));
       body.appendChild(tr);
     });
     table.appendChild(body);
@@ -470,7 +494,9 @@
         var slot = factors.unresolved[position];
         var item = el("li");
         item.setAttribute("data-slot", String(slot.index));
-        item.appendChild(document.createTextNode("#" + slot.index + " [" + (slotEndpoint(position) || "-") + "] " + slot.rule + " — "));
+        var endpoint = slotEndpoint(position);
+        appendAll(item, [slotLink(slot.index), " [", endpoint && endpointOrder.indexOf(endpoint) >= 0 ? endpointLink(endpoint) : endpoint || "-",
+                         "] " + slot.rule + " — "], "");
         item.appendChild(el("code", conditionOf(slot.source) || slot.source));
         list.appendChild(item);
       });
@@ -480,5 +506,24 @@
 
   window.__detviz = { select: selectItem, showEndpoint: showEndpoint };
   if (endpointOrder.length) showEndpoint(endpointOrder[0]);
+  // 주소의 #case:<id>, #slot:<번호>, #ep:<엔드포인트>: 그 항목을 고르고 그래프로 간다
+  function openFromHash() {
+    var match = /^#(case|slot|ep):(.+)$/.exec(location.hash);
+    if (!match) return;
+    var ref;
+    try { ref = decodeURIComponent(match[2]); } catch (error) { return; }
+    if (match[1] === "ep") {
+      if (endpointOrder.indexOf(ref) < 0) return;
+      showEndpoint(ref);
+    } else if (match[1] === "case" && !Object.prototype.hasOwnProperty.call(results, ref)) return;
+    else if (!selectItem(match[1] + ":" + ref)) return;
+    document.getElementById("viz").scrollIntoView();
+  }
+  window.addEventListener("hashchange", openFromHash);
+  document.addEventListener("click", function (event) {     // 주소가 이미 그 항목이면 hashchange가 없다
+    var link = event.target.closest ? event.target.closest("a.lk") : null;
+    if (link && link.getAttribute("href") === location.hash) openFromHash();
+  });
+  openFromHash();
   window.__td_ready = true;
 })();
