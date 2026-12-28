@@ -67,7 +67,7 @@ def test_req109_headline_omits_zero_side(tmp_path):
                                           "g": [snap(ci_runs=10)]}, config=cfg_with(plain=["w", "g"]))
     rebuild_site(site)
     html = (site / "index.html").read_text()
-    assert "과제 2개 중 " in html and "1개가 주의</i>입니다" in html and "위험" not in html.split('id="headline"')[1].split("</h1>")[0]
+    assert "과제 2개 중 " in html and "1개가 주의</a></i>입니다" in html and "위험" not in html.split('id="headline"')[1].split("</h1>")[0]
 
 
 # --- REQ-110 ---------------------------------------------------------------------------------
@@ -152,9 +152,13 @@ def test_req111_inline_expand(home, page_of):
     assert page.locator("tr.proj-detail").count() == 0
 
 
-def test_req111_name_link_expands_with_script(home, page_of):
+def test_req111_name_link_opens_project_and_row_expands(home, page_of):
+    """REQ-348: 이름은 과제 페이지를 열고, 줄의 나머지를 누르면 펼친다."""
     page = page_of(home)
     page.locator('tr.proj[data-name="a-crit"] a.proj-link').click()
+    assert page.url.endswith("projects/a-crit/index.html")
+    page.goto(home)
+    page.locator('tr.proj[data-name="a-crit"] td[data-col="status"]').click()
     assert page.url == home and page.locator("tr.proj-detail").count() == 1
     page.locator("tr.proj-detail button.detail-close").click()
     assert page.locator("tr.proj-detail").count() == 0
@@ -375,7 +379,7 @@ def test_home_has_no_external_requests(home, page_of):
 
 def test_none_sentences_follow_all_missing(home_dir, tmp_path):
     html = (home_dir / "index.html").read_text()
-    assert "1개는 CI·Sonar·파이프라인 실행 기록이 모두 없어 판정할 수 없습니다." in html
+    assert "1개</a>는 CI·Sonar·파이프라인 실행 기록이 모두 없어 판정할 수 없습니다." in html
     assert "CI·Sonar·파이프라인 실행 중 하나의 기록이 있어야 상태를 판정할 수 있습니다." in html
     status = dashboard_config.empty().status
     status["none"] = {"allMissing": ["ci.runs"]}
@@ -383,6 +387,6 @@ def test_none_sentences_follow_all_missing(home_dir, tmp_path):
                      config=cfg_with(plain="quiet", status=status))
     rebuild_site(site)
     custom = (site / "index.html").read_text()
-    assert "1개는 CI 기록이 모두 없어 판정할 수 없습니다." in custom
+    assert "1개</a>는 CI 기록이 모두 없어 판정할 수 없습니다." in custom
     assert "CI 기록이 있어야 상태를 판정할 수 있습니다." in custom
     assert "Sonar" not in custom.split('id="lede"')[1].split("</p>")[0]

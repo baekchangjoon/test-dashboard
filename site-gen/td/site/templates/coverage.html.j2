@@ -1,4 +1,5 @@
 {% extends "base_v2.html.j2" %}
+{% from "_links.html.j2" import lk %}
 {% block title %}커버리지{% endblock %}
 {% block crumbs %}<strong>test-dashboard</strong><span class="crumb">run 리포트 › <b>커버리지</b></span>{% endblock %}
 {% macro pct(value) %}{{ "%.1f"|format(value * 100) }}%{% endmacro %}
@@ -8,17 +9,17 @@
 
 <section id="suites" class="cards">
 {% for name, suite in coverage.suites.items() %}
-  <div class="card" data-suite="{{ name }}">
-    <h3>{{ name }}</h3>
+  <div class="card" id="suite-{{ name }}" data-suite="{{ name }}">
+    <h3>{{ name }}{% if name.startswith("e2e-") and run_links.report("cucumber/" ~ name[4:] ~ "/index.html") %} <a href="{{ run_links.report("cucumber/" ~ name[4:] ~ "/index.html") }}">Cucumber 리포트 →</a>{% endif %}</h3>
     <div class="kpi">
-      <div><span class="muted">귀속 라인</span><b>{{ pct(suite.kpis.line) }}</b></div>
-      <div><span class="muted">귀속 브랜치</span><b>{{ pct(suite.kpis.branch) }}</b></div>
+      <div><span class="muted">귀속 라인</span><b>{{ lk(pct(suite.kpis.line), suite.paths.attributed.html if suite.paths.attributed else none) }}</b></div>
+      <div><span class="muted">귀속 브랜치</span><b>{{ lk(pct(suite.kpis.branch), suite.paths.attributed.html if suite.paths.attributed else none) }}</b></div>
     </div>
     <div class="kpi">
-      <div><span class="muted">집계 라인</span><b>{{ pct(suite.kpis.aggregate.line) }}</b></div>
-      <div><span class="muted">집계 브랜치</span><b>{{ pct(suite.kpis.aggregate.branch) }}</b></div>
+      <div><span class="muted">집계 라인</span><b>{{ lk(pct(suite.kpis.aggregate.line), suite.paths.aggregate.html if suite.paths.aggregate else none) }}</b></div>
+      <div><span class="muted">집계 브랜치</span><b>{{ lk(pct(suite.kpis.aggregate.branch), suite.paths.aggregate.html if suite.paths.aggregate else none) }}</b></div>
     </div>
-    <p class="muted">TC {{ suite.tcCount }}개 중 {{ suite.attributedCount }}개 귀속</p>
+    <p class="muted">{{ lk("TC " ~ suite.tcCount ~ "개", "coverage.html?suite=" ~ (name | urlencode) ~ "#tc-table") }} 중 {{ suite.attributedCount }}개 귀속</p>
     <p>
     {% for kind, paths in suite.paths.items() %}
       {{ kind }}: <a href="{{ paths.html }}">HTML</a> · <a href="{{ paths.xml }}">XML</a> · <a href="{{ paths.csv }}">CSV</a><br>
@@ -38,10 +39,10 @@ pjacoco는 HttpServlet#service부터 귀속을 시작하므로, 그 코드는 �
 <p class="muted">셀 색의 진하기는 그 TC가 그 클래스에서 커버한 라인 수에 비례한다. 열에는 적어도 한 TC가 커버한 클래스만 나온다.</p>
 <div class="scroll" id="heatmap">
 <table>
-  <thead><tr><th>TC</th>{% for src in coverage.classes %}<th class="col" title="{{ src }}">{{ short(src) }}</th>{% endfor %}</tr></thead>
+  <thead><tr><th>TC</th>{% for src in coverage.classes %}<th class="col" title="{{ src }}">{{ lk(short(src), class_links[src]) }}</th>{% endfor %}</tr></thead>
   <tbody>
   {% for name, suite in coverage.suites.items() %}{% for tc in suite.tcs if tc.attributed %}
-    <tr><th class="row" scope="row">{{ tc.testId }}</th>
+    <tr><th class="row" scope="row">{{ lk(tc.testId, "#tc-" ~ tc.slug) }}</th>
     {% for src in coverage.classes %}{% set n = tc.classCounts.get(src, 0) %}
       <td class="hm-cell{{ ' zero' if n == 0 }}" style="--v: {{ '%.2f'|format(0.15 + 0.85 * n / heat_max) if n else 0 }}" title="{{ tc.testId }} · {{ src }}: {{ n }}줄"></td>
     {% endfor %}</tr>
@@ -72,8 +73,8 @@ pjacoco는 HttpServlet#service부터 귀속을 시작하므로, 그 코드는 �
   </tr></thead>
   <tbody>
   {% for name, suite in coverage.suites.items() %}{% for tc in suite.tcs %}
-    <tr class="tc-row{{ ' unattributed' if not tc.attributed }}" tabindex="0" data-testid="{{ tc.testId }}" data-slug="{{ tc.slug }}" data-suite="{{ name }}" data-attributed="{{ 1 if tc.attributed else 0 }}" data-result="{{ tc.result or 'unknown' }}">
-      <td data-key="name" data-value="{{ tc.testId }}">{{ tc.testId }}{% if not tc.attributed %} <span class="muted">(귀속 없음)</span>{% endif %}</td>
+    <tr class="tc-row{{ ' unattributed' if not tc.attributed }}" id="tc-{{ tc.slug }}" tabindex="0" data-testid="{{ tc.testId }}" data-slug="{{ tc.slug }}" data-suite="{{ name }}" data-attributed="{{ 1 if tc.attributed else 0 }}" data-result="{{ tc.result or 'unknown' }}">
+      <td data-key="name" data-value="{{ tc.testId }}">{{ lk(tc.testId, "#tc-" ~ tc.slug) }}{% if not tc.attributed %} <span class="muted">(귀속 없음)</span>{% endif %}</td>
       <td data-key="result" data-value="{{ tc.result or 'unknown' }}">{{ tc.result or 'unknown' }}</td>
       <td class="num" data-key="line" data-value="{{ tc.line }}">{{ pct(tc.line) }}</td>
       <td class="num" data-key="branch" data-value="{{ tc.branch }}">{{ pct(tc.branch) }}</td>
@@ -88,7 +89,7 @@ pjacoco는 HttpServlet#service부터 귀속을 시작하므로, 그 코드는 �
 </div>
 
 <h2>TC 상세</h2>
-<div id="detail"><p class="muted">TC 행을 클릭하면 그 TC가 커버한 라인이 소스에 하이라이트된다.</p></div>
+<div id="detail"{% if source_base %} data-source-base="{{ source_base }}"{% endif %}><p class="muted">TC 행을 클릭하면 그 TC가 커버한 라인이 소스에 하이라이트된다.</p></div>
 <script type="application/json" id="cov-data">{{ data_json | safe }}</script>
 {% endblock %}
 {% block scripts %}
@@ -125,9 +126,26 @@ pjacoco는 HttpServlet#service부터 귀속을 시작하므로, 그 코드는 �
   filterInput.addEventListener('input', applyFilter);
   suiteSelect.addEventListener('change', applyFilter);
   resultSelect.addEventListener('change', applyFilter);
+  // 다른 화면의 수치가 여는 주소: ?suite=<스위트>&result=<결과>
+  const query = new URLSearchParams(location.search);
+  [[suiteSelect, 'suite'], [resultSelect, 'result']].forEach(function (pair) {
+    const wanted = query.get(pair[1]);
+    if (Array.from(pair[0].options).some(function (option) { return option.value === wanted; })) pair[0].value = wanted;
+  });
+  applyFilter();
 
   const detail = document.getElementById('detail');
   const sourceCache = {};
+  const sourceBase = detail.dataset.sourceBase || '';      // 저장소의 소스 루트(그 run의 커밋). 모르면 글자로 둔다
+  function sourceHref(path, line) {
+    return sourceBase + path.split('/').map(encodeURIComponent).join('/') + (line ? '#L' + line : '');
+  }
+  function maybeLink(text, href) {
+    const node = document.createElement(href ? 'a' : 'span');
+    node.textContent = text;
+    if (href) { node.className = 'lk'; node.href = href; node.rel = 'noopener noreferrer'; }
+    return node;
+  }
   function fetchSource(path) {
     if (!sourceCache[path]) {
       sourceCache[path] = fetch('src/' + path).then(function (r) { return r.ok ? r.text() : '(소스를 불러오지 못했다: ' + path + ')'; });
@@ -167,14 +185,15 @@ pjacoco는 HttpServlet#service부터 귀속을 시작하므로, 그 코드는 �
       box.className = 'src-file';
       box.open = true;
       const head = document.createElement('summary');
-      head.textContent = path + ' (' + hits.size + '줄)';
+      head.append(maybeLink(path, sourceBase && sourceHref(path)), ' (' + hits.size + '줄)');
       box.appendChild(head);
       const code = document.createElement('div');
       code.className = 'src-body';
       text.split('\n').forEach(function (content, index) {
         const line = document.createElement('div');
         line.className = 'src-line' + (hits.has(index + 1) ? ' hit' : '') + (unique.has(index + 1) ? ' unique' : '');
-        const num = document.createElement('span'); num.className = 'ln'; num.textContent = String(index + 1);
+        const num = maybeLink(String(index + 1), sourceBase && hits.has(index + 1) && sourceHref(path, index + 1));
+        num.className = 'ln'; num.tabIndex = -1;
         const src = document.createElement('span'); src.className = 'code'; src.textContent = content;
         line.append(num, src);
         code.appendChild(line);
@@ -185,11 +204,24 @@ pjacoco는 HttpServlet#service부터 귀속을 시작하므로, 그 코드는 �
   }
   body.addEventListener('click', function (event) {
     const row = event.target.closest('tr.tc-row');
-    if (row) showTc(row);
+    if (!row) return;
+    if (event.target.closest('a') && (event.metaKey || event.ctrlKey || event.shiftKey)) return;
+    if (event.target.closest('a')) event.preventDefault();
+    history.replaceState(null, '', '#' + row.id);
+    showTc(row);
   });
+  // 주소의 #tc-<슬러그>: 그 TC의 상세를 연다(히트맵의 이름, 다른 화면의 링크)
+  function openFromHash() {
+    const row = document.getElementById(location.hash.slice(1));
+    if (!row || !row.classList.contains('tc-row')) return;
+    showTc(row);
+    detail.previousElementSibling.scrollIntoView();
+  }
+  window.addEventListener('hashchange', openFromHash);
+  openFromHash();
   body.addEventListener('keydown', function (event) {
     const row = event.target.closest('tr.tc-row');
-    if (row && (event.key === 'Enter' || event.key === ' ')) { event.preventDefault(); showTc(row); }
+    if (row && (event.key === 'Enter' || event.key === ' ')) { if (event.target !== row) return; event.preventDefault(); showTc(row); }
   });
 })();
 </script>

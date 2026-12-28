@@ -78,8 +78,11 @@ print(json.dumps({"arms": arms.split(","), "reps": int(reps), "style": style,
                   "regenerate": regenerate == "true", "only": only.split(",") if only else None}))
 PY
 )"
+# 리포트의 커밋·파일 링크가 쓰는 저장소 주소. 로그인 없이 읽히는 저장소가 아니면 null이고, 링크만 빠진다(REQ-347)
+REPOSITORY_JSON="$(td_py -m td.repo_links "$SUT_FILE")" || REPOSITORY_JSON=null
 td_py -m td.state init "$RUN_DIR" --run-id "$RUN_ID" --sut "$SUT_NAME" --commit "$COMMIT" \
-  --trigger "$TRIGGER" --options-json "$OPTIONS_JSON" || die "run.json 초기화 실패"
+  --trigger "$TRIGGER" --options-json "$OPTIONS_JSON" \
+  --repository-json "${REPOSITORY_JSON:-null}" || die "run.json 초기화 실패"
 mkdir -p "$RUN_DIR/stages" "$RUN_DIR/pids"
 echo "run-all: runId=$RUN_ID sut=$SUT_NAME commit=${COMMIT:0:7}" >&2
 

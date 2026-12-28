@@ -454,16 +454,26 @@ def blackbox_pass_kpi(suite_json: dict, suite: str = "blackbox") -> dict | None:
 
 # --- 화면 ---------------------------------------------------------------------------------
 def render_page(out_dir, coverage: dict, css_href: str = APP_CSS, copy_css: bool = True,
-                nav_html: str | None = None) -> Path:
+                nav_html: str | None = None, run_links=None) -> Path:
     """coverage.json 내용으로 `coverage.html`을 만든다. 데이터는 페이지에 내장하고 TC 상세와 소스는 지연 로드한다.
     css_href는 불러올 스타일 파일 주소다. copy_css=True(단독 열람)면 같은 디렉터리에 app.css를 둔다. 사이트 조립은
-    copy_css=False와 `…/static/v2/app.css`, 공통 띠(nav_html)를 넘긴다."""
+    copy_css=False와 `…/static/v2/app.css`, 공통 띠(nav_html), 같은 run의 주소(run_links, `td.site.links.RunLinks`)를 넘긴다."""
+    from td.site import links
+    run_links = run_links or links.NO_LINKS
     out_dir = Path(out_dir)
     if copy_css:
         copy_app_css(out_dir)
     template = jinja_env().get_template("coverage.html.j2")
     heat_max = max((n for suite in coverage["suites"].values() for tc in suite["tcs"] for n in tc["classCounts"].values()), default=1)
-    html = template.render(coverage=coverage, css_href=css_href, static_href=static_href_of(css_href), nav_html=nav_html,
+    html_dirs = [paths["html"].rsplit("/", 1)[0] for suite in coverage["suites"].values()
+                 for kind, paths in suite["paths"].items() if kind == "aggregate"]
+    class_links = {}
+    for source in coverage["classes"]:      # 열 이름: 줄마다 색이 칠해진 JaCoCo 소스, 없으면 저장소의 그 파일
+        pages = (links.jacoco_source(html_dir, source) for html_dir in html_dirs)
+        class_links[source] = next((page for page in pages if (out_dir / page).is_file()), None) or run_links.source(source)
+    probe = run_links.source("-")
+    html = template.render(run_links=run_links, class_links=class_links, source_base=probe[:-1] if probe else "",
+                           coverage=coverage, css_href=css_href, static_href=static_href_of(css_href), nav_html=nav_html,
                            heat_max=heat_max, data_json=json_for_script(coverage), short=lambda src: Path(src).stem)
     target = out_dir / "coverage.html"
     target.write_text(html)

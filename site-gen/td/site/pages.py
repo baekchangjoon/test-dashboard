@@ -11,6 +11,7 @@ from pathlib import Path
 
 from jinja2 import Environment, FileSystemLoader, select_autoescape
 
+from td.site import links as site_links
 from td.site import nav
 from td.site.layout import (COPY_IGNORE, LINK_ONLY_IF_PRESENT, NAV_EXTRA_LABELS, NAV_INJECT, REPORT_NOTES, REPORTS,
                             REPORTS_EXTRA, RERENDER, expand_layout)
@@ -221,7 +222,7 @@ def inject_nav(out_dir: Path, links: list[dict], *, sut_name: str | None, run_id
 
 
 def rerender_own_reports(targets: list[tuple[str, Path]], links: list[dict], *, sut_name: str | None,
-                         run_id: str | None) -> None:
+                         run_id: str | None, run_links=None) -> None:
     """복사된 직접 만드는 리포트(RERENDER)를 v2 스타일 주소와 템플릿이 그리는 공통 띠로 다시 렌더한다."""
     labels = {link["href"]: link["label"] for link in links}
     for site_rel, target in targets:
@@ -230,7 +231,7 @@ def rerender_own_reports(targets: list[tuple[str, Path]], links: list[dict], *, 
         css_href = f"{RUN_DEPTH_TO_ROOT}{'../' * (site_rel.strip('/').count('/') + 1)}static/v2/{APP_CSS}"
         nav_html = nav.render(nav.links_for(report_rel, links, sut_name=sut_name, run_id=run_id),
                               labels.get(report_rel) or REPORTS[site_rel][0])
-        RERENDER[site_rel](target, css_href, nav_html)
+        RERENDER[site_rel](target, css_href, nav_html, run_links)
 
 
 def report_cards(links: list[dict], nav_missing: list[dict]) -> tuple[list[dict], list[dict]]:
@@ -279,13 +280,19 @@ def render_run(run_dir, out_dir) -> Path:
                     continue
                 links.append({"label": label.replace("{}", site_rel.strip("/").split("/")[-1]), "href": f"{site_rel}{entry}",
                               "note": REPORT_NOTES.get(f"{report_key}{entry}") or REPORT_NOTES.get(report_key, "")})
-    rerender_own_reports(rerender_targets, links, sut_name=run.get("sut"), run_id=run.get("runId"))
+    for stage_id, stage in stages.items():      # 리포트와 단계 이름이 여는 기록. 링크를 정하기 전에 있어야 한다
+        stage_file = out_dir / "stages" / f"{stage_id}.json"
+        stage_file.parent.mkdir(parents=True, exist_ok=True)
+        stage_file.write_text(json.dumps(publishable_stage(stage, run_dir), ensure_ascii=False, indent=2) + "\n")
+    run_links = site_links.for_run(run, out_dir)
+    rerender_own_reports(rerender_targets, links, sut_name=run.get("sut"), run_id=run.get("runId"), run_links=run_links)
     # 다시 렌더하다 진입 파일이 지워질 수 있다(예: 게시 사본의 det.html 렌더 실패). 존재 조건부 링크는 렌더 뒤 다시 거른다.
     kept = [link for link in links
             if not any(link["href"].startswith(rel) for rel in LINK_ONLY_IF_PRESENT) or (out_dir / link["href"]).exists()]
     if len(kept) != len(links):   # 이미 그린 공통 띠에 사라진 파일의 링크가 남지 않도록 줄어든 링크로 한 번 더 그린다
         links = kept
-        rerender_own_reports(rerender_targets, links, sut_name=run.get("sut"), run_id=run.get("runId"))
+        run_links = site_links.for_run(run, out_dir)
+        rerender_own_reports(rerender_targets, links, sut_name=run.get("sut"), run_id=run.get("runId"), run_links=run_links)
     nav_missing = inject_nav(out_dir, links, sut_name=run.get("sut"), run_id=run.get("runId"))
     record = out_dir / RENDER_RECORD
     if nav_missing:
@@ -294,15 +301,17 @@ def render_run(run_dir, out_dir) -> Path:
         record.unlink()
     if (run_dir / "run.json").exists():
         shutil.copy2(run_dir / "run.json", out_dir / "run.json")
-    for stage_id, stage in stages.items():
-        stage_file = out_dir / "stages" / f"{stage_id}.json"
-        stage_file.parent.mkdir(parents=True, exist_ok=True)
-        stage_file.write_text(json.dumps(publishable_stage(stage, run_dir), ensure_ascii=False, indent=2) + "\n")
     stage_items, selected_stage, total_duration = stage_view(run, stages)
+    for item in stage_items:
+        href = site_links.stage_href(out_dir, "", item["id"])
+        if item["id"] == "S07" and any(link["href"].startswith("cucumber/") for link in links):
+            href = "#reports-title"      # 묶음마다 Cucumber 리포트가 따로 있다(아래 리포트 목록)
+        # S13의 기록은 게시하지 않는다. 게시가 끝나면 app.js가 이름을 게시 기록에 연결한다
+        item["link"] = site_links.stage_link(href) if item["id"] in stages and item["id"] != "S13" else None
     cards, unmatched_missing = report_cards(links, nav_missing)
     nav_html = nav.render(nav.links_for(None, links, sut_name=run.get("sut"), run_id=run.get("runId")), RUN_PAGE_LABEL)
     html = jinja_env().get_template("run.html.j2").render(
-        run=run, stage_items=stage_items, selected_stage=selected_stage, total_duration=total_duration,
+        run=run, run_links=run_links, stage_items=stage_items, selected_stage=selected_stage, total_duration=total_duration,
         cards=cards, unmatched_missing=unmatched_missing, nav_html=nav_html,
         static_href=f"{RUN_DEPTH_TO_ROOT}static/v2/", home_href=f"{RUN_DEPTH_TO_ROOT}index.html",
         sut_href="../../index.html", publish_log_url=f"../../publish-log/{run.get('runId', '')}.json")

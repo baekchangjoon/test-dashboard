@@ -18,12 +18,14 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Mapping
 
-from td import results
+from td import results, source_paths
 from td.collect_results import FetchError
 from td.dashboard_config import Host, Project
 
 PIPELINES_PER_PAGE = 30
 JOBS_PER_PAGE = 100
+TREE_PER_PAGE = 100
+TREE_PAGES = 20                     # 파일이 이보다 많은 저장소는 파일 링크를 만들지 않는다(호출 수를 묶는다)
 PIPELINES_TO_SEARCH = 5             # 야간 E2E처럼 종류마다 다른 파이프라인이 내는 과제를 위해 거슬러 보는 수
 CONCLUSIONS = {"success": "success", "failed": "failure"}      # 취소되거나 건너뛴 파이프라인은 세지 않는다
 RAN = frozenset({"success", "failed", "canceled", "skipped"})  # manual·created는 돌리기로 한 적이 없는 작업이다
@@ -75,7 +77,7 @@ def _project_path(repo: str) -> str:
     return f"projects/{urllib.parse.quote(repo, safe='')}"
 
 
-def _utc(text) -> str:
+def utc(text) -> str:
     """GitLab 시각을 `2026-12-28T07:24:10Z` 모양으로. 읽을 수 없으면 빈 문자열."""
     try:
         moment = datetime.fromisoformat(str(text).replace("Z", "+00:00"))
@@ -117,7 +119,7 @@ def repo_info(ctx, host: Host, repo: str) -> tuple[int, dict | None]:
         branch = urllib.parse.quote(str(found["default_branch"]), safe="")
         _status, tip = ctx.gitlab(host, f"{_project_path(repo)}/repository/branches/{branch}")
         commit = tip.get("commit") if isinstance(tip, dict) else None
-        found["pushed_at"] = _utc((commit or {}).get("committed_date"))     # push 시각은 API에 없다
+        found["pushed_at"] = utc((commit or {}).get("committed_date"))     # push 시각은 API에 없다
     return 200, found
 
 
@@ -133,6 +135,24 @@ def jobs(ctx, host: Host, repo: str, pipeline: int) -> list[dict]:
     """파이프라인의 작업. 다시 돌린 작업은 마지막 것만 나온다(API 기본값)."""
     status, payload = ctx.gitlab(host, f"{_project_path(repo)}/pipelines/{pipeline}/jobs", per_page=JOBS_PER_PAGE)
     return [job for job in ([] if status == 404 else _items(payload, "작업")) if isinstance(job.get("name"), str)]
+
+
+def source_tree(ctx, host: Host, repo: str, commit: str) -> source_paths.Tree | None:
+    """그 커밋의 파일 목록. 못 읽거나 끝까지 읽지 못했으면 None(파일 링크만 빠진다)."""
+    paths: list[str] = []
+    try:
+        for page in range(1, TREE_PAGES + 1):
+            status, items = ctx.gitlab(host, f"{_project_path(repo)}/repository/tree", ref=commit, recursive="true",
+                                       per_page=TREE_PER_PAGE, page=page)
+            if status == 404 or not isinstance(items, list):
+                return None
+            paths += [item["path"] for item in items
+                      if isinstance(item, dict) and item.get("type") == "blob" and isinstance(item.get("path"), str)]
+            if len(items) < TREE_PER_PAGE:
+                return source_paths.Tree(paths)
+    except FetchError:
+        pass
+    return None
 
 
 # --- 결과 -----------------------------------------------------------------------------------------
@@ -186,7 +206,7 @@ def _read_kind(ctx, host: Host, project: Project, branch: str, kind: str, pipeli
     reported = (None, [])
     if results.count_tests([test_files for test_files, _ in bundles]) is None:
         reported = _reported(ctx, host, project.repo, pipeline["id"], {job["name"] for job in matched})
-    finished = max((_utc(job.get("finished_at")) for job in matched), default="") or _utc(pipeline.get("updated_at"))
+    finished = max((utc(job.get("finished_at")) for job in matched), default="") or utc(pipeline.get("updated_at"))
     collected = results.build(
         project=project.name, host=project.host, repo=project.repo, kind=kind, commit=str(pipeline.get("sha") or ""),
         branch=branch, finished_at=finished, run_failed=any(job.get("status") != "success" for job in matched),

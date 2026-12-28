@@ -69,6 +69,10 @@
           },
           "message": {
             "type": "string"
+          },
+          "path": {
+            "type": "string",
+            "description": "저장소 기준 파일 경로. 하나로 정해질 때만 있다"
           }
         }
       }
@@ -102,6 +106,10 @@
           },
           "missed": {
             "type": "string"
+          },
+          "path": {
+            "type": "string",
+            "description": "저장소 기준 파일 경로. 하나로 정해질 때만 있다"
           }
         }
       }

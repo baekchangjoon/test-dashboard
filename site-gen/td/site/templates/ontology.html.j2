@@ -1,3 +1,4 @@
+{% from "_links.html.j2" import lk %}
 <!doctype html>
 <html lang="ko">
 <head>
@@ -15,7 +16,7 @@
 <div class="top"><div class="wrap"><strong>test-dashboard</strong><span class="crumb"><a href="{{ back_href }}">run 상세</a> › <b>{{ title }}</b></span></div></div>
 <main class="wrap">
 <h1>{{ title }}</h1>
-<p class="muted">도구 {{ meta.tool }} {{ meta.version }} · 커밋 {{ meta.commit }} · 노드 {{ node_count }} · 간선 {{ edge_count }}{% if meta.fallbacks %} · 대체 쿼리 {{ meta.fallbacks | join(", ") }}{% endif %}</p>
+<p class="muted">도구 {{ meta.tool }} {{ meta.version }} · 커밋 {{ lk(meta.commit, commit_href) }} · 노드 {{ node_count }} · 간선 {{ edge_count }}{% if meta.fallbacks %} · 대체 쿼리 {{ meta.fallbacks | join(", ") }}{% endif %}</p>
 
 <div class="toolbar">
   <input type="search" id="search" placeholder="노드 검색(라벨, id)" aria-label="노드 검색">
@@ -32,6 +33,7 @@
   <aside id="panel" aria-live="polite"><p class="muted">노드를 누르면 속성이 보인다.</p></aside>
 </div>
 </main>
+<script type="application/json" id="td-links">{{ links_json | safe }}</script>
 <script type="application/json" id="td-data">{{ data_json | safe }}</script>
 <script>
 {{ cytoscape_js | safe }}

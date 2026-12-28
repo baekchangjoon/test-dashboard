@@ -22,6 +22,7 @@ from typing import Iterable, Mapping
 import yaml
 from jsonschema import Draft202012Validator
 
+from td.repo_links import RepoLinks
 from td.results import KINDS, FileRule, standard_rules
 
 SCHEMA_PATH = Path(__file__).parent / "schemas" / "dashboard.schema.json"
@@ -107,11 +108,13 @@ class Host:
     url: str
     token_env: str | None = None
 
+    def links(self, repo: str | None) -> RepoLinks | None:
+        """이 서버에 있는 저장소의 웹 주소. 저장소가 없으면 None."""
+        return RepoLinks(self.type, f"{self.url}/{repo}") if repo else None
+
     def commit_url(self, repo: str | None, commit) -> str | None:
         """그 저장소의 커밋 페이지. 저장소가 없거나 커밋 번호가 아니면 None."""
-        if not repo or not re.fullmatch(r"[0-9a-f]{7,64}", str(commit or "")):
-            return None
-        return f"{self.url}/{repo}/{'-/' if self.type == 'gitlab' else ''}commit/{commit}"
+        return self.links(repo).commit(commit) if repo else None
 
 
 @dataclass(frozen=True)
@@ -526,6 +529,7 @@ class Verdict:
     level: str
     reasons: tuple[str, ...]
     partial: bool
+    metrics: tuple[str, ...] = ()       # 사유마다 그 규칙이 본 지표. 화면이 사유를 근거에 연결할 때 쓴다
 
 
 def _holds(condition: dict, values: Mapping[str, object]) -> bool:
@@ -539,6 +543,11 @@ def _holds(condition: dict, values: Mapping[str, object]) -> bool:
         return bool(OPERATORS[condition["op"]](actual, condition["value"]))
     except TypeError:
         return False
+
+
+def _last_metric(condition: dict) -> str:
+    """조건의 지표. 여러 조건을 묶었으면 마지막 것이다("실행 5회 이상 그리고 성공률 90% 미만"이면 성공률)."""
+    return _last_metric(condition["all"][-1]) if "all" in condition else condition["metric"]
 
 
 def _substitute(text: str, values: Mapping[str, object]) -> str | None:
@@ -570,11 +579,12 @@ def evaluate(values: Mapping[str, object], cfg: Config, *, has_repo: bool = True
             continue
         reason = _substitute(rule["reason"], values)
         if reason is not None:
-            fired.append((order.index(rule["level"]), rule["level"], reason))
+            fired.append((order.index(rule["level"]), rule["level"], reason, _last_metric(rule["when"])))
     partial = has_repo and (values.get("ci.runs") is None) != (values.get("sonar.gate") is None)
     if not fired:
         return Verdict("good", (), partial)
-    return Verdict(min(fired)[1], tuple(reason for _, _, reason in fired), partial)
+    return Verdict(min(fired)[1], tuple(reason for _, _, reason, _ in fired), partial,
+                   tuple(metric for *_, metric in fired))
 
 
 def headline(values: Mapping[str, object], verdict: Verdict, cfg: Config) -> str:

@@ -24,7 +24,8 @@ render_input() {
   source="$(jq -r '.outputs.ontology // empty' "$stage_json")"
   [[ -n "$source" ]] || source="$TD_RUN_DIR/$stage_id/$default_name"
   [[ -f "$source" ]] || s04_fail "$stage_id 산출물이 없다: $source"
-  td_py -m td.ontology_html render "$source" "$OUT_DIR/$variant.html" --variant "$variant" 2>"$OUT_DIR/$variant.err" \
+  td_py -m td.ontology_html render "$source" "$OUT_DIR/$variant.html" --variant "$variant" \
+    --run-dir "$TD_RUN_DIR" --src "${TD_SUT_SRC:-}" 2>"$OUT_DIR/$variant.err" \
     || s04_fail "$variant 렌더 실패: $(tail -3 "$OUT_DIR/$variant.err")"
   rm -f "$OUT_DIR/$variant.err"
   RENDERED+=("$variant")

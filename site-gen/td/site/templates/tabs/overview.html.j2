@@ -1,10 +1,12 @@
 {# 한눈에: KPI 칸 5개와 작은 추세선, (파이프라인 과제) 먼저 손볼 곳·이번 변경의 영향·단계 띠·리포트 바로가기,
    (그 밖의 과제) 최근 CI 이력. #}
+{% from "_links.html.j2" import lk, kpi, login_note %}
 <div class="grid g5">
 {% for k in view.kpis %}
-  <div class="card kpi {{ k.level }}" data-metric="{{ k.metric }}"><div><span>{{ k.label }}</span><b>{{ k.text }}</b>{% if k.sub %}<small>{{ k.sub }}</small>{% endif %}</div>{% if k.spark %}<svg class="sp" viewBox="0 0 100 26" preserveAspectRatio="none" aria-hidden="true">{% for line in k.spark.lines %}<polyline points="{{ line }}"/>{% endfor %}<circle cx="{{ k.spark.dot[0] }}" cy="{{ k.spark.dot[1] }}" r="2.4"/></svg>{% endif %}</div>
+  <div class="card kpi {{ k.level }}" data-metric="{{ k.metric }}">{{ kpi(k) }}{% if k.spark %}<svg class="sp" viewBox="0 0 100 26" preserveAspectRatio="none" aria-hidden="true">{% for line in k.spark.lines %}<polyline points="{{ line }}"/>{% endfor %}<circle cx="{{ k.spark.dot[0] }}" cy="{{ k.spark.dot[1] }}" r="2.4"/></svg>{% endif %}</div>
 {% endfor %}
 </div>
+{{ login_note(view.kpis) }}
 {% if view.results %}
 <div class="card" id="ci-results"><h3>CI 테스트 결과{% if view.results.failed %} <span class="tag tag-stale">수집 실패</span>{% endif %}</h3>
 {% if view.results.rows %}
@@ -12,7 +14,7 @@
     <thead><tr><th>종류</th><th>통과</th><th class="n">Line</th><th class="n">Branch</th><th>출처</th><th>끝난 때(UTC)</th></tr></thead>
     <tbody>
 {% for row in view.results.rows %}
-      <tr data-kind="{{ row.kind }}"{% if row.stale %} class="old"{% endif %}><td>{{ row.label }}</td><td>{% if row.testsHref %}<a class="to-detail" href="{{ row.testsHref }}"><span class="st {{ row.level }}">{{ row.text }}</span></a>{% else %}<span class="st {{ row.level }}">{{ row.text }}</span>{% endif %}{% if row.note %} <span class="dim">{{ row.note }}</span>{% endif %}</td>{% if row.line %}{% for name, text in (("line", row.line), ("branch", row.branch)) %}<td class="n" data-col="{{ name }}">{% if row.coverageHref and text != "—" %}<a href="{{ row.coverageHref }}">{{ text }}</a>{% else %}{{ text }}{% endif %}</td>{% endfor %}{% else %}<td class="n dim" colspan="2">{{ "결과 파일 없음" if row.measured else "—" }}</td>{% endif %}<td><a class="ext-link" href="{{ row.href }}" rel="noopener noreferrer">{{ row.source }}</a> {% if row.commitHref %}<a class="mono" href="{{ row.commitHref }}" rel="noopener noreferrer" title="커밋 보기">{{ row.commit }}</a>{% else %}<span class="mono dim">{{ row.commit }}</span>{% endif %}</td><td>{{ row.at }}{% if row.stale %} <span class="tag tag-stale">오래됨</span>{% endif %}</td></tr>
+      <tr data-kind="{{ row.kind }}"{% if row.stale %} class="old"{% endif %}><td>{{ row.label }}</td><td>{% if row.testsHref %}<a class="to-detail" href="{{ row.testsHref }}"><span class="st {{ row.level }}">{{ row.text }}</span></a>{% else %}<span class="st {{ row.level }}">{{ row.text }}</span>{% endif %}{% if row.note %} <span class="dim">{{ row.note }}</span>{% endif %}</td>{% if row.line %}{% for name, text in (("line", row.line), ("branch", row.branch)) %}<td class="n" data-col="{{ name }}">{% if row.coverageHref and text != "—" %}<a class="lk" href="{{ row.coverageHref }}">{{ text }}</a>{% else %}{{ text }}{% endif %}</td>{% endfor %}{% else %}<td class="n dim" colspan="2">{{ "결과 파일 없음" if row.measured else "—" }}</td>{% endif %}<td><a class="ext-link lk" href="{{ row.href }}" rel="noopener noreferrer">{{ row.source }}</a> {% if row.commitHref %}<a class="mono lk" href="{{ row.commitHref }}" rel="noopener noreferrer" title="커밋 보기">{{ row.commit }}</a>{% else %}<span class="mono dim">{{ row.commit }}</span>{% endif %}</td><td>{{ row.at }}{% if row.stale %} <span class="tag tag-stale">오래됨</span>{% endif %}</td></tr>
 {% endfor %}
     </tbody>
   </table></div>
@@ -31,7 +33,7 @@
 {% if view.top %}
     <ol class="bars hot">
 {% for row in view.top %}
-      <li><span class="n">{{ row.rank }}</span><span class="nm" title="{{ row.file }}">{{ row.name }}</span><span class="v">{{ row.score }}</span><span class="tr"><i style="width:{{ row.width }}%"></i></span></li>
+      <li><span class="n">{{ row.rank }}</span><span class="nm" title="{{ row.file }}">{{ lk(row.name, row.link) }}</span><span class="v">{{ row.score }}</span><span class="tr"><i style="width:{{ row.width }}%"></i></span></li>
 {% endfor %}
     </ol>
     <p class="sub dim">위험 점수 = 복잡도 × 최근 변경 압력 × 커버리지 배수</p>
@@ -39,11 +41,11 @@
     <p class="dim">측정 없음</p>
 {% endif %}
   </div>
-  <div class="card"><h3>이번 변경의 영향 {% if view.tiaLink %}<a class="report-link" data-report="{{ view.tiaLink.report }}" href="{{ view.tiaLink.href }}">TIA 리포트 열기 →</a>{% endif %}</h3>
+  <div class="card" id="impact"><h3>이번 변경의 영향 {% if view.tiaLink %}<a class="report-link" data-report="{{ view.tiaLink.report }}" href="{{ view.tiaLink.href }}">TIA 리포트 열기 →</a>{% endif %}</h3>
 {% if view.impact %}
     <div class="ringrow impact" data-selected="{{ view.impact.selected }}" data-indexed="{{ view.impact.indexedTests }}">
       <div class="ring"><svg viewBox="0 0 110 110" aria-hidden="true"><circle class="bg" cx="55" cy="55" r="45"/><circle class="fg" cx="55" cy="55" r="45" stroke-dasharray="{{ view.ring.dasharray }}" stroke-dashoffset="{{ view.ring.dashoffset }}"/></svg><div><b>{{ view.ring.share }}</b><span>다시 실행</span></div></div>
-      <p class="sub">{% if view.impact.range %}변경 범위 <code>{{ view.impact.range }}</code>에서{% else %}이번 변경 범위에서{% endif %} 테스트 {{ view.impact.indexedTests }}개 중 <b>{{ view.impact.selected }}개</b>가 선택됐습니다.{% if view.impact.deterministic is not none %} 변경된 코드와 정확히 이어진 선별은 {{ view.impact.deterministic }}개입니다.{% endif %}</p>
+      <p class="sub">{% if view.impact.range %}변경 범위 <code>{{ lk(view.impact.range, view.impact.rangeHref) }}</code>에서{% else %}이번 변경 범위에서{% endif %} 테스트 {{ view.impact.indexedTests }}개 중 <b>{{ lk(view.impact.selected ~ "개", view.tiaLink) }}</b>가 선택됐습니다.{% if view.impact.deterministic is not none %} 변경된 코드와 정확히 이어진 선별은 {{ view.impact.deterministic }}개입니다.{% endif %}</p>
     </div>
 {% else %}
     <p class="dim">측정 없음</p>
@@ -58,7 +60,7 @@
   </div>
   <div id="stage-detail" class="stagebox" aria-live="polite">
 {% for item in view.stages["items"] %}
-    <p class="stage-item{{ ' on' if item.id == view.stages.selected else '' }}" data-detail="{{ item.id }}"><b>{{ item.id }} {{ item.label }}</b><span class="st {{ item.css }}">{{ item.statusText }}</span><span>{{ item.duration }}</span><span class="stage-reason">{{ item.reason }}</span></p>
+    <p class="stage-item{{ ' on' if item.id == view.stages.selected else '' }}" data-detail="{{ item.id }}"><b>{{ lk(item.id ~ " " ~ item.label, item.link) }}</b><span class="st {{ item.css }}">{{ item.statusText }}</span><span>{{ item.duration }}</span><span class="stage-reason">{{ item.reason }}</span></p>
 {% endfor %}
   </div>
 </div>
@@ -74,10 +76,10 @@
 {% endif %}
 </div>
 {% else %}
-<div class="card"><h3>최근 CI 이력</h3>
+<div class="card" id="ci-history"><h3>최근 CI 이력{% if view.ciPage %} <a class="ext-link" href="{{ view.ciPage }}" rel="noopener noreferrer">CI 실행 목록 열기 →</a>{% endif %}</h3>
 {% if view.history %}
-  <div class="hist" title="왼쪽이 오래된 실행" aria-label="최근 CI {{ view.history|length }}회, 실패 {{ view.historyFailures }}회">{% for outcome in view.history %}{% if outcome %}<i></i>{% else %}<i class="f"></i>{% endif %}{% endfor %}</div>
-  <p class="sub dim">왼쪽이 오래된 실행입니다. 빨간 칸이 실패입니다.</p>
+  <div class="hist" title="왼쪽이 오래된 실행"{% if view.historyLinked %} role="group"{% endif %} aria-label="최근 CI {{ view.history|length }}회, 실패 {{ view.historyFailures }}회">{% for item in view.history %}{% if item.link %}<a href="{{ item.link.href }}" title="{{ item.link.title }}" aria-label="{{ item.link.title }}" rel="noopener noreferrer"><i{% if not item.ok %} class="f"{% endif %}></i></a>{% elif item.ok %}<i></i>{% else %}<i class="f"></i>{% endif %}{% endfor %}</div>
+  <p class="sub dim">왼쪽이 오래된 실행입니다. 빨간 칸이 실패입니다.{% if view.historyLinked %} 칸을 누르면 그 실행을 엽니다.{% endif %}</p>
 {% else %}
   <p class="dim">{{ view.historyNote }}</p>
 {% endif %}

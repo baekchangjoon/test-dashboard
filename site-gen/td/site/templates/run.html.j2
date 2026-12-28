@@ -1,4 +1,5 @@
 {% extends "base_v2.html.j2" %}
+{% from "_links.html.j2" import lk %}
 {% block title %}실행 결과 상세{% endblock %}
 {# 맨 위 경로는 공통 띠(nav_html)가 그린다. 띠가 없을 때만 이 경로를 쓴다. #}
 {% block crumbs %}<span class="crumb"><a href="{{ home_href }}">test-dashboard</a> › <a href="{{ sut_href }}">{{ run.sut }}</a> › <b>run</b></span>{% endblock %}
@@ -6,7 +7,7 @@
 <div>
 <div class="eyebrow">실행 결과</div>
 <h1>run {{ run.runId }}</h1>
-<p class="lede">SUT {{ run.sut }} · 커밋 {{ run.commit }} · 시작 {{ run.startedAt }}{% if run.finishedAt %} · 종료 {{ run.finishedAt }}{% endif %}</p>
+<p class="lede">SUT {{ lk(run.sut, sut_href) }} · 커밋 {{ lk(run.commit, run_links.commit_page) }} · 시작 {{ run.startedAt }}{% if run.finishedAt %} · 종료 {{ run.finishedAt }}{% endif %}</p>
 </div>
 
 <section class="card" aria-labelledby="stages-title">
@@ -18,7 +19,7 @@
 </div>
 <div id="stage-detail" class="stagebox" aria-live="polite">
 {% for item in stage_items %}
-<p class="stage-item{{ ' on' if item.id == selected_stage else '' }}" data-detail="{{ item.id }}"><b>{{ item.id }} {{ item.label }}</b><span class="st {{ item.css }}">{{ item.statusText }}</span><span>{{ item.duration }}</span><span class="stage-reason">{{ item.reason }}</span></p>
+<p class="stage-item{{ ' on' if item.id == selected_stage else '' }}" data-detail="{{ item.id }}"><b>{{ lk(item.id ~ " " ~ item.label, item.link) }}</b><span class="st {{ item.css }}">{{ item.statusText }}</span><span>{{ item.duration }}</span><span class="stage-reason">{{ item.reason }}</span></p>
 {% endfor %}
 </div>
 </section>

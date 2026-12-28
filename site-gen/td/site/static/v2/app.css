@@ -295,3 +295,20 @@ html:not(.js) .proj-page .panel+.panel{border-top:2px solid var(--line);padding-
 .proj-page #trend-table tr.hl td{background:color-mix(in srgb,var(--accent) 10%,var(--surface))}
 @media (max-width:980px){.proj-page .g5{grid-template-columns:repeat(2,minmax(0,1fr))}.proj-page .g2,.proj-page .g3{grid-template-columns:minmax(0,1fr)}}
 @media (max-width:420px){.trend-grid{grid-template-columns:minmax(0,1fr)}.proj-page .ringrow{grid-template-columns:minmax(0,1fr)}}
+
+/* --- 글자 링크(REQ-346) -------------------------------------------------------------------------------
+   수치와 이름은 글자색을 그대로 두고 옅은 밑줄만 긋는다. 화면이 파란 글자로 덮이지 않게 하고, 색으로 뜻을 알리는 값(통과·실패)도 지킨다. */
+a.lk{color:inherit;text-decoration:underline;text-decoration-color:color-mix(in srgb,currentColor 32%,transparent);text-decoration-thickness:1px;text-underline-offset:3px}
+a.lk:hover,a.lk:focus-visible{color:var(--accent);text-decoration-color:currentColor}
+/* 자물쇠: 고리(원)와 몸통(네모)을 그라데이션으로 그린다(이 파일은 바깥 그림을 불러오지 않는다) */
+.lk-auth::after{content:"";display:inline-block;width:.6em;height:.74em;margin-left:.26em;vertical-align:-.04em;opacity:.6;
+  background:linear-gradient(currentColor,currentColor) bottom/100% 58% no-repeat,
+    radial-gradient(circle at 50% 100%,transparent .13em,currentColor .15em .22em,transparent .24em) top/100% 44% no-repeat}
+#projects .hist-link{display:inline-block;text-decoration:none}
+.proj-page .hist a{display:block;height:100%;padding:0 1px}
+.proj-page .hist a i{display:block;width:7px}
+.proj-page .hist a:hover i{opacity:1;outline:1px solid var(--ink2)}
+.proj-page #ci-history .hist{flex-wrap:wrap}
+.proj-page .bars .nm{padding-bottom:2px}
+:target:not([role=tabpanel]){scroll-margin-top:16px}
+.card:target{border-color:var(--accent)}

@@ -1,16 +1,17 @@
 {% extends "base_v2.html.j2" %}
+{% from "_links.html.j2" import lk %}
 {# 첫 화면(설계 §5.1). 서버가 표와 수치를 정렬된 순서로 모두 그리고, app.js는 거르기·정렬·행 펼침만 덧입힌다. #}
 {% block title %}테스트 대시보드{% endblock %}
 {% block crumbs %}<strong>test-dashboard</strong><span class="meta">과제 {{ projects|length }}개{% if data_date %} · 데이터 기준 {{ data_date }}{% endif %}</span>{% endblock %}
 {% block content %}
 <div class="home-head">
   <div class="eyebrow">전체 품질 현황</div>
-  <h1 id="headline">{% if headline.total and headline.parts %}과제 {{ headline.total }}개 중 {% for part in headline.parts %}{% if part.level == "crit" %}<em>{{ part.text }}</em>{% else %}<i>{{ part.text }}</i>{% endif %}{% if not loop.last %}, {% endif %}{% endfor %}입니다{% else %}{{ headline_text }}{% endif %}</h1>
-  {% if none_count %}<p class="lede" id="lede">{{ none_count }}개는 {{ none_sources }} 기록이 모두 없어 판정할 수 없습니다.</p>{% endif %}
+  <h1 id="headline">{% if headline.total and headline.parts %}과제 {{ headline.total }}개 중 {% for part in headline.parts %}{% set tag = "em" if part.level == "crit" else "i" %}<{{ tag }}><a class="lk" href="#projects" data-filter-link="{{ part.level }}">{{ part.text }}</a></{{ tag }}>{% if not loop.last %}, {% endif %}{% endfor %}입니다{% else %}{{ headline_text }}{% endif %}</h1>
+  {% if none_count %}<p class="lede" id="lede"><a class="lk" href="#projects" data-filter-link="none">{{ none_count }}개</a>는 {{ none_sources }} 기록이 모두 없어 판정할 수 없습니다.</p>{% endif %}
 </div>
 <div class="sum" id="summary">
 {% for metric, item in summary.items() %}
-  <div class="sum-item" data-metric="{{ metric }}"><span>{{ item.label }}</span><b>{{ item.value }}</b><small>{{ item.detail }}</small></div>
+  <div class="sum-item" data-metric="{{ metric }}"><span>{{ item.label }}</span><b>{% set jump = summary_links.get(metric) %}{% if jump and projects %}<a class="lk" href="#projects" data-{{ jump.kind }}-link="{{ jump.value }}" title="{{ jump.title }}">{{ item.value }}</a>{% else %}{{ item.value }}{% endif %}</b><small>{{ item.detail }}</small></div>
 {% endfor %}
 </div>
 {% if not projects %}
@@ -39,13 +40,13 @@
 {% if column.id == "status" %}
       <td data-col="status" data-sort-value="{{ cell.sort }}"><span class="caret" aria-hidden="true">▸</span><span class="st s-{{ level }}">{{ project.verdict.label }}</span></td>
 {% elif column.id == "project" %}
-      <td data-col="project" data-sort-value="{{ cell.sort }}" class="nm"><a class="proj-link" href="{{ row.href }}">{{ project.name }}</a>{% if project.language %}<span class="tag">{{ project.language }}</span>{% endif %}{% if project.pipeline %}<span class="tag tag-pipeline">파이프라인</span>{% endif %}{% if project.verdict.partial %}<span class="tag tag-partial">부분 측정</span>{% endif %}{% if row.stale %}<span class="tag tag-stale">수집 실패 · {{ row.stale }}</span>{% endif %}{% if project.description %}<small>{{ project.description }}</small>{% endif %}</td>
+      <td data-col="project" data-sort-value="{{ cell.sort }}" class="nm"><a class="proj-link" href="{{ row.href }}">{{ project.name }}</a>{% if project.language %}<span class="tag">{{ project.language }}</span>{% endif %}{% if project.pipeline %}<span class="tag tag-pipeline">{{ lk("파이프라인", row.runLink) }}</span>{% endif %}{% if project.verdict.partial %}<span class="tag tag-partial">부분 측정</span>{% endif %}{% if row.stale %}<span class="tag tag-stale">수집 실패 · {{ row.stale }}</span>{% endif %}{% if project.description %}<small>{{ project.description }}</small>{% endif %}</td>
 {% elif column.id == "why" %}
-      <td data-col="why" data-sort-value="" class="why">{% if project.verdict.reasons %}{{ project.verdict.reasons|join(" · ") }}{% else %}<span class="dim">—</span>{% endif %}</td>
+      <td data-col="why" data-sort-value="" class="why">{% if project.verdict.reasons %}{% for text, link in row.reasons %}{% if not loop.first %} · {% endif %}{{ lk(text, link) }}{% endfor %}{% else %}<span class="dim">—</span>{% endif %}</td>
 {% elif column.id == "ci.history" %}
-      <td data-col="ci.history" data-sort-value=""{% if not project.ciHistory and cell.title %} title="{{ cell.title }}"{% endif %}>{% if project.ciHistory %}<div class="hist" title="왼쪽이 오래된 실행" aria-label="최근 CI {{ project.ciHistory|length }}회, 실패 {{ project.ciHistory|reject|list|length }}회">{% for outcome in project.ciHistory %}{% if outcome %}<i></i>{% else %}<i class="f"></i>{% endif %}{% endfor %}</div>{% else %}<span class="dim">{{ cell.text }}</span>{% endif %}</td>
+      <td data-col="ci.history" data-sort-value=""{% if not project.ciHistory and cell.title %} title="{{ cell.title }}"{% endif %}>{% if project.ciHistory %}<a class="hist-link"{% if cell.link %} href="{{ cell.link.href }}"{% endif %} tabindex="-1"><div class="hist" title="왼쪽이 오래된 실행" aria-label="최근 CI {{ project.ciHistory|length }}회, 실패 {{ project.ciHistory|reject|list|length }}회">{% for outcome in project.ciHistory %}{% if outcome %}<i></i>{% else %}<i class="f"></i>{% endif %}{% endfor %}</div></a>{% else %}<span class="dim">{{ cell.text }}</span>{% endif %}</td>
 {% else %}
-      <td data-col="{{ column.id }}" data-sort-value="{{ cell.sort }}"{% if column.numeric %} class="n"{% endif %}{% if cell.title %} title="{{ cell.title }}"{% endif %}>{% if cell.text == "—" %}<span class="dim">—</span>{% elif cell.text in ("연결 없음", "측정 없음") %}<span class="dim">{{ cell.text }}</span>{% elif column.id == "sonar.gate" and project["values"]["sonar.gate"] == "ERROR" %}<b class="bad">{{ cell.text }}</b>{% else %}{{ cell.text }}{% endif %}{% if cell.sub %}<small>{{ cell.sub }}</small>{% endif %}</td>
+      <td data-col="{{ column.id }}" data-sort-value="{{ cell.sort }}"{% if column.numeric %} class="n"{% endif %}{% if cell.title %} title="{{ cell.title }}"{% endif %}>{% if cell.text == "—" %}<span class="dim">—</span>{% elif cell.text in ("연결 없음", "측정 없음") %}<span class="dim">{{ cell.text }}</span>{% elif column.id == "sonar.gate" and project["values"]["sonar.gate"] == "ERROR" %}<b class="bad">{{ lk(cell.text, cell.link) }}</b>{% else %}{{ lk(cell.text, cell.link) }}{% endif %}{% if cell.sub %}<small>{{ cell.sub }}</small>{% endif %}</td>
 {% endif %}
 {% endfor %}
     </tr>
@@ -59,8 +60,8 @@
 {% set project = row.project %}
 {% set level = project.verdict.level %}
 <template data-detail-for="{{ project.name }}"><tr class="proj-detail"><td colspan="{{ columns|length }}"><div class="dwrap s-{{ level }}">
-  <div class="verdict"><b>{{ project.verdict.label }}</b><div class="detail-reasons">{% if project.verdict.reasons %}<ul>{% for reason in project.verdict.reasons %}<li>{{ reason }}</li>{% endfor %}</ul>{% else %}<p>{{ project.headline }}</p>{% endif %}</div><p class="dim">{{ row.advice }}</p></div>
-  <div class="dgrid">{% for item in row.detail %}<div class="detail-kpi" data-metric="{{ item.metric }}"><span>{{ item.label }}</span><b>{{ item.text }}</b></div>{% endfor %}</div>
+  <div class="verdict"><b>{{ project.verdict.label }}</b><div class="detail-reasons">{% if project.verdict.reasons %}<ul>{% for text, link in row.reasons %}<li>{{ lk(text, link) }}</li>{% endfor %}</ul>{% else %}<p>{{ project.headline }}</p>{% endif %}</div><p class="dim">{{ row.advice }}</p></div>
+  <div class="dgrid">{% for item in row.detail %}<div class="detail-kpi" data-metric="{{ item.metric }}"><span>{{ item.label }}</span><b>{{ lk(item.text, item.link) }}</b></div>{% endfor %}</div>
   <div class="dact"><a class="btn open-project" href="{{ row.href }}">과제 페이지 열기</a>{% if not project.pipeline %}<span class="dim">파이프라인을 아직 돌리지 않아 테스트별 커버리지·hotspot·TIA 리포트가 없습니다.</span>{% endif %}<button type="button" class="btn ghost detail-close">접기</button></div>
 </div></td></tr></template>
 {% endfor %}
@@ -68,7 +69,7 @@
 {% endif %}
 <footer class="foot">
   <div id="rules">
-    <b>상태 판정 규칙</b>
+    <b>{{ lk("상태 판정 규칙", rules_href) }}</b>
     <ul>
 {% for line in rules %}      <li>{{ line }}</li>
 {% endfor %}

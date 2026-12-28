@@ -151,6 +151,13 @@ pairwise 케이스 수는 `det.html` 요약 띠에는 없다. 비교 화면(`com
 | `suts/<sut>/index.html` | 그 SUT와 이어진 과제 페이지로 보내는 안내 페이지 |
 | `suts/<sut>/runs/<runId>/index.html` | run 페이지와 그 run의 리포트 |
 
+### 글자 링크
+
+화면의 이름과 수치는 근거가 있는 곳을 연다: 대시보드 안의 그 항목, 없으면 커밋·파일과 줄·CI 실행·SonarQube. 자물쇠가 붙은 링크는 SonarQube라서 로그인이 필요하다. 어떤 글자가 어디를 여는지는 `docs/superpowers/specs/2026-12-28-dashboard-links-inventory.md`에 있다.
+
+- 커밋과 파일 링크는 로그인 없이 읽히는 저장소에만 만든다. 파이프라인은 시작할 때 SUT 저장소가 공개인지 확인해 `run.json`의 `repository`에 주소를 남긴다.
+- 게시된 run은 바뀌지 않으므로, 실행 페이지와 그 아래 리포트의 링크는 다음 파이프라인 실행부터 보인다.
+
 ### `dashboard.yaml`로 과제 등록하기
 
 과제는 저장소 루트의 `dashboard.yaml`에 직접 적는다. GitHub 계정의 저장소를 자동으로 읽어 오지 않는다.
@@ -360,3 +367,4 @@ uv run --project site-gen pytest tests/acceptance -v
 - 요구사항명세: `docs/superpowers/requirements/2026-11-18-test-dashboard-poc-requirements.md`
 - 구현 계획: `docs/superpowers/plans/2026-11-18-test-dashboard-poc.md`
 - 화면 재설계: 설계 `docs/superpowers/specs/2026-11-22-dashboard-ui-design.md`, 요구사항명세 `docs/superpowers/requirements/2026-11-22-dashboard-ui-requirements.md`, 구현 계획 `docs/superpowers/plans/2026-11-22-dashboard-ui.md`
+- 글자 링크: 목록 `docs/superpowers/specs/2026-12-28-dashboard-links-inventory.md`, 요구사항명세 `docs/superpowers/requirements/2026-12-28-dashboard-links-requirements.md`

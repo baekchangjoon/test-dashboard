@@ -12,6 +12,7 @@ from jsonschema import Draft202012Validator
 
 from td import dashboard_config, results
 from td.dashboard_config import CATALOG, Config, Project, format_value
+from td.site import links
 
 SNAPSHOT_SCHEMA_PATH = Path(__file__).resolve().parents[1] / "schemas" / "project-snapshot.schema.json"
 GOOD_STAGE_STATUSES = ("passed", "degraded")
@@ -276,6 +277,19 @@ def _completed_runs(base: Path) -> dict[str, list[dict]]:
     return _collect(base)
 
 
+def has_tab(tab: str, project: dict) -> bool:
+    """첫 화면이 가리켜도 되는 탭인가: `tab_data`를 다 읽지 않고 값만으로 본다(모자라게 답할 수는 있어도 없는 탭을 있다고 하지 않는다)."""
+    values = project["values"]
+    if tab in ("overview", "trend"):
+        return True
+    if tab == "quality":
+        return any(values.get(name) is not None for name in SONAR_METRICS)
+    needed = {"tests": "tests.passRate", "coverage": "coverage.line", "hotspot": "hotspot.topName"}
+    if tab == "generation":
+        return project["pipeline"] and (Path(project["latestRunDir"]) / "compare" / "compare.json").is_file()
+    return project["pipeline"] and (tab == "runs" or values.get(needed[tab]) is not None)
+
+
 def build_projects(base: Path, cfg: Config, *, exclude: frozenset[str] = frozenset()) -> list[dict]:
     """그리는 과제마다 뷰 dict를 만든다. 정렬은 status.order, 그 안에서 이름(대소문자 무시)."""
     base = Path(base)
@@ -317,12 +331,14 @@ def build_projects(base: Path, cfg: Config, *, exclude: frozenset[str] = frozens
         repo_info = _dict((latest_snapshot or {}).get("repoInfo"))
         sources = _dict((latest_snapshot or {}).get("sources"))
         result_rows, dropped_results = ci_results(project_dir, project, latest_snapshot) if project.repo else ([], [])
-        views.append({
+        repo = cfg.hosts[project.host].links(project.repo)
+        branch = repo_info.get("defaultBranch")
+        view = {
             "name": project.name, "repo": project.repo, "host": cfg.hosts[project.host], "sut": project.sut,
             "pipeline": bool(runs), "implicit": project.implicit,
             "values": values,
             "verdict": {"level": verdict.level, "label": labels[verdict.level],
-                        "reasons": list(verdict.reasons), "partial": verdict.partial},
+                        "reasons": list(verdict.reasons), "metrics": list(verdict.metrics), "partial": verdict.partial},
             "headline": dashboard_config.headline(values, verdict, cfg),
             "runs": runs, "latestRunDir": latest_run_dir,
             "snapshots": snapshots,
@@ -333,7 +349,13 @@ def build_projects(base: Path, cfg: Config, *, exclude: frozenset[str] = frozens
             "description": repo_info.get("description"),
             "language": repo_info.get("language"),
             "ciHistory": list(ci_snapshot.get("history") or []),
-        })
+            # 링크 재료(REQ-347~349). 예전 스냅숏에는 실행별 주소와 Sonar 주소가 없다
+            "branch": branch, "ciPage": repo.runs(branch) if repo else None,
+            "ciRecent": list(ci_snapshot.get("recent") or []), "ciChecksUrl": ci_snapshot.get("checksUrl"),
+            "sonarUrl": _dict((latest_snapshot or {}).get("sonar")).get("url"),
+        }
+        view["tabs"] = [tab for tab in cfg.project["tabs"] if has_tab(tab, view)]
+        views.append(view)
     order = cfg.status["order"]
     views.sort(key=lambda view: (order.index(view["verdict"]["level"]), view["name"].lower()))
     return views
@@ -412,7 +434,24 @@ def _stage_seconds(stage: dict) -> float | None:
     return int(seconds) if seconds.is_integer() else seconds
 
 
-def _stages(base: Path, project: dict, run_dir: Path, run: dict) -> list[dict]:
+def _with_sources(top: list[dict], run_dir: Path, run_href: str, repo, run: dict) -> list[dict]:
+    """hotspot 줄마다 여는 곳: 커버리지 색이 입혀진 소스의 그 메서드, 없으면 저장소의 그 줄."""
+    lines = links.hotspot_lines(run_dir)
+    source_root = f"{_dict(run.get('repository')).get('sources') or 'src/main/java'}/"
+    rows = []
+    for item in top:
+        path, method = str(item.get("file") or ""), str(item.get("name") or "")
+        start, end = lines.get((path, method), (None, None))
+        href = None
+        if path.startswith(source_root):
+            source = links.jacoco_source("coverage/blackbox/aggregate/html", path.removeprefix(source_root))
+            line = links.jacoco_line(run_dir / source, start, end)
+            href = links.report(run_dir, run_href, f"{source}#L{line}" if line else source)
+        rows.append({**item, "link": links.link(href or (repo.file(run.get("commit"), path, start, end) if repo else None), path)})
+    return rows
+
+
+def _stages(base: Path, project: dict, run_dir: Path, run: dict, run_href: str) -> list[dict]:
     """단계 띠 14칸: `{id, status, sec, reason}`. 실행하지 않은 단계는 status None.
     S13(게시)은 run 디렉터리의 값이 렌더 시점이라, 게시 기록(`suts/<sut>/publish-log/<runId>.json`)이 있으면 그 값을 쓴다."""
     items = []
@@ -422,11 +461,13 @@ def _stages(base: Path, project: dict, run_dir: Path, run: dict) -> list[dict]:
         status = stage.get("status") if stage else recorded.get(stage_id)
         reason = stage.get("reason") or ""
         seconds = _stage_seconds(stage) if stage else None
+        href = links.stage_href(run_dir, run_href, stage_id)
         if stage_id == "S13":
             log = _dict(_read_json(base / "suts" / project["sut"] / "publish-log" / f"{run_dir.name}.json"))
             status, reason = (log.get("status"), log.get("reason") or "") if log.get("status") else (None, "")
+            href = f"../../suts/{project['sut']}/publish-log/{run_dir.name}.json" if status else None
         items.append({"id": stage_id, "status": status if isinstance(status, str) else None,
-                      "sec": seconds, "reason": str(reason)})
+                      "sec": seconds, "reason": str(reason), "href": href if status else None})
     return items
 
 
@@ -509,7 +550,8 @@ def _run_view(project: dict, run_dir: Path, run_href: str) -> dict:
     values = run_metrics(run_dir)
     page = _report_link(run_dir, run_href, "index.html", "실행 결과")
     return {"id": run_dir.name, "at": summary.get("startedAt"), "values": values,
-            "stages": [summary["stages"].get(stage_id) for stage_id in STAGE_IDS], "page": page}
+            "stages": [summary["stages"].get(stage_id) for stage_id in STAGE_IDS], "page": page,
+            "links": {name: links.run_metric(run_dir, run_href, name) for name in ("tests.passRate", "coverage.line", "sonar.gate")}}
 
 
 def tab_data(project: dict, base: Path, cfg: Config) -> dict[str, dict | None]:
@@ -538,7 +580,9 @@ def tab_data(project: dict, base: Path, cfg: Config) -> dict[str, dict | None]:
     run = _dict(_read_json(run_dir / "run.json"))
     kpis = _dict(run.get("kpis"))
     s07, s09, s10 = _stage(run_dir, "S07"), _stage(run_dir, "S09"), _stage(run_dir, "S10")
-    top10 = [_dict(item) for item in (s09 or {}).get("top10") or [] if isinstance(item, dict)][:10]
+    repo = links.run_repo(project, run)
+    top10 = _with_sources([_dict(item) for item in (s09 or {}).get("top10") or [] if isinstance(item, dict)][:10],
+                          run_dir, run_href, repo, run)
     impact = _dict((s10 or {}).get("impact"))
     run_views = [_run_view(project, runs_dir / summary["runId"], f"../../suts/{project['sut']}/runs/{summary['runId']}/")
                  for summary in project["runs"]]          # 최신부터
@@ -546,27 +590,31 @@ def tab_data(project: dict, base: Path, cfg: Config) -> dict[str, dict | None]:
     for point in trend_points:      # run 페이지가 없는 점은 링크로 그리지 않는다(series.json에는 남긴다)
         if point["id"] not in pages_present:
             point.pop("href", None)
+        point["links"] = {name: links.run_metric(runs_dir / point["id"], f"../../suts/{project['sut']}/runs/{point['id']}/", name)
+                          for name in trend_names}
 
     data["overview"] = {
         "kind": "run", "values": dict(project["values"]), "top": top10[:5],
         "impact": {"selected": _number(impact.get("selected")), "indexedTests": _number(impact.get("indexedTests")),
-                   "deterministic": _number(impact.get("deterministic")), "range": (s10 or {}).get("range")}
+                   "deterministic": _number(impact.get("deterministic")), "range": (s10 or {}).get("range"),
+                   "rangeHref": repo.compare((s10 or {}).get("base"), (s10 or {}).get("head")) if repo else None}
         if _number(impact.get("selected")) is not None and _number(impact.get("indexedTests")) else None,
-        "stages": _stages(base, project, run_dir, run),
+        "stages": _stages(base, project, run_dir, run, run_href),
         "reports": [link for link in (_report_link(run_dir, run_href, rel, label, note)
                                       for label, rel, note in OVERVIEW_REPORTS) if link],
         "runPage": _report_link(run_dir, run_href, "index.html", "실행 결과"),
-        "commit": run.get("commit"), "startedAt": run.get("startedAt"), "runCount": len(project["runs"]),
+        "commit": run.get("commit"), "commitHref": repo.commit(run.get("commit")) if repo else None, "startedAt": run.get("startedAt"), "runCount": len(project["runs"]),
         "testsTotal": _number(_dict(kpis.get("tests")).get("total")),
         "points": series_points(project, ("tests.passRate", "coverage.line")),
         "hotspotLink": _report_link(run_dir, run_href, "hotspot/hotspots.html", "hotspot 리포트"),
         "tiaLink": _report_link(run_dir, run_href, "tia/tia.html", "TIA 리포트"),
-        "vulnerabilityCounts": None,
+        "vulnerabilityCounts": None, "sonarLink": None,
     }
     sonar_doc = _read_json(run_dir / "sonar" / "sonar.json")
     sonar = _sonar_from_report(sonar_doc) if isinstance(sonar_doc, dict) else _sonar_from_values(project["values"])
     if sonar is not None:
         sonar["link"] = _report_link(run_dir, run_href, "sonar/sonar.html", "Sonar 품질 결과")
+        data["overview"]["sonarLink"] = sonar["link"]
         data["overview"]["vulnerabilityCounts"] = (sonar["issues"] or {}).get("VULNERABILITY")
     data["quality"] = sonar
 
@@ -589,13 +637,16 @@ def tab_data(project: dict, base: Path, cfg: Config) -> dict[str, dict | None]:
             "undefined": _number(counts.get("undefined")), "uncompilable": _number(counts.get("uncompilable")),
             "rate": passed / scenarios if passed is not None and scenarios else None,
             "link": _report_link(run_dir, run_href, f"cucumber/{gen_id}/index.html", "Cucumber 리포트"),
+            "tests": links.report(run_dir, run_href, f"coverage/coverage.html?suite=e2e-{gen_id}#tc-table"),
         })
     tests = _dict(kpis.get("tests"))
     blackbox_counts = _dict(coverage_suites.get("blackbox"))
     if tests or generations:
         data["tests"] = {"tests": {"passed": _number(tests.get("passed")), "total": _number(tests.get("total")),
                                    "passRate": _number(tests.get("passRate"))},
-                         "attributed": _number(blackbox_counts.get("attributedCount")), "generations": generations}
+                         "attributed": _number(blackbox_counts.get("attributedCount")), "generations": generations,
+                         "links": {"blackbox": links.run_metric(run_dir, run_href, "tests.passRate"),
+                                   "generated": links.run_metric(run_dir, run_href, "e2e.passRate")}}
 
     suite_names = [name for name in ["blackbox", *sorted(kpis)] if name not in NON_SUITE_KPIS
                    and isinstance(kpis.get(name), dict) and _number(kpis[name].get("line")) is not None]
@@ -605,7 +656,11 @@ def tab_data(project: dict, base: Path, cfg: Config) -> dict[str, dict | None]:
         counts = _dict(coverage_suites.get(name))
         suites.append({"name": name, "line": _number(suite.get("line")), "branch": _number(suite.get("branch")),
                        "aggregate": _number(_dict(suite.get("aggregate")).get("line")),
-                       "tc": _number(counts.get("tcCount")), "attributed": _number(counts.get("attributedCount"))})
+                       "tc": _number(counts.get("tcCount")), "attributed": _number(counts.get("attributedCount")),
+                       "suiteHref": links.report(run_dir, run_href, f"coverage/coverage.html#suite-{name}"),
+                       "tests": links.report(run_dir, run_href, f"coverage/coverage.html?suite={name}#tc-table"),
+                       "attributedHref": links.report(run_dir, run_href, f"coverage/{name}/attributed/html/index.html"),
+                       "aggregateHref": links.report(run_dir, run_href, f"coverage/{name}/aggregate/html/index.html")})
     if suites:
         data["coverage"] = {"suites": suites,
                             "link": _report_link(run_dir, run_href, "coverage/coverage.html", "테스트별 상세")}

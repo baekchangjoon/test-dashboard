@@ -107,7 +107,7 @@ def test_req345_pipeline_project_commit(tmp_path):
     run_file.write_text(json.dumps({**json.loads(run_file.read_text()), "commit": commit}))
     rebuild_site(site)
     html = (site / "projects" / "p" / "index.html").read_text()
-    assert f'<a href="https://github.com/o/p/commit/{commit}" rel="noopener noreferrer">커밋 {commit[:7]}</a> · 최근 실행' in html
+    assert f'href="https://github.com/o/p/commit/{commit}" title="커밋 보기" rel="noopener noreferrer">커밋 {commit[:7]}</a> · ' in html
 
 
 # --- REQ-342: 열 것이 없을 때 ----------------------------------------------------------------------------

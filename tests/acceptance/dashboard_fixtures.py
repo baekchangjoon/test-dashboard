@@ -549,6 +549,8 @@ elif rest[:2] == ["actions", "runs"]:
     kind = "runs"
 elif len(rest) == 3 and rest[0] == "commits" and rest[2] == "check-runs":
     kind = "checks"
+elif len(rest) == 3 and rest[:2] == ["git", "trees"]:
+    kind = "tree"
 else:
     kind = "other"
 spec = json.loads((STATE / "repos.json").read_text()).get(repo)
@@ -597,9 +599,13 @@ if kind == "runs":
     respond(200, {"total_count": len(runs), "workflow_runs": runs})
 if kind == "checks":
     checks = [{"id": 2000 + index, "name": item["name"], "status": item.get("status", "completed"),
+               "head_sha": f"{77:040x}", "html_url": f"https://github.com/{repo}/actions/runs/9/job/{2000 + index}",
                "conclusion": item.get("conclusion"), "started_at": item.get("started_at", "2026-11-20T00:00:00Z")}
               for index, item in enumerate(spec.get("checks", []))]
     respond(200, {"total_count": len(checks), "check_runs": checks})
+if kind == "tree" and "tree" in spec:
+    respond(200, {"sha": rest[2], "truncated": spec.get("truncated", False),
+                  "tree": [{"path": path, "type": "blob"} for path in spec["tree"]]})
 respond(404, not_found)
 '''
 
@@ -680,6 +686,7 @@ def fake_gh(tmp_path: Path, repos: dict[str, dict]) -> FakeGh:
     `description`, `language`, `default_branch`, `pushed_at`. 설정에 없는 저장소는 404다.
     결과 파일 수집용: `run_items`(실행 객체 목록, 있으면 `runs` 대신 쓴다), `old_runs`(목록에는 없고 번호로만 읽히는 실행),
     `artifacts`(산출물 객체에 base64 `zip`을 더한 것). `ci_run`과 `ci_artifact`가 만든다.
+    `tree`(커밋의 파일 경로 목록, 없으면 404), `truncated`(목록이 잘렸다는 표시).
     """
     state_dir = tmp_path / "fake-gh"
     bin_dir = state_dir / "bin"

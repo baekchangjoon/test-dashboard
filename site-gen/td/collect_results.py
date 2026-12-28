@@ -11,7 +11,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from td import results
+from td import results, source_paths
 from td.dashboard_config import GITHUB_URL, Project
 
 ARTIFACTS_PER_PAGE = 100
@@ -125,6 +125,19 @@ def _read_kind(ctx, project: Project, branch: str, kind: str, run: dict, artifac
     if broken:
         raise results.ResultError(f"결과의 모양이 틀리다: {broken[0]}")
     return collected
+
+
+def source_tree(ctx, repo: str, commit: str) -> source_paths.Tree | None:
+    """그 커밋의 파일 목록. 못 읽거나 잘렸으면 None(파일 링크만 빠진다)."""
+    try:
+        _status, payload = ctx.gh(f"repos/{repo}/git/trees/{commit}?recursive=1")
+    except FetchError:
+        return None
+    items = payload.get("tree") if isinstance(payload, dict) and not payload.get("truncated") else None
+    if not isinstance(items, list):
+        return None
+    return source_paths.Tree(item["path"] for item in items
+                             if isinstance(item, dict) and item.get("type") == "blob" and isinstance(item.get("path"), str))
 
 
 def collect_github(ctx, project: Project, branch: str, recent_runs: list[dict],
