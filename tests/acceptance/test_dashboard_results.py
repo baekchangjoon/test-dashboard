@@ -32,7 +32,7 @@ def result(root: Path, name: str, kind: str, run: int) -> dict:
 
 def result_files(root: Path, name: str) -> list[str]:
     folder = root / "site" / "projects" / name / "results"
-    return sorted(str(path.relative_to(folder)) for path in folder.rglob("*.json"))
+    return sorted(str(path.relative_to(folder)) for path in folder.rglob("*.json") if path.parent.name != "detail")
 
 
 def page(root: Path, name: str) -> str:

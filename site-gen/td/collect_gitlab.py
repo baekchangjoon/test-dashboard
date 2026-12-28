@@ -137,26 +137,35 @@ def jobs(ctx, host: Host, repo: str, pipeline: int) -> list[dict]:
 
 # --- 결과 -----------------------------------------------------------------------------------------
 
-def _reported_counts(ctx, host: Host, repo: str, pipeline: int, names: set[str]) -> dict | None:
-    """테스트 리포트에서 그 작업들의 건수. 0건이면 None."""
+REPORTED = {"success": results.PASSED, "failed": results.FAILED, "error": results.FAILED, "skipped": results.SKIPPED}
+
+
+def _reported(ctx, host: Host, repo: str, pipeline: int, names: set[str]) -> tuple[dict | None, list[results.Case]]:
+    """테스트 리포트에서 그 작업들의 (건수, 테스트 목록). 0건이면 (None, [])."""
     status, report = ctx.gitlab(host, f"{_project_path(repo)}/pipelines/{pipeline}/test_report")
     if status == 404 or not isinstance(report, dict):
-        return None
+        return None, []
     counts = {results.PASSED: 0, results.FAILED: 0, results.SKIPPED: 0}
+    cases = []
     for suite in report.get("test_suites") or []:
         if not isinstance(suite, dict) or suite.get("name") not in names:
             continue
-        number = {key: value if isinstance(value := suite.get(f"{key}_count"), int) and value > 0 else 0
-                  for key in ("success", "failed", "error", "skipped")}
-        counts[results.PASSED] += number["success"]
-        counts[results.FAILED] += number["failed"] + number["error"]
-        counts[results.SKIPPED] += number["skipped"]
-    return counts if any(counts.values()) else None
+        for key, kind in REPORTED.items():
+            value = suite.get(f"{key}_count")
+            counts[kind] += value if isinstance(value, int) and value > 0 else 0
+        for case in suite.get("test_cases") or []:
+            if isinstance(case, dict) and case.get("status") in REPORTED:
+                kind, seconds, output = REPORTED[case["status"]], case.get("execution_time"), case.get("system_output")
+                cases.append(results.Case(
+                    str(case.get("classname") or ""), str(case.get("name") or ""), kind,
+                    seconds if isinstance(seconds, (int, float)) and seconds >= 0 else None,
+                    output if kind == results.FAILED and isinstance(output, str) else ""))
+    return (counts, cases) if any(counts.values()) else (None, [])
 
 
 def _read_kind(ctx, host: Host, project: Project, branch: str, kind: str, pipeline: dict, matched: list[dict],
-               project_dir: Path) -> dict | None:
-    """파이프라인 하나의 결과 JSON. 같은 작업으로 만들어 둔 것이 있으면 None(산출물이 만료돼도 읽어 둔 값이 남는다)."""
+               project_dir: Path) -> results.Collected | None:
+    """파이프라인 하나의 결과. 같은 작업으로 만들어 둔 것이 있으면 None(산출물이 만료돼도 읽어 둔 값이 남는다)."""
     ids = sorted(job["id"] for job in matched)
     for stored in results.load_all(project_dir, kind)[0]:
         if results.belongs_to(stored, project) and stored["source"]["run"] == str(pipeline["id"]) \
@@ -174,25 +183,25 @@ def _read_kind(ctx, host: Host, project: Project, branch: str, kind: str, pipeli
             raise FetchError(f"{job['name']}: 묶음을 받지 못했다(HTTP {status})")
         rules = tuple(rule for rule in project.collect.rules(kind) if results.matches_any(job["name"], rule.bundle))
         bundles.append(results.read_bundle(body, rules, job["name"]))
-    counted = None
+    reported = (None, [])
     if results.count_tests([test_files for test_files, _ in bundles]) is None:
-        counted = _reported_counts(ctx, host, project.repo, pipeline["id"], {job["name"] for job in matched})
+        reported = _reported(ctx, host, project.repo, pipeline["id"], {job["name"] for job in matched})
     finished = max((_utc(job.get("finished_at")) for job in matched), default="") or _utc(pipeline.get("updated_at"))
-    document = results.build(
+    collected = results.build(
         project=project.name, host=project.host, repo=project.repo, kind=kind, commit=str(pipeline.get("sha") or ""),
         branch=branch, finished_at=finished, run_failed=any(job.get("status") != "success" for job in matched),
         source={"type": "gitlab", "run": str(pipeline["id"]),
                 "url": f"{host.url}/{project.repo}/-/pipelines/{pipeline['id']}", "artifacts": ids},
-        bundles=bundles, counted=counted)
-    broken = results.problems_in(document)
+        bundles=bundles, reported=reported)
+    broken = results.problems_in(collected.document)
     if broken:
         raise results.ResultError(f"결과의 모양이 틀리다: {broken[0]}")
-    return document
+    return collected
 
 
 def collect(ctx, host: Host, project: Project, branch: str, pipelines: list[dict],
-            project_dir: Path) -> tuple[list[dict], str, list[dict]]:
-    """(새로 쓸 결과 JSON들, 출처 상태 ok|none|failed, 문제 목록). 한 종류가 실패해도 나머지 종류는 읽는다."""
+            project_dir: Path) -> tuple[list[results.Collected], str, list[dict]]:
+    """(새로 쓸 결과들, 출처 상태 ok|none|failed, 문제 목록). 한 종류가 실패해도 나머지 종류는 읽는다."""
     found: dict[str, tuple[dict, list[dict]]] = {}
     try:
         for pipeline in [item for item in pipelines if item["status"] in CONCLUSIONS][:PIPELINES_TO_SEARCH]:

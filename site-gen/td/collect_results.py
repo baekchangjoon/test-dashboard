@@ -99,8 +99,8 @@ def _producers(project: Project, runs: _Runs, artifacts: list[dict], project_dir
 
 
 def _read_kind(ctx, project: Project, branch: str, kind: str, run: dict, artifacts: list[dict],
-               project_dir: Path) -> dict | None:
-    """실행 하나의 결과 JSON. 이미 같은 묶음으로 만들어 둔 것이 있으면 None(쓸 것이 없다)."""
+               project_dir: Path) -> results.Collected | None:
+    """실행 하나의 결과. 이미 같은 묶음으로 만들어 둔 것이 있으면 None(쓸 것이 없다)."""
     found = _matching(artifacts, project.collect.rules(kind))
     usable = {name: item for name, item in found.items() if not item[0].get("expired")}
     stored = next((item for item in results.load_all(project_dir, kind)[0]
@@ -116,20 +116,20 @@ def _read_kind(ctx, project: Project, branch: str, kind: str, run: dict, artifac
         if status == 404 or not body:
             raise FetchError(f"{name}: 묶음을 받지 못했다(HTTP {status})")
         bundles.append(results.read_bundle(body, rules, name))
-    document = results.build(
+    collected = results.build(
         project=project.name, host=project.host, repo=project.repo, kind=kind, commit=str(run.get("head_sha") or ""), branch=branch,
         source={"type": "github", "run": str(run["id"]), "url": f"{GITHUB_URL}/{project.repo}/actions/runs/{run['id']}",
                 "workflow": str(run.get("workflow_id")), "artifacts": ids},
         finished_at=str(run.get("updated_at") or ""), run_failed=run.get("conclusion") in FAILED, bundles=bundles)
-    broken = results.problems_in(document)
+    broken = results.problems_in(collected.document)
     if broken:
         raise results.ResultError(f"결과의 모양이 틀리다: {broken[0]}")
-    return document
+    return collected
 
 
 def collect_github(ctx, project: Project, branch: str, recent_runs: list[dict],
-                   project_dir: Path) -> tuple[list[dict], str, list[dict]]:
-    """(새로 쓸 결과 JSON들, 출처 상태 ok|none|failed, 문제 목록). none은 결과 파일을 올리는 실행이 없다는 뜻이다.
+                   project_dir: Path) -> tuple[list[results.Collected], str, list[dict]]:
+    """(새로 쓸 결과들, 출처 상태 ok|none|failed, 문제 목록). none은 결과 파일을 올리는 실행이 없다는 뜻이다.
 
     한 종류가 실패해도 나머지 종류는 읽는다. ctx는 `gh(path)`와 `gh_bytes(path)`를 주는 수집 맥락이다.
     """

@@ -1,0 +1,129 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "결과 상세(projects/<name>/results/<kind>/detail/<run>.json)",
+  "type": "object",
+  "required": [
+    "schema",
+    "project",
+    "kind",
+    "run",
+    "tests",
+    "testsLeftOut",
+    "files",
+    "filesLeftOut"
+  ],
+  "properties": {
+    "schema": {
+      "const": 1
+    },
+    "project": {
+      "type": "string"
+    },
+    "kind": {
+      "enum": [
+        "unit",
+        "api",
+        "e2e"
+      ]
+    },
+    "run": {
+      "type": "string"
+    },
+    "testsLeftOut": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "filesLeftOut": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "tests": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "suite",
+          "name",
+          "status",
+          "seconds"
+        ],
+        "properties": {
+          "suite": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "passed",
+              "failed",
+              "skipped"
+            ]
+          },
+          "seconds": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "message": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "files": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "file",
+          "line",
+          "branch",
+          "missed"
+        ],
+        "properties": {
+          "file": {
+            "type": "string"
+          },
+          "line": {
+            "$ref": "#/$defs/share"
+          },
+          "branch": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/$defs/share"
+              }
+            ]
+          },
+          "missed": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "share": {
+      "type": "object",
+      "required": [
+        "covered",
+        "total"
+      ],
+      "properties": {
+        "covered": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "total": {
+          "type": "integer",
+          "minimum": 1
+        }
+      }
+    }
+  }
+}

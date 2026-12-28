@@ -316,6 +316,8 @@ def rebuild(site_root, prefix: str = "", config: Config | None = None, *,
         html, series_doc = project_page.render_project(env, project, config, base, entry)
         _write(base / "projects" / project["name"] / "index.html", html, written)
         _write_json(base / "projects" / project["name"] / "series.json", series_doc, written)
+        for relative, result_html in project_page.render_results(env, project):
+            _write(base / "projects" / project["name"] / relative, result_html, written)
     drawn_by_sut = {project["sut"]: project["name"] for project in projects if project["sut"]}
     for name in suts:
         _write(base / "suts" / name / "index.html", project_page.render_landing(env, name, drawn_by_sut.get(name)), written)
