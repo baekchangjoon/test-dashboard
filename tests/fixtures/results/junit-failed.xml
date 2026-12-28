@@ -1,0 +1,8 @@
+<?xml version='1.0' encoding='utf-8'?>
+<testsuite version="3.0" name="demo.CalculatorTest" time="0.078" tests="3" errors="0" skipped="0" failures="1">
+  <testcase name="addsTwoNumbers" classname="demo.CalculatorTest" time="0.027" />
+  <testcase name="addsNegativeNumber" classname="demo.CalculatorTest" time="0.001" />
+  <testcase name="tellsPlus" classname="demo.CalculatorTest" time="0.008">
+    <failure message="expected: &lt;minus&gt; but was: &lt;plus&gt;" type="org.opentest4j.AssertionFailedError">(스택 트레이스 생략)</failure>
+  </testcase>
+</testsuite>

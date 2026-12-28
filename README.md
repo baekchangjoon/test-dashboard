@@ -169,6 +169,34 @@ projects:
 - 공개 저장소만 화면에 나온다. 비공개이거나 찾을 수 없는 저장소는 수집에서 빠지고, 이미 게시된 그 과제의 파일은 다음 게시에서 지워진다.
 - 등록하지 않은 SUT라도 완료된 run이 있으면 SUT 이름의 과제로 나온다. 이 이름이 등록한 과제 이름과 겹치면 설정 오류다.
 
+### CI 테스트 결과 가져오기
+
+과제의 GitHub Actions가 올린 결과 파일을 받아 과제 페이지 "한눈에" 탭의 "CI 테스트 결과" 카드에 통과 수, Line, Branch, 출처를 보여 준다. 상태 판정에는 쓰지 않는다. 대상 저장소의 CI가 아래 이름으로 묶음을 올리면 설정에 더 적을 것이 없다(`<종류>`는 `unit`, `api`, `e2e`).
+
+| 묶음 이름 | 파일 |
+|---|---|
+| `junit-<종류>` 또는 `junit-<종류>-<구분>` | JUnit XML, 닷넷은 TRX |
+| `coverage-<종류>` 또는 `coverage-<종류>-<구분>` | JaCoCo XML 또는 Cobertura XML. 같은 실행의 테스트 결과가 있을 때만 읽는다 |
+
+이름이 다르면 과제에 `collect.files`를 적는다(`schema: 2`에서만 쓴다). 값은 글롭이고, `/`가 없으면 파일 이름에 맞춘다.
+
+```yaml
+schema: 2
+defaults:
+  collect: {staleAfterDays: 14}        # 이보다 오래된 결과는 흐리게 그린다(기본 14)
+projects:
+  - name: hotspot-analysis
+    repo: baekchangjoon/hotspot-analysis
+    collect:
+      files:
+        unit: {artifact: "test-results-[0-9]*", junit: "*.xml"}      # jacoco, cobertura, exclude도 적을 수 있다
+```
+
+- 종류마다 기본 브랜치에서 가장 최근에 끝난 실행을 성공과 실패에 상관없이 읽는다. 그 실행에 파일이 없으면 지난 성공으로 돌아가지 않고 "결과 없이 실패"나 "결과 파일 없음"으로 적는다.
+- 여러 환경(JDK 버전 등)에서 돈 같은 테스트는 한 번만 세고, 하나라도 실패하면 실패다.
+- 결과는 `projects/<과제>/results/<종류>/<실행 번호>.json`에 남는다. GitHub의 산출물 보관 기간이 지나도 남고, 같은 실행은 다시 받지 않는다.
+- `hosts`의 GitLab 서버와 `collect.order`의 `direct`(직접 실행)는 이름만 정해 두었다. 과제가 쓰면 "아직 지원하지 않는다"는 설정 오류가 난다.
+
 설정이 틀리면 인덱스를 만들지 않고 어디가 왜 틀렸는지 낸다. 게시하기 전에 빈 디렉터리에 그려 보면 설정을 확인할 수 있다(수집 스냅숏이 없으므로 과제 표는 비어 있다).
 
 ```bash

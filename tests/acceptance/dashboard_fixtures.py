@@ -10,15 +10,18 @@
 """
 from __future__ import annotations
 
+import base64
 import contextlib
 import functools
 import http.server
+import io
 import json
 import os
 import socketserver
 import sys
 import threading
 import urllib.request
+import zipfile
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -536,6 +539,12 @@ if segments[0] != "repos" or len(segments) < 3:
 repo, rest = "/".join(segments[1:3]), segments[3:]
 if not rest:
     kind = "repo"
+elif rest == ["actions", "artifacts"] or (len(rest) == 4 and rest[:2] == ["actions", "runs"] and rest[3] == "artifacts"):
+    kind = "artifacts"
+elif len(rest) == 4 and rest[:2] == ["actions", "artifacts"] and rest[3] == "zip":
+    kind = "zip"
+elif len(rest) == 3 and rest[:2] == ["actions", "runs"]:
+    kind = "run"
 elif rest[:2] == ["actions", "runs"]:
     kind = "runs"
 elif len(rest) == 3 and rest[0] == "commits" and rest[2] == "check-runs":
@@ -564,6 +573,23 @@ if kind == "repo":
                   "description": spec.get("description", "fake repo"), "language": spec.get("language", "Java"),
                   "default_branch": spec.get("default_branch", "main"),
                   "pushed_at": spec.get("pushed_at", "2026-11-20T05:05:15Z")})
+if kind == "artifacts":
+    items = [{key: value for key, value in item.items() if key != "zip"} for item in spec.get("artifacts", [])
+             if len(rest) == 2 or item["workflow_run"]["id"] == int(rest[2])]
+    respond(200, {"total_count": len(items), "artifacts": items})
+if kind == "zip":
+    import base64
+    body = next((item["zip"] for item in spec.get("artifacts", []) if item["id"] == int(rest[2])), None)
+    if body is None:
+        respond(404, not_found)
+    sys.stdout.buffer.write(b"HTTP/2.0 200 OK\r\nContent-Type: application/zip\r\n\r\n" + base64.b64decode(body))
+    sys.stdout.flush()
+    sys.exit(0)
+if kind == "run":
+    found = [run for run in spec.get("run_items", []) + spec.get("old_runs", []) if run["id"] == int(rest[2])]
+    respond(200, found[0]) if found else respond(404, not_found)
+if kind == "runs" and "run_items" in spec:
+    respond(200, {"total_count": len(spec["run_items"]), "workflow_runs": spec["run_items"]})
 if kind == "runs":
     branch = query.get("branch", [""])[0]
     runs = [{"id": 1000 + index, "name": "ci", "head_branch": branch, "event": "push", "status": "completed",
@@ -623,13 +649,37 @@ class FakeGh:
         return alive
 
 
+def ci_run(run_id: int, conclusion: str = "success", *, workflow: int = 7, at: str = "2026-11-21T01:00:00Z",
+           fork: bool = False, branch: str = "main") -> dict:
+    """GitHub 실행 객체에서 수집기가 읽는 필드."""
+    return {"id": run_id, "name": "ci", "workflow_id": workflow, "head_branch": branch, "event": "push",
+            "status": "completed", "conclusion": conclusion, "created_at": at, "updated_at": at,
+            "head_sha": f"{run_id:040x}", "repository": {"id": 1}, "head_repository": {"id": 2 if fork else 1}}
+
+
+def ci_artifact(artifact_id: int, name: str, run_id: int, files: dict[str, str | bytes], *, expired: bool = False,
+                fork: bool = False, branch: str = "main", size: int | None = None) -> dict:
+    """산출물 객체. files는 묶음 안 경로 → 내용이고 실제 zip으로 만든다."""
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, "w") as archive:
+        for path, content in files.items():
+            archive.writestr(path, content)
+    body = buffer.getvalue()
+    return {"id": artifact_id, "name": name, "expired": expired, "size_in_bytes": len(body) if size is None else size,
+            "created_at": "2026-11-21T01:00:00Z", "zip": base64.b64encode(body).decode(),
+            "workflow_run": {"id": run_id, "head_branch": branch, "repository_id": 1,
+                             "head_repository_id": 2 if fork else 1}}
+
+
 def fake_gh(tmp_path: Path, repos: dict[str, dict]) -> FakeGh:
     """저장소(`owner/name`)마다 응답을 정한 가짜 gh.
 
     필드: `visibility`("public"|"private"|"internal", 기본 public), `missing`(404), `runs`(최신순 결론값, 기본
     ["success"]), `checks`(`[{name, conclusion, started_at, status}]`), `fail`(`{"status", "retry_after", "times", "on"}`:
-    처음 times번을 그 상태로 실패, `on`은 "repo"|"runs"|"checks"로 한정), `hang`(초, `hang_on`으로 한정),
+    처음 times번을 그 상태로 실패, `on`은 "repo"|"runs"|"checks"|"artifacts"|"zip"으로 한정), `hang`(초, `hang_on`으로 한정),
     `description`, `language`, `default_branch`, `pushed_at`. 설정에 없는 저장소는 404다.
+    결과 파일 수집용: `run_items`(실행 객체 목록, 있으면 `runs` 대신 쓴다), `old_runs`(목록에는 없고 번호로만 읽히는 실행),
+    `artifacts`(산출물 객체에 base64 `zip`을 더한 것). `ci_run`과 `ci_artifact`가 만든다.
     """
     state_dir = tmp_path / "fake-gh"
     bin_dir = state_dir / "bin"

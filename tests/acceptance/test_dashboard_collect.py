@@ -308,7 +308,7 @@ def test_req090_partial_failure_null_not_carried(tmp_path, collect_env):
     assert "HTTP 500" in snap_a["problems"][0]["reason"]
     assert snap_a["ci"]["runs"] == 2 and snap_a["sources"]["ci"] == "ok"
     snap_b = snapshot(tmp_path, "b")
-    assert snap_b["sonar"]["coverage"] == 70.0 and snap_b["sources"] == {"ci": "ok", "sonar": "ok"}
+    assert snap_b["sonar"]["coverage"] == 70.0 and snap_b["sources"] == {"ci": "ok", "sonar": "ok", "results": "none"}
     assert snap_b["problems"] == []
     assert out["status"] == "degraded" and out["reasons"] == ["수집 실패 1개 과제"]
     assert snapshot(tmp_path, "a", "20261121")["sonar"]["coverage"] == 80.0     # 어제 파일은 그대로

@@ -264,6 +264,7 @@ html:not(.js) .proj-page .panel+.panel{border-top:2px solid var(--line);padding-
 .proj-page .ministages i{width:9px;height:14px;border-radius:2px;background:var(--c,var(--good))}
 .proj-page .ministages i.x{background:var(--sunk);border:1px dashed var(--muted)}
 .proj-page .verdict-card{border-left:4px solid var(--warn)}
+.proj-page tr.old td{opacity:.62}
 .proj-page .links-inline{display:inline-flex;flex-wrap:wrap;gap:4px 12px}
 .proj-page .hist{height:22px}
 /* 추이 차트 */

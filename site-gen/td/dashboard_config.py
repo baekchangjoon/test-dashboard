@@ -15,12 +15,14 @@ import copy
 import json
 import operator
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Iterable, Mapping
 
 import yaml
 from jsonschema import Draft202012Validator
+
+from td.results import KINDS, FileRule, standard_rules
 
 SCHEMA_PATH = Path(__file__).parent / "schemas" / "dashboard.schema.json"
 NAME_PATTERN = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*$")
@@ -90,6 +92,33 @@ TAB_IDS: tuple[str, ...] = (
 
 # --- 2. 데이터 클래스 -------------------------------------------------------------------
 
+DEFAULT_HOST = "github"
+GITHUB_URL = "https://github.com"
+SUPPORTED_HOST_TYPES = ("github",)       # GitLab은 다음 단계에서 붙인다
+SUPPORTED_METHODS = ("ci",)              # 직접 실행은 그다음 단계에서 붙인다
+STALE_AFTER_DAYS = 14
+
+
+@dataclass(frozen=True)
+class Host:
+    """저장소가 있는 서버. 토큰은 값이 아니라 환경 변수 이름만 적는다."""
+    name: str
+    type: str
+    url: str
+    token_env: str | None = None
+
+
+@dataclass(frozen=True)
+class Collect:
+    """과제 하나의 수집 방식. files에 없는 종류는 표준 이름(`junit-unit` 등)으로 찾는다."""
+    order: tuple[str, ...] = ("ci",)
+    stale_after_days: int = STALE_AFTER_DAYS
+    files: Mapping[str, tuple[FileRule, ...]] = field(default_factory=dict)
+
+    def rules(self, kind: str) -> tuple[FileRule, ...]:
+        return self.files.get(kind) or standard_rules(kind)
+
+
 @dataclass(frozen=True)
 class Project:
     name: str
@@ -97,6 +126,8 @@ class Project:
     sonar_key: str | None
     sut: str | None
     implicit: bool = False
+    host: str = DEFAULT_HOST
+    collect: Collect = field(default_factory=Collect)
 
 
 @dataclass(frozen=True)
@@ -106,6 +137,8 @@ class Config:
     home: dict
     project: dict
     path: Path | None
+    hosts: Mapping[str, Host] = field(
+        default_factory=lambda: {DEFAULT_HOST: Host(DEFAULT_HOST, "github", GITHUB_URL)})
 
 
 # --- 3. 로딩과 검증 ---------------------------------------------------------------------
@@ -124,9 +157,9 @@ def _check_schema(data) -> None:
         raise ConfigError("; ".join(f"{_key_path(err.absolute_path)}: {err.message}" for err in errors))
 
 
-def _check_projects(projects: list[dict], suts_dir: Path) -> None:
+def _check_projects(projects: list[dict], suts_dir: Path, default_host: str = DEFAULT_HOST) -> None:
     seen_names: dict[str, int] = {}
-    seen_repos: dict[str, int] = {}
+    seen_repos: dict[tuple[str, str], int] = {}
     seen_suts: dict[str, int] = {}
     for index, project in enumerate(projects):
         name = project["name"]
@@ -138,9 +171,10 @@ def _check_projects(projects: list[dict], suts_dir: Path) -> None:
         seen_names[name.lower()] = index
         repo = project.get("repo")
         if repo is not None:
-            if repo in seen_repos:
-                raise ConfigError(f"{where}.repo: projects[{seen_repos[repo]}]와 같은 repo다: {repo!r}")
-            seen_repos[repo] = index
+            key = (project.get("host") or default_host, repo)
+            if key in seen_repos:
+                raise ConfigError(f"{where}.repo: projects[{seen_repos[key]}]와 같은 repo다: {repo!r}")
+            seen_repos[key] = index
         sut = project.get("sut")
         if sut is not None:
             if not NAME_PATTERN.fullmatch(sut) or ".." in sut or not (suts_dir / sut / "sut.yaml").is_file():
@@ -148,6 +182,81 @@ def _check_projects(projects: list[dict], suts_dir: Path) -> None:
             if sut in seen_suts:
                 raise ConfigError(f"{where}.sut: projects[{seen_suts[sut]}]가 이미 가리키는 sut다: {sut!r}")
             seen_suts[sut] = index
+
+
+SCHEMA_2_KEYS = ("hosts", "defaults")
+SCHEMA_2_PROJECT_KEYS = ("host", "collect")
+
+
+def _check_schema_version(data: dict) -> None:
+    """수집 방식 설정은 schema 2에서만 쓴다. schema 1 파일은 예전 그대로 읽는다."""
+    if data["schema"] != 1:
+        return
+    found = [key for key in SCHEMA_2_KEYS if key in data]
+    found += [f"projects[{index}].{key}" for index, project in enumerate(data["projects"])
+              for key in SCHEMA_2_PROJECT_KEYS if key in project]
+    if found:
+        raise ConfigError(f"{found[0]}: schema 2에서만 쓸 수 있다")
+
+
+def _load_hosts(data: dict) -> dict[str, Host]:
+    hosts = {DEFAULT_HOST: Host(DEFAULT_HOST, "github", GITHUB_URL)}
+    for name, item in (data.get("hosts") or {}).items():
+        where = f"hosts.{name}"
+        if not NAME_PATTERN.fullmatch(name):
+            raise ConfigError(f"{where}: 서버 이름은 {NAME_PATTERN.pattern} 이어야 한다")
+        if name == DEFAULT_HOST and item["type"] != "github":
+            raise ConfigError(f"{where}.type: 'github'은 github.com의 이름으로 정해져 있다")
+        if item["type"] == "github":
+            if item["url"] != GITHUB_URL:
+                raise ConfigError(f"{where}.url: GitHub는 {GITHUB_URL}만 지원한다: {item['url']!r}")
+            if "tokenEnv" in item:
+                raise ConfigError(f"{where}.tokenEnv: GitHub는 gh 로그인을 쓰므로 적지 않는다")
+        hosts[name] = Host(name, item["type"], item["url"], item.get("tokenEnv"))
+    return hosts
+
+
+def _globs(value) -> tuple[str, ...]:
+    if value is None:
+        return ()
+    return (value,) if isinstance(value, str) else tuple(value)
+
+
+def _file_rules(value) -> tuple[FileRule, ...]:
+    items = value if isinstance(value, list) else [value]
+    return tuple(FileRule(artifact=_globs(item["artifact"]), junit=_globs(item.get("junit")),
+                          coverage=_globs(item.get("jacoco")) + _globs(item.get("cobertura")),
+                          exclude=_globs(item.get("exclude"))) for item in items)
+
+
+def _load_collection(data: dict, hosts: Mapping[str, Host]) -> list[tuple[str, Collect]]:
+    """과제마다 (서버 이름, 수집 방식). 아직 만들지 않은 방식은 조용히 넘기지 않고 설정 오류로 알린다."""
+    defaults = data.get("defaults") or {}
+    base = defaults.get("collect") or {}
+    if defaults.get("host", DEFAULT_HOST) not in hosts:
+        raise ConfigError(f"defaults.host: hosts에 없는 서버 이름이다: {defaults['host']!r}")
+    loaded = []
+    for index, item in enumerate(data["projects"]):
+        where = f"projects[{index}]"
+        if item.get("repo") is None:
+            for key in SCHEMA_2_PROJECT_KEYS:
+                if key in item:
+                    raise ConfigError(f"{where}.{key}: repo가 있는 과제에만 적는다")
+            loaded.append((DEFAULT_HOST, Collect()))
+            continue
+        host = item.get("host") or defaults.get("host", DEFAULT_HOST)
+        if host not in hosts:
+            raise ConfigError(f"{where}.host: hosts에 없는 서버 이름이다: {host!r}")
+        if hosts[host].type not in SUPPORTED_HOST_TYPES:
+            raise ConfigError(f"{where}.host: {hosts[host].type} 수집은 아직 지원하지 않는다: {host!r}")
+        collect = {**base, **(item.get("collect") or {})}
+        order = tuple(collect.get("order") or ("ci",))
+        for method in order:
+            if method not in SUPPORTED_METHODS:
+                raise ConfigError(f"{where}.collect.order: {method!r} 수집은 아직 지원하지 않는다")
+        files = {kind: _file_rules(collect["files"][kind]) for kind in KINDS if kind in (collect.get("files") or {})}
+        loaded.append((host, Collect(order, collect.get("staleAfterDays", STALE_AFTER_DAYS), files)))
+    return loaded
 
 
 def _check_metric(name: str, where: str, allowed_scopes: tuple[str, ...], role: str) -> None:
@@ -257,17 +366,20 @@ def load(path: Path, suts_dir: Path) -> Config:
         raise ConfigError(f"{path}: YAML 파싱 실패: {exc}") from exc
     try:
         _check_schema(data)
+        _check_schema_version(data)
         data = {**_defaults(), **data}      # 생략한 최상위 구역은 기본값
         data["project"].setdefault("headline", [])
-        _check_projects(data["projects"], Path(suts_dir))
+        hosts = _load_hosts(data)
+        collection = _load_collection(data, hosts)
+        _check_projects(data["projects"], Path(suts_dir), (data.get("defaults") or {}).get("host", DEFAULT_HOST))
         _check_catalog(data)
     except ConfigError as exc:
         raise ConfigError(f"{path}: {exc}") from None
     return Config(
         projects=tuple(
-            Project(item["name"], item.get("repo"), item.get("sonarKey"), item.get("sut"))
-            for item in data["projects"]),
-        status=data["status"], home=data["home"], project=data["project"], path=path)
+            Project(item["name"], item.get("repo"), item.get("sonarKey"), item.get("sut"), host=host, collect=collect)
+            for item, (host, collect) in zip(data["projects"], collection)),
+        status=data["status"], home=data["home"], project=data["project"], path=path, hosts=hosts)
 
 
 # --- 4. 설정 선택과 암묵 과제 -----------------------------------------------------------
@@ -307,7 +419,7 @@ def with_implicit(cfg: Config, suts_with_runs: Iterable[str]) -> Config:
             raise ConfigError(
                 f"projects[{taken[sut.lower()]}].name: 완료된 run이 있는 미등록 SUT와 이름이 겹친다: {sut!r}")
         added.append(Project(name=sut, repo=None, sonar_key=None, sut=sut, implicit=True))
-    return Config(cfg.projects + tuple(added), cfg.status, cfg.home, cfg.project, cfg.path)
+    return replace(cfg, projects=cfg.projects + tuple(added))
 
 
 # --- 5. 값 표시 형식 --------------------------------------------------------------------
