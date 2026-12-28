@@ -168,7 +168,7 @@ def _results_view(project: dict) -> dict | None:
             "note": " · ".join(notes), "line": _share(coverage["line"]) if coverage else None,
             "branch": _share(coverage["branch"]) if coverage else None, "measured": measured,
             "source": results.SOURCE_LABELS[item["source"]["type"]], "href": item["source"]["url"],
-            "commit": item["commit"][:7], "at": _time_text(item["finishedAt"]), "stale": item["stale"],
+            "commit": item["commit"][:7], "commitHref": project["host"].commit_url(project["repo"], item["commit"]), "at": _time_text(item["finishedAt"]), "stale": item["stale"],
         })
     reasons = [text.removeprefix("results: ") for text in project["problems"] if text.startswith("results: ")]
     return {"rows": rows, "failed": state == "failed", "reasons": reasons}
@@ -400,15 +400,16 @@ def render_project(env, project: dict, cfg: Config, base: Path, entry: dict) -> 
     meta = []
     if project["pipeline"]:
         if overview.get("commit"):
-            meta.append(f"커밋 {str(overview['commit'])[:7]}")
-        meta.append(f"최근 실행 {_time_text(overview.get('startedAt'))} UTC")
-        meta.append(f"실행 {overview.get('runCount', 0)}회")
+            meta.append({"text": f"커밋 {str(overview['commit'])[:7]}",
+                         "href": project["host"].commit_url(project["repo"], overview["commit"])})
+        meta.append({"text": f"최근 실행 {_time_text(overview.get('startedAt'))} UTC"})
+        meta.append({"text": f"실행 {overview.get('runCount', 0)}회"})
     elif project["snapshots"]:
-        meta.append(f"최근 수집 {_date_text(project['snapshots'][-1]['date'])}")
-        meta.append(f"수집 {len(project['snapshots'])}일치")
+        meta.append({"text": f"최근 수집 {_date_text(project['snapshots'][-1]['date'])}"})
+        meta.append({"text": f"수집 {len(project['snapshots'])}일치"})
     html = env.get_template("project.html.j2").render(
         static_href="../../static/v2/", home_href="../../index.html", project=project, tabs=tabs,
-        verdict=project["verdict"], headline=project["headline"], meta=" · ".join(meta),
+        verdict=project["verdict"], headline=project["headline"], meta=meta,
         run_page=overview.get("runPage") if project["pipeline"] else None,
         stale=_date_text(stale) if stale else None,
         data_json=json_for_script({"schema": 1, "project": entry, "series": series_doc}))
@@ -455,7 +456,8 @@ def render_results(env, project: dict) -> list[tuple[str, str]]:
         pages.append((results.page_path(item["kind"], item["source"]["run"]), env.get_template("result.html.j2").render(
             static_href="../../../../static/v2/", project_name=project["name"], label=results.KIND_LABELS[item["kind"]],
             headline=headline, passed=passed, note=" · ".join(notes), level=level,
-            meta=f"{item['branch']} 브랜치 · 커밋 {item['commit'][:7]} · {_time_text(item['finishedAt'])} UTC에 끝남",
+            branch_name=item["branch"], commit=item["commit"][:7], at=_time_text(item["finishedAt"]),
+            commit_href=project["host"].commit_url(project["repo"], item["commit"]),
             source={"label": results.SOURCE_LABELS[item["source"]["type"]], "href": item["source"]["url"]},
             line=_share_view(coverage.get("line")), branch=_share_view(coverage.get("branch")),
             failures=[case for case in detail["tests"] if case["status"] == results.FAILED],

@@ -107,6 +107,12 @@ class Host:
     url: str
     token_env: str | None = None
 
+    def commit_url(self, repo: str | None, commit) -> str | None:
+        """그 저장소의 커밋 페이지. 저장소가 없거나 커밋 번호가 아니면 None."""
+        if not repo or not re.fullmatch(r"[0-9a-f]{7,64}", str(commit or "")):
+            return None
+        return f"{self.url}/{repo}/{'-/' if self.type == 'gitlab' else ''}commit/{commit}"
+
 
 @dataclass(frozen=True)
 class Collect:

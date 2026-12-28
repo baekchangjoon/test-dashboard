@@ -8,7 +8,7 @@
 <div>
   <div class="eyebrow">{{ label }}</div>
   <h1 id="headline">{{ headline }}</h1>
-  <p class="lede">{{ meta }}</p>
+  <p class="lede">{{ branch_name }} 브랜치 · {% if commit_href %}<a href="{{ commit_href }}" rel="noopener noreferrer">커밋 {{ commit }}</a>{% else %}커밋 {{ commit }}{% endif %} · {{ at }} UTC에 끝남</p>
 </div>
 <div class="grid g3">
   <div class="card kpi {{ level }}"><div><span>통과</span><b>{{ passed }}</b>{% if note %}<small>{{ note }}</small>{% endif %}</div></div>
