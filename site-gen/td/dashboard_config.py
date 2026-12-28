@@ -94,8 +94,8 @@ TAB_IDS: tuple[str, ...] = (
 
 DEFAULT_HOST = "github"
 GITHUB_URL = "https://github.com"
-SUPPORTED_HOST_TYPES = ("github",)       # GitLab은 다음 단계에서 붙인다
-SUPPORTED_METHODS = ("ci",)              # 직접 실행은 그다음 단계에서 붙인다
+SUPPORTED_METHODS = ("ci",)              # 직접 실행은 뒤 단계에서 붙인다
+BUNDLE_KEYS = {"github": "artifact", "gitlab": "job"}
 STALE_AFTER_DAYS = 14
 
 
@@ -110,13 +110,14 @@ class Host:
 
 @dataclass(frozen=True)
 class Collect:
-    """과제 하나의 수집 방식. files에 없는 종류는 표준 이름(`junit-unit` 등)으로 찾는다."""
+    """과제 하나의 수집 방식. files에 없는 종류는 그 서버의 표준 이름(GitHub은 `junit-unit` 등)으로 찾는다."""
     order: tuple[str, ...] = ("ci",)
     stale_after_days: int = STALE_AFTER_DAYS
     files: Mapping[str, tuple[FileRule, ...]] = field(default_factory=dict)
+    host_type: str = "github"
 
     def rules(self, kind: str) -> tuple[FileRule, ...]:
-        return self.files.get(kind) or standard_rules(kind)
+        return self.files.get(kind) or standard_rules(kind, self.host_type)
 
 
 @dataclass(frozen=True)
@@ -222,9 +223,12 @@ def _globs(value) -> tuple[str, ...]:
     return (value,) if isinstance(value, str) else tuple(value)
 
 
-def _file_rules(value) -> tuple[FileRule, ...]:
+def _file_rules(value, host_type: str, where: str) -> tuple[FileRule, ...]:
     items = value if isinstance(value, list) else [value]
-    return tuple(FileRule(artifact=_globs(item["artifact"]), junit=_globs(item.get("junit")),
+    key = BUNDLE_KEYS[host_type]
+    if any(key not in item for item in items):
+        raise ConfigError(f"{where}: {host_type} 과제에는 {key}를 적는다")
+    return tuple(FileRule(bundle=_globs(item[key]), junit=_globs(item.get("junit")),
                           coverage=_globs(item.get("jacoco")) + _globs(item.get("cobertura")),
                           exclude=_globs(item.get("exclude"))) for item in items)
 
@@ -247,15 +251,15 @@ def _load_collection(data: dict, hosts: Mapping[str, Host]) -> list[tuple[str, C
         host = item.get("host") or defaults.get("host", DEFAULT_HOST)
         if host not in hosts:
             raise ConfigError(f"{where}.host: hosts에 없는 서버 이름이다: {host!r}")
-        if hosts[host].type not in SUPPORTED_HOST_TYPES:
-            raise ConfigError(f"{where}.host: {hosts[host].type} 수집은 아직 지원하지 않는다: {host!r}")
+        host_type = hosts[host].type
         collect = {**base, **(item.get("collect") or {})}
         order = tuple(collect.get("order") or ("ci",))
         for method in order:
             if method not in SUPPORTED_METHODS:
                 raise ConfigError(f"{where}.collect.order: {method!r} 수집은 아직 지원하지 않는다")
-        files = {kind: _file_rules(collect["files"][kind]) for kind in KINDS if kind in (collect.get("files") or {})}
-        loaded.append((host, Collect(order, collect.get("staleAfterDays", STALE_AFTER_DAYS), files)))
+        files = {kind: _file_rules(collect["files"][kind], host_type, f"{where}.collect.files.{kind}")
+                 for kind in KINDS if kind in (collect.get("files") or {})}
+        loaded.append((host, Collect(order, collect.get("staleAfterDays", STALE_AFTER_DAYS), files, host_type)))
     return loaded
 
 

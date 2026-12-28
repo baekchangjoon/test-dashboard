@@ -153,10 +153,11 @@
     "fileRule": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["artifact"],
+      "oneOf": [{"required": ["artifact"]}, {"required": ["job"]}],
       "anyOf": [{"required": ["junit"]}, {"required": ["jacoco"]}, {"required": ["cobertura"]}],
       "properties": {
         "artifact": {"$ref": "#/$defs/globs"},
+        "job": {"$ref": "#/$defs/globs"},
         "junit": {"$ref": "#/$defs/globs"},
         "jacoco": {"$ref": "#/$defs/globs"},
         "cobertura": {"$ref": "#/$defs/globs"},

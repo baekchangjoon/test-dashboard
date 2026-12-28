@@ -7,6 +7,7 @@
     "schema": {"const": 1},
     "name": {"type": "string", "minLength": 1},
     "repo": {"type": "string", "minLength": 1},
+    "host": {"type": "string", "minLength": 1},
     "visibility": {"const": "public"},
     "collectedAt": {"type": "string", "minLength": 1},
     "date": {"type": "string", "pattern": "^[0-9]{8}$"},

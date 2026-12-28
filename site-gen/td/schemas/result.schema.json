@@ -2,10 +2,11 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "공통 결과(projects/<name>/results/<kind>/<run>.json)",
   "type": "object",
-  "required": ["schema", "project", "repo", "kind", "source", "commit", "branch", "finishedAt", "outcome", "tests", "coverage"],
+  "required": ["schema", "project", "host", "repo", "kind", "source", "commit", "branch", "finishedAt", "outcome", "tests", "coverage"],
   "properties": {
     "schema": {"const": 1},
     "project": {"type": "string", "minLength": 1},
+    "host": {"type": "string", "minLength": 1},
     "repo": {"type": "string", "minLength": 1},
     "kind": {"enum": ["unit", "api", "e2e"]},
     "source": {

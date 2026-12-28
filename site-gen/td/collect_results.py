@@ -41,7 +41,7 @@ def _matching(artifacts: list[dict], rules) -> dict[str, tuple[dict, tuple]]:
     """묶음 이름 → (가장 새 묶음, 그 묶음에 맞는 규칙들). 같은 실행을 다시 돌리면 이름이 같은 묶음이 또 생긴다."""
     found: dict[str, tuple[dict, tuple]] = {}
     for artifact in artifacts:
-        matched = tuple(rule for rule in rules if results.matches_any(artifact["name"], rule.artifact))
+        matched = tuple(rule for rule in rules if results.matches_any(artifact["name"], rule.bundle))
         if matched and (artifact["name"] not in found or artifact["id"] > found[artifact["name"]][0]["id"]):
             found[artifact["name"]] = (artifact, matched)
     return found
@@ -80,7 +80,7 @@ def _producers(project: Project, runs: _Runs, artifacts: list[dict], project_dir
             source = artifact.get("workflow_run")
             if not isinstance(source, dict) or source.get("head_branch") != runs.branch or \
                     source.get("head_repository_id") != source.get("repository_id") or \
-                    not any(results.matches_any(artifact["name"], rule.artifact) for rule in rules if rule.junit):
+                    not any(results.matches_any(artifact["name"], rule.bundle) for rule in rules if rule.junit):
                 continue
             if workflows and source.get("id") not in runs.by_id:
                 continue        # 워크플로를 이미 알면 옛 실행을 하나하나 읽지 않는다(호출 수를 묶는다)
@@ -90,7 +90,7 @@ def _producers(project: Project, runs: _Runs, artifacts: list[dict], project_dir
             known = workflows.get(run["workflow_id"])
             if known is None or run["id"] > known["id"]:
                 workflows[run["workflow_id"]] = run
-        stored = [item for item in results.load_all(project_dir, kind)[0] if item["repo"] == project.repo]
+        stored = [item for item in results.load_all(project_dir, kind)[0] if results.belongs_to(item, project)]
         if stored and str(stored[-1]["source"].get("workflow", "")).isdigit():
             workflows.setdefault(int(stored[-1]["source"]["workflow"]), None)
         producing[kind] = workflows
@@ -104,7 +104,7 @@ def _read_kind(ctx, project: Project, branch: str, kind: str, run: dict, artifac
     found = _matching(artifacts, project.collect.rules(kind))
     usable = {name: item for name, item in found.items() if not item[0].get("expired")}
     stored = next((item for item in results.load_all(project_dir, kind)[0]
-                   if item["source"]["run"] == str(run["id"]) and item["repo"] == project.repo), None)
+                   if item["source"]["run"] == str(run["id"]) and results.belongs_to(item, project)), None)
     ids = sorted(artifact["id"] for artifact, _ in usable.values())
     if stored is not None and (stored["source"].get("artifacts") == ids or (found and not usable)):
         return None
@@ -117,7 +117,7 @@ def _read_kind(ctx, project: Project, branch: str, kind: str, run: dict, artifac
             raise FetchError(f"{name}: 묶음을 받지 못했다(HTTP {status})")
         bundles.append(results.read_bundle(body, rules, name))
     document = results.build(
-        project=project.name, repo=project.repo, kind=kind, commit=str(run.get("head_sha") or ""), branch=branch,
+        project=project.name, host=project.host, repo=project.repo, kind=kind, commit=str(run.get("head_sha") or ""), branch=branch,
         source={"type": "github", "run": str(run["id"]), "url": f"{GITHUB_URL}/{project.repo}/actions/runs/{run['id']}",
                 "workflow": str(run.get("workflow_id")), "artifacts": ids},
         finished_at=str(run.get("updated_at") or ""), run_failed=run.get("conclusion") in FAILED, bundles=bundles)
