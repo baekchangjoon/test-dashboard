@@ -47,7 +47,7 @@ def mutated(mutate) -> dict:
 
 CASES_076 = [
     ({"schema": 1}, "projects"),                                   # projects 키 없음
-    (mutated(lambda data: data.update(schema=2)), "schema"),       # schema가 1이 아님
+    (mutated(lambda data: data.update(schema=3)), "schema"),       # schema가 1이나 2가 아님
     (mutated(lambda data: data["status"].update(rules="x")), "status.rules"),   # 타입 오류
     (mutated(lambda data: data.update(extra=1)), "extra"),         # 모르는 키
     (mutated(lambda data: data["status"]["rules"][0]["when"].update(extra=1)), "status.rules[0].when"),
@@ -179,7 +179,7 @@ def test_empty_resolve_and_implicit(tmp_path):
 @pytest.mark.parametrize("body, where", [
     ("schema: 1\nprojects: []\nstatus: {rules: nope}\n", "status.rules"),     # 타입 오류
     ("schema: 1\n", "projects"),                                               # 필수 키 없음
-    ("schema: 2\nprojects: []\n", "schema"),                                  # schema가 1이 아님
+    ("schema: 3\nprojects: []\n", "schema"),                                  # schema가 1이나 2가 아님
 ])
 def test_req076_cli_fails_before_writing(tmp_path, body, where):
     from dashboard_fixtures import RUN_A, make_site

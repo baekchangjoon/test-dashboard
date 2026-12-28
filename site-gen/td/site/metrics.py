@@ -5,13 +5,13 @@
 from __future__ import annotations
 
 import json
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
 
 from jsonschema import Draft202012Validator
 
-from td import dashboard_config
-from td.dashboard_config import CATALOG, Config, format_value
+from td import dashboard_config, results
+from td.dashboard_config import CATALOG, Config, Project, format_value
 
 SNAPSHOT_SCHEMA_PATH = Path(__file__).resolve().parents[1] / "schemas" / "project-snapshot.schema.json"
 GOOD_STAGE_STATUSES = ("passed", "degraded")
@@ -245,6 +245,29 @@ def _unverified_names(base: Path) -> frozenset[str]:
     return frozenset(name for name in names if isinstance(name, str))
 
 
+# --- CI 결과(공통 결과 형식) -----------------------------------------------------------------------------
+
+def ci_results(project_dir: Path, project: Project, snapshot: dict | None) -> tuple[list[dict], list[str]]:
+    """종류마다 가장 최근 결과 한 건과 버린 파일의 사유. 상태 판정(`values`)에는 쓰지 않는다.
+
+    `stale`은 마지막 수집 시각을 기준으로 정한다(다시 그릴 때마다 값이 바뀌지 않게 지금 시각을 쓰지 않는다).
+    """
+    collected = _parse_time((snapshot or {}).get("collectedAt"))
+    rows, reasons = [], []
+    for kind in results.KINDS:
+        documents, dropped = results.load_all(project_dir, kind)
+        reasons += dropped
+        documents = [item for item in documents if item["repo"] == project.repo]
+        if not documents:
+            continue
+        latest = documents[-1]
+        finished = _parse_time(latest["finishedAt"])
+        stale = collected is not None and finished is not None and \
+            collected - finished > timedelta(days=project.collect.stale_after_days)
+        rows.append({**latest, "stale": stale})
+    return rows, reasons
+
+
 # --- 과제 뷰 ----------------------------------------------------------------------------------------
 
 def _completed_runs(base: Path) -> dict[str, list[dict]]:
@@ -292,6 +315,7 @@ def build_projects(base: Path, cfg: Config, *, exclude: frozenset[str] = frozens
         ci_snapshot = _dict((latest_snapshot or {}).get("ci"))
         repo_info = _dict((latest_snapshot or {}).get("repoInfo"))
         sources = _dict((latest_snapshot or {}).get("sources"))
+        result_rows, dropped_results = ci_results(project_dir, project, latest_snapshot) if project.repo else ([], [])
         views.append({
             "name": project.name, "repo": project.repo, "sut": project.sut,
             "pipeline": bool(runs), "implicit": project.implicit,
@@ -303,7 +327,8 @@ def build_projects(base: Path, cfg: Config, *, exclude: frozenset[str] = frozens
             "snapshots": snapshots,
             "sources": {"ci": sources.get("ci"), "sonar": sources.get("sonar")},
             "stale": stale,
-            "problems": dropped + snapshot_problems,
+            "results": result_rows, "resultsState": sources.get("results"),
+            "problems": dropped + dropped_results + snapshot_problems,
             "description": repo_info.get("description"),
             "language": repo_info.get("language"),
             "ciHistory": list(ci_snapshot.get("history") or []),

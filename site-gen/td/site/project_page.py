@@ -9,7 +9,7 @@ from __future__ import annotations
 import math
 from pathlib import Path
 
-from td import dashboard_config
+from td import dashboard_config, results
 from td.dashboard_config import CATALOG, Config, cell_text, format_value
 from td.site import charts, metrics
 from td.site.nav import STAGE_LABELS
@@ -131,7 +131,45 @@ def _stage_view(stages: list[dict], duration_value) -> dict:
     return {"items": items, "selected": selected, "total": format_duration(duration_value)}
 
 
+def _share(part: dict | None) -> str:
+    return pct(part["covered"] / part["total"]) if part else "—"
+
+
+def _results_view(project: dict) -> dict | None:
+    """"CI 테스트 결과" 카드. 결과 수집을 한 적 없는 과제(예전 스냅숏)는 None."""
+    state = project["resultsState"]
+    if not project["results"] and state not in ("none", "failed"):
+        return None
+    rows = []
+    for item in project["results"]:
+        tests, coverage = item["tests"], item["coverage"]
+        measured = item["outcome"] == results.MEASURED
+        if measured:
+            total = tests["passed"] + tests["failed"]
+            text = f"{tests['passed']}/{total}" if total else "모두 건너뜀"
+            notes = [f"실패 {tests['failed']}"] if tests["failed"] else []
+            if tests["skipped"] and total:
+                notes.append(f"건너뜀 {tests['skipped']}")
+            level = "s-crit" if tests["failed"] else ("s-good" if total else "s-none")
+        else:
+            failed = item["outcome"] == results.FAILED_WITHOUT_RESULT
+            text, notes, level = ("결과 없이 실패", [], "s-warn") if failed else ("결과 파일 없음", [], "s-none")
+        rows.append({
+            "kind": item["kind"], "label": results.KIND_LABELS[item["kind"]], "text": text, "level": level,
+            "note": " · ".join(notes), "line": _share(coverage["line"]) if coverage else None,
+            "branch": _share(coverage["branch"]) if coverage else None, "measured": measured,
+            "source": results.SOURCE_LABELS[item["source"]["type"]], "href": item["source"]["url"],
+            "commit": item["commit"][:7], "at": _time_text(item["finishedAt"]), "stale": item["stale"],
+        })
+    reasons = [text.removeprefix("results: ") for text in project["problems"] if text.startswith("results: ")]
+    return {"rows": rows, "failed": state == "failed", "reasons": reasons}
+
+
 def _overview_view(data: dict, project: dict) -> dict:
+    return {**_overview_values(data, project), "results": _results_view(project)}
+
+
+def _overview_values(data: dict, project: dict) -> dict:
     values = project["values"]
     points = data["points"]
     if data["kind"] == "snapshot":

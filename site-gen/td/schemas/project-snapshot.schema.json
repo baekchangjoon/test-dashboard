@@ -25,7 +25,8 @@
       "required": ["ci", "sonar"],
       "properties": {
         "ci": {"enum": ["ok", "none", "failed"]},
-        "sonar": {"enum": ["ok", "absent", "failed", "skipped"]}
+        "sonar": {"enum": ["ok", "absent", "failed", "skipped"]},
+        "results": {"enum": ["ok", "none", "failed"]}
       }
     },
     "ci": {
@@ -79,7 +80,7 @@
         "type": "object",
         "required": ["source", "reason"],
         "properties": {
-          "source": {"enum": ["ci", "sonar", "repo"]},
+          "source": {"enum": ["ci", "sonar", "repo", "results"]},
           "reason": {"type": "string"}
         }
       }

@@ -1,11 +1,14 @@
 # 대시보드 설정(설계 §6.2). 과제는 자동으로 긁지 않고 여기에 직접 적는다.
-schema: 1
+schema: 2
 projects:
   - name: spring-petclinic
     repo: baekchangjoon/spring-petclinic
     sut: petclinic                  # 파이프라인을 돌리는 과제만
   - name: hotspot-analysis
     repo: baekchangjoon/hotspot-analysis
+    collect:                        # 결과 묶음 이름이 표준(junit-unit 등)과 다른 과제만 적는다
+      files:
+        unit: {artifact: "test-results-[0-9]*", junit: "*.xml"}
   - name: test-impact-analysis
     repo: baekchangjoon/test-impact-analysis
   - name: graph-rag-test-generator
@@ -14,8 +17,34 @@ projects:
     repo: baekchangjoon/kn-estimator
   - name: spring-chaos-harness
     repo: baekchangjoon/spring-chaos-harness
+    collect:                        # Unit과 E2E 결과가 한 묶음에 섞여 있어 테스트 클래스 이름으로 나눈다
+      files:
+        unit:
+          artifact: gate-results
+          junit: "*.xml"
+          exclude: &chaos-e2e
+            - "TEST-*.DbFault*.xml"
+            - "TEST-*.ServiceResource*.xml"
+            - "TEST-*.CtkExperiment*.xml"
+            - "TEST-*.ServicePrecondition*.xml"
+            - "TEST-*.ResourceInjector*.xml"
+            - "TEST-*.ResourceLimit*.xml"
+            - "TEST-*.ServiceInjector*.xml"
+            - "TEST-*.HarnessSelf*.xml"
+            - "TEST-*.CtkContainersSelf*.xml"
+            - "TEST-*.InstanceFaultsSelf*.xml"
+            - "TEST-*.SqlFaultsSelf*.xml"
+            - "TEST-*.HelperSweepSelf*.xml"
+            - "TEST-*.InjectorExtensionSelf*.xml"
+            - "TEST-*.SelfTestEnum*.xml"
+        e2e:
+          - {artifact: gate-results, junit: *chaos-e2e}
+          - {artifact: compare-results, junit: "*.xml"}
   - name: CEF-Browser
     repo: baekchangjoon/CEF-Browser
+    collect:
+      files:
+        unit: {artifact: test-results, junit: "*.trx"}
   - name: atlassian-browser-skills
     repo: baekchangjoon/atlassian-browser-skills
   - name: ManualTestCoverageMeasurement

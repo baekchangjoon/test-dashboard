@@ -5,8 +5,10 @@
      그 밖의 실패(시간 초과, 5xx, 예산 초과)는 미확인이다. 제외·미확인 과제는 쓰지 않는다.
   2. 공개 과제마다 기본 브랜치의 완료된 Actions 실행(최근 30개)과 최신 커밋의 Check Runs를 읽는다.
   3. Sonar 대상 과제마다 `td.sonar`의 클라이언트로 게이트·측정값을 읽는다.
-  4. 공개로 확정된 과제의 `projects/<name>/snapshots/<YYYYMMDD>.json`과 `latest.json`, 사이트 수준
-     `projects/_collect.json`(미확인 과제 이름)을 임시 파일 뒤 `os.replace`로 쓴다.
+  4. CI가 올린 결과 파일(JUnit, JaCoCo 등)을 받아 공통 결과 JSON으로 바꾼다(`td.collect_results`). 앞 단계의 값이 예산을
+     먼저 쓰도록 맨 뒤에 둔다.
+  5. 공개로 확정된 과제의 `projects/<name>/snapshots/<YYYYMMDD>.json`과 `latest.json`,
+     `projects/<name>/results/<종류>/<실행 번호>.json`, 사이트 수준 `projects/_collect.json`(미확인 과제 이름)을 임시 파일 뒤 `os.replace`로 쓴다.
 
 모든 GitHub 호출은 `[gh, "api", "-i", path]`(셸 없음)이고 상태 줄·헤더·본문을 함께 읽는다. 수집 전체는 한 번 정한
 마감 시각(예산) 안에서만 돈다. Sonar 토큰은 환경 변수 `SONAR_TOKEN`으로만 받는다. 게시되는 파일과 표준 출력에는
@@ -37,8 +39,9 @@ from typing import Callable, Mapping
 
 import yaml
 
-from td import dashboard_config, redact, state
+from td import collect_results, dashboard_config, redact, state
 from td import sonar as sonar_api
+from td.collect_results import FetchError
 from td.dashboard_config import Config, ConfigError, Project
 from td.site.metrics import COLLECT_STATE_FILE, load_snapshots
 
@@ -59,10 +62,6 @@ REASON_EXCLUDED = "비공개 과제 {count}개 제외"
 REASON_FAILED = "수집 실패 {count}개 과제"
 REASON_BUDGET = "수집 예산 초과"
 REASON_NO_TOKEN = "Sonar 토큰 없음"
-
-
-class FetchError(Exception):
-    """한 요청을 끝내 읽지 못했다(재시도 포함). 메시지는 게시해도 되는 사유다(토큰·이름 없음)."""
 
 
 class Interrupted(BaseException):
@@ -138,12 +137,11 @@ def _kill_group(process: subprocess.Popen) -> None:
     process.wait()
 
 
-def parse_gh_output(raw: bytes) -> tuple[int, dict[str, str], object] | None:
-    """`gh api -i`의 출력(상태 줄, 헤더, 빈 줄, 본문)을 (상태 코드, 헤더(소문자 키), JSON 본문)으로. 모양이 틀리면 None."""
-    text = raw.decode("utf-8", "replace")
-    match = re.search(r"\r?\n\r?\n", text)
-    head, body = (text[:match.start()], text[match.end():]) if match else (text, "")
-    lines = head.splitlines()
+def split_gh_output(raw: bytes) -> tuple[int, dict[str, str], bytes] | None:
+    """`gh api -i`의 출력(상태 줄, 헤더, 빈 줄, 본문)을 (상태 코드, 헤더(소문자 키), 본문)으로. 모양이 틀리면 None."""
+    match = re.search(rb"\r?\n\r?\n", raw)
+    head, body = (raw[:match.start()], raw[match.end():]) if match else (raw, b"")
+    lines = head.decode("utf-8", "replace").splitlines()
     status_match = re.match(r"HTTP/\S+\s+(\d{3})\b", lines[0]) if lines else None
     if not status_match:
         return None
@@ -152,11 +150,14 @@ def parse_gh_output(raw: bytes) -> tuple[int, dict[str, str], object] | None:
         name, sep, value = line.partition(":")
         if sep:
             headers[name.strip().lower()] = value.strip()
+    return int(status_match.group(1)), headers, body
+
+
+def _json_or_none(body: bytes) -> object:
     try:
-        payload = json.loads(body) if body.strip() else None
+        return json.loads(body.decode("utf-8", "replace")) if body.strip() else None
     except ValueError:
-        payload = None
-    return int(status_match.group(1)), headers, payload
+        return None
 
 
 def _retry_after(headers: dict[str, str]) -> float | None:
@@ -167,8 +168,8 @@ def _retry_after(headers: dict[str, str]) -> float | None:
     return value if value >= 0 else None
 
 
-def _gh_attempt(gh_bin: str, path: str, timeout: float) -> _Attempt:
-    """gh 한 번. 새 세션으로 띄우고, 시간이 넘거나 신호로 끊기면 그룹째 죽이고 기다린다."""
+def _gh_attempt(gh_bin: str, path: str, timeout: float, *, binary: bool = False) -> _Attempt:
+    """gh 한 번. 새 세션으로 띄우고, 시간이 넘거나 신호로 끊기면 그룹째 죽이고 기다린다. binary면 본문을 바이트 그대로 준다."""
     try:
         process = subprocess.Popen([gh_bin, "api", "-i", path], stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
                                    stderr=subprocess.PIPE, start_new_session=True)
@@ -182,11 +183,16 @@ def _gh_attempt(gh_bin: str, path: str, timeout: float) -> _Attempt:
     finally:
         if process.poll() is None:
             _kill_group(process)
-    parsed = parse_gh_output(stdout)
+    parsed = split_gh_output(stdout)
     if parsed is None:
         return _Attempt("retry", reason=f"gh 실패(종료 코드 {process.returncode})")
-    status, headers, payload = parsed
+    status, headers, body = parsed
     if 200 <= status < 300:
+        if binary:
+            if process.returncode != 0:         # 본문을 받다가 끊겼다
+                return _Attempt("retry", reason=f"gh 실패(종료 코드 {process.returncode})")
+            return _Attempt("ok", value=(status, body))
+        payload = _json_or_none(body)
         if payload is None:
             return _Attempt("retry", reason=f"GitHub 응답이 JSON이 아니다(HTTP {status})")
         return _Attempt("ok", value=(status, payload))
@@ -245,6 +251,10 @@ class _Context:
 
     def gh(self, path: str) -> tuple[int, object]:
         return _with_retries(self.budget, self.retry_delays, lambda timeout: _gh_attempt(self.gh_bin, path, timeout))
+
+    def gh_bytes(self, path: str) -> tuple[int, bytes | None]:
+        return _with_retries(self.budget, self.retry_delays,
+                             lambda timeout: _gh_attempt(self.gh_bin, path, timeout, binary=True))
 
     def sonar(self, path: str, params: dict) -> dict | None:
         return _with_retries(self.budget, self.retry_delays,
@@ -350,17 +360,19 @@ def failed_checks(check_runs: list) -> list[str]:
                   if check.get("status") == "completed" and check.get("conclusion") in FAILURE_CONCLUSIONS)
 
 
-def _collect_ci(ctx: _Context, repo: str, branch: str) -> tuple[dict | None, str, list[dict]]:
-    """(ci 값, 출처 상태 ok|none|failed, 문제 목록)."""
+def _collect_ci(ctx: _Context, repo: str, branch: str) -> tuple[dict | None, str, list[dict], list[dict] | None]:
+    """(ci 값, 출처 상태 ok|none|failed, 문제 목록, 최신순 실행 목록). 실행 목록을 읽지 못했으면 마지막 값이 None이다."""
     problems: list[dict] = []
     run_summary = None
+    recent_runs: list[dict] | None = None
     query = urllib.parse.urlencode({"branch": branch, "status": "completed", "per_page": RUNS_PER_PAGE})
     try:
         status, payload = ctx.gh(f"repos/{repo}/actions/runs?{query}")
         runs = (payload or {}).get("workflow_runs") if status != 404 else []
         if not isinstance(runs, list):
             raise FetchError("Actions 실행 목록의 모양이 틀리다")
-        run_summary = summarize_runs([run.get("conclusion") for run in runs if isinstance(run, dict)])
+        recent_runs = [run for run in runs if isinstance(run, dict)]
+        run_summary = summarize_runs([run.get("conclusion") for run in recent_runs])
     except FetchError as exc:
         problems.append({"source": "ci", "reason": f"Actions 실행 목록을 읽지 못했다: {exc}"})
     check_names: list[str] | None = None
@@ -375,14 +387,14 @@ def _collect_ci(ctx: _Context, repo: str, branch: str) -> tuple[dict | None, str
     except FetchError as exc:
         problems.append({"source": "ci", "reason": f"최신 커밋의 검사 결과를 읽지 못했다: {exc}"})
     if run_summary is None and check_names is None and problems:
-        return None, "failed", problems
+        return None, "failed", problems, None
     ci = dict(run_summary or {"runs": None, "successes": None, "failures": None, "successRate": None,
                               "lastFailed": None, "history": []})
     ci["failedChecks"] = len(check_names) if check_names is not None else None
     ci["failedCheckNames"] = check_names or []
     if problems:
-        return ci, "failed", problems
-    return ci, ("ok" if ci["runs"] else "none"), problems
+        return ci, "failed", problems, recent_runs
+    return ci, ("ok" if ci["runs"] else "none"), problems, recent_runs
 
 
 # --- Sonar 수집 ---------------------------------------------------------------------------------
@@ -444,6 +456,9 @@ class _Visible:
     ci_state: str = "none"
     sonar: dict | None = None
     sonar_state: str = "skipped"
+    recent_runs: list[dict] | None = None
+    results: list[dict] = field(default_factory=list)
+    results_state: str = "none"
     problems: list[dict] = field(default_factory=list)
 
 
@@ -481,7 +496,7 @@ def collect(cfg: Config, site: Path, suts_dir: Path, *, now: datetime, env: Mapp
     # 2. CI
     for item in visible:
         branch = item.info.get("default_branch") or "main"
-        item.ci, item.ci_state, problems = _collect_ci(ctx, item.project.repo, branch)
+        item.ci, item.ci_state, problems, item.recent_runs = _collect_ci(ctx, item.project.repo, branch)
         item.problems += problems
 
     # 3. Sonar
@@ -490,7 +505,17 @@ def collect(cfg: Config, site: Path, suts_dir: Path, *, now: datetime, env: Mapp
             item.sonar, item.sonar_state, problems = _collect_sonar(ctx, sonar_key(item.project, suts_dir))
             item.problems += problems
 
-    # 4. 쓰기(공개로 확정된 과제만)
+    # 4. 결과 파일
+    for item in visible:
+        if item.recent_runs is None:        # 실행 목록을 읽지 못했다는 사유는 이미 남았다
+            item.results_state = "failed"
+            continue
+        item.results, item.results_state, problems = collect_results.collect_github(
+            ctx, item.project, item.info.get("default_branch") or "main", item.recent_runs,
+            site / "projects" / item.project.name)
+        item.problems += problems
+
+    # 5. 쓰기(공개로 확정된 과제만)
     written: list[str] = []
     failed_names: list[str] = list(unverified)
     for item in visible:
@@ -500,7 +525,7 @@ def collect(cfg: Config, site: Path, suts_dir: Path, *, now: datetime, env: Mapp
             "collectedAt": collected_at, "date": date,
             "repoInfo": {"pushedAt": info.get("pushed_at") or "", "language": info.get("language"),
                          "description": info.get("description"), "defaultBranch": info.get("default_branch") or "main"},
-            "sources": {"ci": item.ci_state, "sonar": item.sonar_state},
+            "sources": {"ci": item.ci_state, "sonar": item.sonar_state, "results": item.results_state},
             "ci": item.ci, "sonar": item.sonar,
             "problems": [{"source": problem["source"], "reason": clean(problem["reason"])} for problem in item.problems],
         }
@@ -509,7 +534,12 @@ def collect(cfg: Config, site: Path, suts_dir: Path, *, now: datetime, env: Mapp
         for relative in (f"snapshots/{date}.json", "latest.json"):
             _write_json_atomic(project_dir / relative, snapshot)
             written.append(f"projects/{item.project.name}/{relative}")
-        if "failed" in (item.ci_state, item.sonar_state):
+        for document in item.results:
+            document = redact.redact_obj(document, env=redact_env)
+            relative = f"results/{document['kind']}/{document['source']['run']}.json"
+            _write_json_atomic(project_dir / relative, document)
+            written.append(f"projects/{item.project.name}/{relative}")
+        if "failed" in (item.ci_state, item.sonar_state, item.results_state):
             failed_names.append(item.project.name)
             _log(f"일부 출처를 읽지 못했다: {item.project.name}")
     # 파일에는 앞서 공개로 수집된 과제만 적는다(한 번도 확인하지 못한 과제는 비공개일 수 있어 이름을 쓰지 않는다).

@@ -1,0 +1,64 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "공통 결과(projects/<name>/results/<kind>/<run>.json)",
+  "type": "object",
+  "required": ["schema", "project", "repo", "kind", "source", "commit", "branch", "finishedAt", "outcome", "tests", "coverage"],
+  "properties": {
+    "schema": {"const": 1},
+    "project": {"type": "string", "minLength": 1},
+    "repo": {"type": "string", "minLength": 1},
+    "kind": {"enum": ["unit", "api", "e2e"]},
+    "source": {
+      "type": "object",
+      "required": ["type", "run", "url"],
+      "properties": {
+        "type": {"enum": ["github", "gitlab", "direct"]},
+        "run": {"type": "string", "pattern": "^[0-9A-Za-z._-]+$"},
+        "url": {"type": "string", "pattern": "^https://"},
+        "workflow": {"type": "string"},
+        "artifacts": {"type": "array", "items": {"type": "integer"}}
+      }
+    },
+    "commit": {"type": "string", "pattern": "^[0-9a-f]{7,64}$"},
+    "branch": {"type": "string", "minLength": 1},
+    "finishedAt": {"type": "string", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$"},
+    "outcome": {"enum": ["measured", "failedWithoutResult", "noResult"]},
+    "tests": {
+      "oneOf": [
+        {"type": "null"},
+        {
+          "type": "object",
+          "required": ["passed", "failed", "skipped"],
+          "properties": {
+            "passed": {"type": "integer", "minimum": 0},
+            "failed": {"type": "integer", "minimum": 0},
+            "skipped": {"type": "integer", "minimum": 0}
+          }
+        }
+      ]
+    },
+    "coverage": {
+      "oneOf": [
+        {"type": "null"},
+        {
+          "type": "object",
+          "required": ["line", "branch"],
+          "properties": {
+            "line": {"$ref": "#/$defs/share"},
+            "branch": {"oneOf": [{"type": "null"}, {"$ref": "#/$defs/share"}]}
+          }
+        }
+      ]
+    }
+  },
+  "if": {"properties": {"outcome": {"const": "measured"}}},
+  "then": {"properties": {"tests": {"type": "object"}}},
+  "else": {"properties": {"tests": {"type": "null"}, "coverage": {"type": "null"}}},
+  "$defs": {
+    "share": {
+      "type": "object",
+      "required": ["covered", "total"],
+      "properties": {"covered": {"type": "integer", "minimum": 0}, "total": {"type": "integer", "minimum": 1}}
+    }
+  }
+}

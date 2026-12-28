@@ -5,7 +5,32 @@
   "additionalProperties": false,
   "required": ["schema", "projects"],
   "properties": {
-    "schema": {"const": 1},
+    "schema": {"enum": [1, 2]},
+    "hosts": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["type", "url"],
+        "properties": {
+          "type": {"enum": ["github", "gitlab"]},
+          "url": {"type": "string", "pattern": "^https://[^/\\s]+$"},
+          "tokenEnv": {"type": "string", "pattern": "^[A-Z][A-Z0-9_]*$"}
+        }
+      }
+    },
+    "defaults": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "host": {"type": "string", "minLength": 1},
+        "collect": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {"order": {"$ref": "#/$defs/order"}, "staleAfterDays": {"$ref": "#/$defs/days"}}
+        }
+      }
+    },
     "projects": {
       "type": "array",
       "items": {
@@ -16,7 +41,25 @@
           "name": {"type": "string"},
           "repo": {"type": "string", "minLength": 1},
           "sut": {"type": "string", "minLength": 1},
-          "sonarKey": {"type": "string", "minLength": 1}
+          "sonarKey": {"type": "string", "minLength": 1},
+          "host": {"type": "string", "minLength": 1},
+          "collect": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "order": {"$ref": "#/$defs/order"},
+              "staleAfterDays": {"$ref": "#/$defs/days"},
+              "files": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "unit": {"$ref": "#/$defs/fileRules"},
+                  "api": {"$ref": "#/$defs/fileRules"},
+                  "e2e": {"$ref": "#/$defs/fileRules"}
+                }
+              }
+            }
+          }
         }
       }
     },
@@ -96,6 +139,30 @@
     }
   },
   "$defs": {
+    "order": {"type": "array", "items": {"enum": ["ci", "direct"]}, "minItems": 1, "uniqueItems": true},
+    "days": {"type": "integer", "minimum": 1},
+    "globs": {
+      "anyOf": [
+        {"type": "string", "minLength": 1},
+        {"type": "array", "items": {"type": "string", "minLength": 1}, "minItems": 1}
+      ]
+    },
+    "fileRules": {
+      "anyOf": [{"$ref": "#/$defs/fileRule"}, {"type": "array", "items": {"$ref": "#/$defs/fileRule"}, "minItems": 1}]
+    },
+    "fileRule": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["artifact"],
+      "anyOf": [{"required": ["junit"]}, {"required": ["jacoco"]}, {"required": ["cobertura"]}],
+      "properties": {
+        "artifact": {"$ref": "#/$defs/globs"},
+        "junit": {"$ref": "#/$defs/globs"},
+        "jacoco": {"$ref": "#/$defs/globs"},
+        "cobertura": {"$ref": "#/$defs/globs"},
+        "exclude": {"$ref": "#/$defs/globs"}
+      }
+    },
     "condition": {
       "type": "object",
       "if": {"required": ["all"]},
