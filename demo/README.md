@@ -23,7 +23,7 @@ baekchangjoon 공개 저장소 34개의 테스트 결과를 피라미드 구조�
 - **기간의 기준**: 최근 1일과 1주일은 데이터를 모은 때(2026-12-27 22:40 KST)부터 센다. 실제로 돈 과제가 적어 기본은 전체다.
 - **실행 없음과 기록 없음**: 기간 밖에만 결과가 있으면 "이 기간에 실행 없음", 결과가 전혀 없으면 "기록 없음"이다. 둘 다 실패로 세지 않는다.
 - **숫자의 링크**: 그 값이 나온 실행, 작업, 테스트 검사, 게시된 리포트, Sonar로만 건다. 그런 곳이 없는 값은 링크 없이 "실행 리포트 없음"이라고 적고, 값이 적힌 문서는 출처로만 보여 준다. 문서에만 있는 결과는 통과나 실패로 세지 않는다. `check/check.mjs`가 링크마다 어디로 가는지 종류로 나눠 확인한다.
-- **Allure 리포트**: 통과 수의 링크는 그 실행의 Allure 리포트로 간다. `tainted-spring-blackbox-tests`의 `Publish test reports` 워크플로가 매시간 과제들의 main 결과를 모아 https://baekchangjoon.github.io/tainted-spring-blackbox-tests/ 에 올린다. 로그인 없이 열리고, 과제와 종류마다 최근 10번만 남는다. 리포트가 있는 실행은 CI 작업 수 대신 리포트의 테스트 건수로 센다(건너뛴 테스트는 뺀다). 리포트가 없는 과제와 오래된 실행은 예전처럼 실행이나 검사로 링크한다.
+- **Allure 리포트**: 통과 수의 링크는 그 실행의 Allure 리포트로 간다. `tainted-spring-blackbox-tests`의 `Publish test reports` 워크플로가 과제들의 main 결과를 모아 https://baekchangjoon.github.io/tainted-spring-blackbox-tests/ 에 올린다. 매시간 돌도록 예약했지만 GitHub의 지연으로 실제로는 몇 시간에 한 번 돈다. 로그인 없이 열리고, 과제와 종류마다 최근 10번만 남는다. 리포트가 있는 실행은 CI 작업 수 대신 리포트의 테스트 건수로 센다(건너뛴 테스트는 뺀다). 리포트가 없는 과제와 오래된 실행은 예전처럼 실행이나 검사로 링크한다.
 - **Unit test**: 통합 테스트도 여기에 넣었다. 테스트 건수가 기록에 없으면 CI 작업 수로 세고 그렇게 적는다.
 - **tainted-spring 서비스의 API test**: 2026-12-27부터 main의 `API test` 워크플로가 남긴 값이다. 건수는 그 실행의 Allure 리포트로, 리포트가 없던 첫 실행은 `API test report` 검사로, 커버리지는 숫자가 적힌 실행 요약으로 링크한다. 2026-06-13의 라인 커버리지는 사람이 쓴 전체 흐름 테스트로 잰 값이라 추이에서 선으로 잇지 않는다.
 - **Sonar**: Overall은 2026-11-21에 모은 값이다. New code는 PR 검사 `SonarQube Code Analysis`에 남은 게이트와 새 이슈 수다. 이슈는 합계로만 남아서 0건일 때만 Bug, Vulnerability, Code smell을 0으로 적고, 아니면 합계만 적는다. 칸의 S는 Overall 게이트, 없으면 가장 최근 PR의 게이트이고, 둘 다 없는데 분석이 돌았으면 "분석만 돎"이다.
