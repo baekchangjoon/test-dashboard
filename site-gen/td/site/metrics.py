@@ -318,7 +318,7 @@ def build_projects(base: Path, cfg: Config, *, exclude: frozenset[str] = frozens
         sources = _dict((latest_snapshot or {}).get("sources"))
         result_rows, dropped_results = ci_results(project_dir, project, latest_snapshot) if project.repo else ([], [])
         views.append({
-            "name": project.name, "repo": project.repo, "sut": project.sut,
+            "name": project.name, "repo": project.repo, "host": cfg.hosts[project.host], "sut": project.sut,
             "pipeline": bool(runs), "implicit": project.implicit,
             "values": values,
             "verdict": {"level": verdict.level, "label": labels[verdict.level],

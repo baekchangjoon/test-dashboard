@@ -3,10 +3,10 @@ import json
 import re
 from pathlib import Path
 
-from dashboard_fixtures import cfg_with, ci_artifact, ci_run, fake_gh, rebuild_site
-from td import publish, results
+from dashboard_fixtures import cfg_with, ci_artifact, ci_run, fake_gh, make_site, rebuild_site, snap
+from td import dashboard_config, publish, results
 from test_dashboard_collect import collect_env, run_collect  # noqa: F401 - collect_env는 fixture다
-from test_dashboard_gitlab import gitlab, job, lab_cfg, pipeline, run, suite  # noqa: F401 - gitlab은 fixture다
+from test_dashboard_gitlab import SHA, URL, gitlab, job, lab_cfg, pipeline, run, suite  # noqa: F401 - gitlab은 fixture다
 from test_dashboard_results import JACOCO, JUNIT_FAILED, card, junit, page
 
 TRACE = "java.lang.AssertionError: bad\n\tat a.B.c(B.java:7)"
@@ -77,6 +77,37 @@ def test_req341_gitlab_test_report_gives_the_list(tmp_path, gitlab):
     run(tmp_path, lab_cfg(whole="g/whole", short="g/short"))
     assert "a.B.c(B.java:7)" in opened(tmp_path, "whole", links(page(tmp_path, "whole"), "unit")["tests"])
     assert links(page(tmp_path, "short"), "unit")["tests"] is None and "5/6" in card(page(tmp_path, "short"))
+
+
+# --- REQ-345: 커밋 ---------------------------------------------------------------------------------------
+
+def test_req345_commit_opens_on_github(tmp_path, collect_env):
+    gh = fake_gh(tmp_path, {"o/a": {"run_items": [ci_run(50)], "artifacts": [ci_artifact(1, "junit-unit", 50, {"r.xml": junit("a")})]}})
+    run_collect(tmp_path, cfg_with(plain="a"), gh=gh, env=collect_env)
+    address = f'href="https://github.com/o/a/commit/{50:040x}"'
+    assert address in card(page(tmp_path, "a")) and address in opened(tmp_path, "a", "results/unit/50.html#tests")
+
+
+def test_req345_commit_opens_on_gitlab(tmp_path, gitlab):
+    gitlab.add("g/sub/a", pipeline(9, "success", job(1, files={"r.xml": junit("a")})))
+    run(tmp_path, lab_cfg(a="g/sub/a"))
+    address = f'href="{URL}/g/sub/a/-/commit/{SHA}"'
+    assert address in card(page(tmp_path, "a")) and address in opened(tmp_path, "a", "results/unit/9.html#tests")
+
+
+def test_req345_pipeline_project_commit(tmp_path):
+    """파이프라인 과제의 머리말 커밋도 연결한다. 저장소가 없는 과제나 커밋 번호가 아닌 값은 글자만 보인다."""
+    commit = "b6f939355e8790202ddfc71e3f3507252745ed37"
+    host = dashboard_config.Host("github", "github", "https://github.com")
+    assert host.commit_url("o/a", commit) == f"https://github.com/o/a/commit/{commit}"
+    assert [host.commit_url(*pair) for pair in ((None, commit), ("o/a", None), ("o/a", "main"), ("o/a", '"><b>'))] == [None] * 4
+    site = make_site(tmp_path, runs={"p": [{"runId": "20261120T131022Z-abc1234"}]}, snapshots={"p": [snap()]},
+                     config={"schema": 1, "projects": [{"name": "p", "sut": "p", "repo": "o/p"}]})
+    run_file = next(site.rglob("run.json"))
+    run_file.write_text(json.dumps({**json.loads(run_file.read_text()), "commit": commit}))
+    rebuild_site(site)
+    html = (site / "projects" / "p" / "index.html").read_text()
+    assert f'<a href="https://github.com/o/p/commit/{commit}" rel="noopener noreferrer">커밋 {commit[:7]}</a> · 최근 실행' in html
 
 
 # --- REQ-342: 열 것이 없을 때 ----------------------------------------------------------------------------
