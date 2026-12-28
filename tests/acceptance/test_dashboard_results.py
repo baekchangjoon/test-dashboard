@@ -150,8 +150,6 @@ GITLAB = {"lab": {"type": "gitlab", "url": "https://gitlab.example.com", "tokenE
     ({"schema": 1, "projects": [{"name": "a", "repo": "o/a", "collect": {}}]}, ("projects[0].collect", "schema 2")),
     ({"schema": 2, "projects": [{"name": "a", "repo": "o/a", "host": "nope"}]}, ("projects[0].host", "nope")),
     ({"schema": 2, "defaults": {"host": "nope"}, "projects": []}, ("defaults.host", "nope")),
-    ({"schema": 2, "hosts": GITLAB, "projects": [{"name": "a", "repo": "g/s/a", "host": "lab"}]},
-     ("projects[0].host", "아직 지원하지 않는다")),
     ({"schema": 2, "projects": [{"name": "a", "repo": "o/a", "collect": {"order": ["ci", "direct"]}}]},
      ("projects[0].collect.order", "direct", "아직 지원하지 않는다")),
     ({"schema": 2, "hosts": {"lab": {**GITLAB["lab"], "tokenEnv": "glpat-secret"}}, "projects": []}, ("tokenEnv",)),

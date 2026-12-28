@@ -1,4 +1,4 @@
-"""과제 수집기: GitHub CI와 SonarQube 스냅숏(설계 §6.3).
+"""과제 수집기: GitHub·GitLab CI와 SonarQube 스냅숏(설계 §6.3).
 
 순서:
   1. 저장소(`repo`)가 있는 모든 과제의 `repos/<repo>`를 읽어 공개 여부를 확정한다. `public`이 아니거나 404면 제외,
@@ -10,7 +10,7 @@
   5. 공개로 확정된 과제의 `projects/<name>/snapshots/<YYYYMMDD>.json`과 `latest.json`,
      `projects/<name>/results/<종류>/<실행 번호>.json`, 사이트 수준 `projects/_collect.json`(미확인 과제 이름)을 임시 파일 뒤 `os.replace`로 쓴다.
 
-모든 GitHub 호출은 `[gh, "api", "-i", path]`(셸 없음)이고 상태 줄·헤더·본문을 함께 읽는다. 수집 전체는 한 번 정한
+GitLab 과제는 같은 값을 REST API로 읽는다(`td.collect_gitlab`). 모든 GitHub 호출은 `[gh, "api", "-i", path]`(셸 없음)이고 상태 줄·헤더·본문을 함께 읽는다. 수집 전체는 한 번 정한
 마감 시각(예산) 안에서만 돈다. Sonar 토큰은 환경 변수 `SONAR_TOKEN`으로만 받는다. 게시되는 파일과 표준 출력에는
 제외된 과제의 이름을 쓰지 않는다(이름은 표준 오류에만 낸다).
 
@@ -39,10 +39,10 @@ from typing import Callable, Mapping
 
 import yaml
 
-from td import collect_results, dashboard_config, redact, state
+from td import collect_gitlab, collect_results, dashboard_config, redact, state
 from td import sonar as sonar_api
 from td.collect_results import FetchError
-from td.dashboard_config import Config, ConfigError, Project
+from td.dashboard_config import Config, ConfigError, Host, Project
 from td.site.metrics import COLLECT_STATE_FILE, load_snapshots
 
 READ_TIMEOUT_SEC = 30          # 요청당 읽기 제한(남은 전체 예산보다 길면 남은 예산으로 줄인다)
@@ -53,6 +53,7 @@ BUDGET_SEC = 300
 RUNS_PER_PAGE = 30
 CHECKS_PER_PAGE = 100
 REPO_PATTERN = re.compile(r"^[A-Za-z0-9._-]+/[A-Za-z0-9._-]+$")
+GITLAB_REPO_PATTERN = re.compile(r"^[A-Za-z0-9._-]+(/[A-Za-z0-9._-]+)+$")
 SUCCESS_CONCLUSIONS = frozenset({"success"})
 FAILURE_CONCLUSIONS = frozenset({"failure", "timed_out", "startup_failure"})
 RATING_LETTERS = {1: "A", 2: "B", 3: "C", 4: "D", 5: "E"}
@@ -205,6 +206,29 @@ def _gh_attempt(gh_bin: str, path: str, timeout: float, *, binary: bool = False)
     return _Attempt("fail", reason=f"GitHub HTTP {status}")
 
 
+# --- GitLab -----------------------------------------------------------------------------------
+
+def _gitlab_attempt(host: Host, token: str, path: str, params: Mapping[str, object], timeout: float,
+                    *, binary: bool) -> _Attempt:
+    """GitLab REST API 한 번(읽기만). 토큰은 헤더로만 보내고 사유에는 넣지 않는다."""
+    status, headers, body, trouble = collect_gitlab.request(host.url, token, path, params, timeout)
+    if trouble == "timeout":
+        return _Attempt("timeout", reason=f"GitLab 응답 시간 초과({timeout:.0f}초)")
+    if trouble:
+        return _Attempt("fail" if trouble == "too-large" else "retry",
+                        reason="GitLab 응답이 너무 크다" if trouble == "too-large" else "GitLab에 연결하지 못했다")
+    if status == 200:
+        payload = body if binary else _json_or_none(body)
+        if payload is None:
+            return _Attempt("retry", reason="GitLab 응답이 JSON이 아니다(HTTP 200)")
+        return _Attempt("ok", value=(status, payload))
+    if status == 404:
+        return _Attempt("ok", value=(404, None))
+    if status == 429 or status >= 500:
+        return _Attempt("retry", reason=f"GitLab HTTP {status}", retry_after=_retry_after(headers))
+    return _Attempt("fail", reason=f"GitLab HTTP {status}")
+
+
 # --- Sonar ------------------------------------------------------------------------------------
 
 def _sonar_attempt(url: str, token: str, path: str, params: dict, timeout: float) -> _Attempt:
@@ -256,6 +280,14 @@ class _Context:
         return _with_retries(self.budget, self.retry_delays,
                              lambda timeout: _gh_attempt(self.gh_bin, path, timeout, binary=True))
 
+    def gitlab(self, host: Host, path: str, *, binary: bool = False, **params) -> tuple[int, object]:
+        """토큰을 쓰기로 한 서버인데 환경 변수가 비었으면 실패다(토큰 없이 읽으면 404를 비공개로 잘못 읽는다)."""
+        token = (self.env.get(host.token_env) or "").strip() if host.token_env else ""
+        if host.token_env and not token:
+            raise FetchError(f"GitLab 토큰이 없다(환경 변수 {host.token_env})")
+        return _with_retries(self.budget, self.retry_delays,
+                             lambda timeout: _gitlab_attempt(host, token, path, params, timeout, binary=binary))
+
     def sonar(self, path: str, params: dict) -> dict | None:
         return _with_retries(self.budget, self.retry_delays,
                              lambda timeout: _sonar_attempt(self.sonar_url, self.sonar_token, path, params, timeout))
@@ -303,6 +335,11 @@ def check_repos(cfg: Config) -> None:
         if project.repo is None:
             continue
         segments = project.repo.split("/")
+        if cfg.hosts[project.host].type == "gitlab":
+            if not GITLAB_REPO_PATTERN.fullmatch(project.repo) or any(segment in (".", "..") for segment in segments):
+                raise ConfigError(f"{where_file}projects[{index}].repo: '그룹/저장소' 또는 '그룹/하위그룹/저장소' 모양이어야 "
+                                  f"하고 '.'·'..' 구간은 쓸 수 없다: {project.repo!r}")
+            continue
         if not REPO_PATTERN.fullmatch(project.repo) or any(segment in (".", "..") for segment in segments):
             raise ConfigError(f"{where_file}projects[{index}].repo: 'owner/name' 모양({REPO_PATTERN.pattern})이어야 하고 "
                               f"'.'·'..' 구간은 쓸 수 없다: {project.repo!r}")
@@ -329,7 +366,7 @@ def sonar_key(project: Project, suts_dir: Path) -> str:
         key = ((data or {}).get("sonar") or {}).get("projectKey") if isinstance(data, dict) else None
         if isinstance(key, str) and key.strip():
             return key.strip()
-    return project.repo.split("/", 1)[1]
+    return project.repo.rsplit("/", 1)[1]
 
 
 # --- CI ---------------------------------------------------------------------------------------
@@ -395,6 +432,27 @@ def _collect_ci(ctx: _Context, repo: str, branch: str) -> tuple[dict | None, str
     if problems:
         return ci, "failed", problems, recent_runs
     return ci, ("ok" if ci["runs"] else "none"), problems, recent_runs
+
+
+def _collect_gitlab_ci(ctx: _Context, host: Host, repo: str, branch: str
+                       ) -> tuple[dict | None, str, list[dict], list[dict] | None]:
+    """`_collect_ci`와 같은 값을 GitLab 파이프라인으로 만든다. 검사는 가장 최근에 끝난 파이프라인의 작업이다."""
+    try:
+        pipelines = collect_gitlab.finished_pipelines(ctx, host, repo, branch)
+    except FetchError as exc:
+        return None, "failed", [{"source": "ci", "reason": f"파이프라인 목록을 읽지 못했다: {exc}"}], None
+    ci = summarize_runs([collect_gitlab.CONCLUSIONS.get(item["status"]) for item in pipelines])
+    ci.update(failedChecks=None, failedCheckNames=[])
+    latest = next((item for item in pipelines if item["status"] in collect_gitlab.CONCLUSIONS), None)
+    if latest is None:
+        return ci, "none", [], pipelines
+    try:
+        names = sorted({job["name"] for job in collect_gitlab.jobs(ctx, host, repo, latest["id"])
+                        if job.get("status") == "failed" and not job.get("allow_failure")})
+    except FetchError as exc:
+        return ci, "failed", [{"source": "ci", "reason": f"작업 목록을 읽지 못했다: {exc}"}], pipelines
+    ci.update(failedChecks=len(names), failedCheckNames=names)
+    return ci, "ok", [], pipelines
 
 
 # --- Sonar 수집 ---------------------------------------------------------------------------------
@@ -479,8 +537,12 @@ def collect(cfg: Config, site: Path, suts_dir: Path, *, now: datetime, env: Mapp
     excluded: list[str] = []
     unverified: list[str] = []
     for project in (item for item in cfg.projects if item.repo):
+        host = cfg.hosts[project.host]
         try:
-            status, info = ctx.gh(f"repos/{project.repo}")
+            if host.type == "gitlab":
+                status, info = collect_gitlab.repo_info(ctx, host, project.repo)
+            else:
+                status, info = ctx.gh(f"repos/{project.repo}")
             if status != 404 and not isinstance(info, dict):
                 raise FetchError("저장소 정보의 모양이 틀리다")
         except FetchError as exc:
@@ -496,7 +558,11 @@ def collect(cfg: Config, site: Path, suts_dir: Path, *, now: datetime, env: Mapp
     # 2. CI
     for item in visible:
         branch = item.info.get("default_branch") or "main"
-        item.ci, item.ci_state, problems, item.recent_runs = _collect_ci(ctx, item.project.repo, branch)
+        host = cfg.hosts[item.project.host]
+        if host.type == "gitlab":
+            item.ci, item.ci_state, problems, item.recent_runs = _collect_gitlab_ci(ctx, host, item.project.repo, branch)
+        else:
+            item.ci, item.ci_state, problems, item.recent_runs = _collect_ci(ctx, item.project.repo, branch)
         item.problems += problems
 
     # 3. Sonar
@@ -510,9 +576,14 @@ def collect(cfg: Config, site: Path, suts_dir: Path, *, now: datetime, env: Mapp
         if item.recent_runs is None:        # 실행 목록을 읽지 못했다는 사유는 이미 남았다
             item.results_state = "failed"
             continue
-        item.results, item.results_state, problems = collect_results.collect_github(
-            ctx, item.project, item.info.get("default_branch") or "main", item.recent_runs,
-            site / "projects" / item.project.name)
+        host, branch = cfg.hosts[item.project.host], item.info.get("default_branch") or "main"
+        project_dir = site / "projects" / item.project.name
+        if host.type == "gitlab":
+            item.results, item.results_state, problems = collect_gitlab.collect(
+                ctx, host, item.project, branch, item.recent_runs, project_dir)
+        else:
+            item.results, item.results_state, problems = collect_results.collect_github(
+                ctx, item.project, branch, item.recent_runs, project_dir)
         item.problems += problems
 
     # 5. 쓰기(공개로 확정된 과제만)
@@ -521,7 +592,8 @@ def collect(cfg: Config, site: Path, suts_dir: Path, *, now: datetime, env: Mapp
     for item in visible:
         info = item.info
         snapshot = {
-            "schema": 1, "name": item.project.name, "repo": item.project.repo, "visibility": "public",
+            "schema": 1, "name": item.project.name, "repo": item.project.repo, "host": item.project.host,
+            "visibility": "public",
             "collectedAt": collected_at, "date": date,
             "repoInfo": {"pushedAt": info.get("pushed_at") or "", "language": info.get("language"),
                          "description": info.get("description"), "defaultBranch": info.get("default_branch") or "main"},

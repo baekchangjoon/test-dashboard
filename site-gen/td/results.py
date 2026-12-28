@@ -1,6 +1,6 @@
 """공통 결과 형식: 원본 결과 파일(JUnit, TRX, JaCoCo, Cobertura)을 결과 JSON 한 건으로 바꾼다.
 
-수집 방식(GitHub Actions, 뒤에 붙일 GitLab CI와 직접 실행)은 원본 파일을 가져오는 일만 하고, 값 계산은 모두 여기서 한다.
+수집 방식(GitHub Actions, GitLab CI, 뒤에 붙일 직접 실행)은 원본 파일을 가져오는 일만 하고, 값 계산은 모두 여기서 한다.
 그래서 어디서 온 값이든 같은 기준으로 비교할 수 있다. 네트워크와 디스크를 쓰지 않는다.
 
 규칙(테스트 건수):
@@ -55,18 +55,25 @@ class ResultError(Exception):
 class FileRule:
     """산출물 묶음 하나에서 어떤 파일을 읽을지. 값은 모두 글롭이다.
 
-    `/`가 없는 글롭은 파일 이름에, 있는 글롭은 묶음 안 전체 경로에 맞춘다. `**/`는 맨 위 디렉터리도 포함한다.
+    bundle은 GitHub에서는 산출물 이름, GitLab에서는 산출물을 올린 작업 이름이다.
+    파일 글롭은 `/`가 없으면 파일 이름에, 있으면 묶음 안 전체 경로에 맞춘다. `**/`는 맨 위 디렉터리도 포함한다.
     """
-    artifact: tuple[str, ...]
+    bundle: tuple[str, ...]
     junit: tuple[str, ...] = ()
     coverage: tuple[str, ...] = ()
     exclude: tuple[str, ...] = ()
 
 
-def standard_rules(kind: str) -> tuple[FileRule, ...]:
-    """설정이 없는 과제의 규칙: `junit-<종류>[-구분]`과 `coverage-<종류>[-구분]`이라는 이름의 묶음."""
-    return (FileRule(artifact=(f"junit-{kind}", f"junit-{kind}-*"), junit=("*.xml", "*.trx")),
-            FileRule(artifact=(f"coverage-{kind}", f"coverage-{kind}-*"), coverage=("*.xml",)))
+def standard_rules(kind: str, host_type: str = "github") -> tuple[FileRule, ...]:
+    """설정이 없는 과제의 규칙.
+
+    GitHub: `junit-<종류>[-구분]`과 `coverage-<종류>[-구분]`이라는 이름의 산출물.
+    GitLab: 이름이 `<종류>-test`로 시작하는 작업(`unit-test`, `unit-test: [17]` 등)이 올린 XML 파일 전부.
+    """
+    if host_type == "gitlab":
+        return (FileRule(bundle=(f"{kind}-test*",), junit=("*.xml",), coverage=("*.xml",)),)
+    return (FileRule(bundle=(f"junit-{kind}", f"junit-{kind}-*"), junit=("*.xml", "*.trx")),
+            FileRule(bundle=(f"coverage-{kind}", f"coverage-{kind}-*"), coverage=("*.xml",)))
 
 
 def matches_any(text: str, patterns: tuple[str, ...]) -> bool:
@@ -242,16 +249,17 @@ def count_coverage(files: list[bytes], label: str = "커버리지") -> dict | No
 
 # --- 결과 JSON ------------------------------------------------------------------------------------
 
-def build(*, project: str, repo: str, kind: str, source: dict, commit: str, branch: str, finished_at: str,
-          run_failed: bool, bundles: list[tuple[list[bytes], list[bytes]]]) -> dict:
+def build(*, project: str, host: str, repo: str, kind: str, source: dict, commit: str, branch: str, finished_at: str,
+          run_failed: bool, bundles: list[tuple[list[bytes], list[bytes]]], counted: dict | None = None) -> dict:
     """결과 JSON 한 건. bundles는 묶음마다의 (테스트 결과 파일들, 커버리지 파일들)이다.
 
     통과율과 커버리지는 늘 같은 실행에서 온다. 테스트 건수가 없으면 커버리지만 있어도 측정으로 보지 않는다.
+    counted는 파일이 없을 때만 쓰는, 서버가 센 건수다(GitLab 테스트 리포트).
     """
-    tests = count_tests([test_files for test_files, _ in bundles])
+    tests = count_tests([test_files for test_files, _ in bundles]) or counted
     coverage = count_coverage([data for _, files in bundles for data in files]) if tests else None
     outcome = MEASURED if tests else (FAILED_WITHOUT_RESULT if run_failed else NO_RESULT)
-    return {"schema": 1, "project": project, "repo": repo, "kind": kind, "source": source, "commit": commit,
+    return {"schema": 1, "project": project, "host": host, "repo": repo, "kind": kind, "source": source, "commit": commit,
             "branch": branch, "finishedAt": finished_at, "outcome": outcome, "tests": tests, "coverage": coverage}
 
 
@@ -265,6 +273,11 @@ def problems_in(document) -> list[str]:
         _validator = Draft202012Validator(json.loads(SCHEMA_PATH.read_text(encoding="utf-8")))
     return [f"{'.'.join(str(part) for part in error.absolute_path) or '<root>'}: {error.message}"
             for error in _validator.iter_errors(document)]
+
+
+def belongs_to(document: dict, project) -> bool:
+    """결과가 지금 설정의 서버와 저장소에서 온 것인가(저장소를 바꾼 과제에 예전 결과를 쓰지 않는다)."""
+    return document["host"] == project.host and document["repo"] == project.repo
 
 
 def load_all(project_dir: Path, kind: str) -> tuple[list[dict], list[str]]:

@@ -257,7 +257,7 @@ def ci_results(project_dir: Path, project: Project, snapshot: dict | None) -> tu
     for kind in results.KINDS:
         documents, dropped = results.load_all(project_dir, kind)
         reasons += dropped
-        documents = [item for item in documents if item["repo"] == project.repo]
+        documents = [item for item in documents if results.belongs_to(item, project)]
         if not documents:
             continue
         latest = documents[-1]
@@ -293,6 +293,7 @@ def build_projects(base: Path, cfg: Config, *, exclude: frozenset[str] = frozens
         if project.repo is not None and (
                 latest_snapshot is None or latest_snapshot.get("visibility") != "public"
                 or latest_snapshot.get("repo") != project.repo
+                or latest_snapshot.get("host", dashboard_config.DEFAULT_HOST) != project.host
                 or newer_snapshot_hides(project_dir, latest_snapshot["date"])):
             # repo가 있는 과제는 최신 유효 스냅숏이 공개이고 그 repo가 설정과 같으며, 그보다 뒤 날짜의 파일 가운데
             # 공개가 아니라고 말하는 것이 없을 때만 그린다(비공개로 바뀐 과제가 옛 공개 스냅숏으로 그려지지 않게).

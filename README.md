@@ -171,7 +171,7 @@ projects:
 
 ### CI 테스트 결과 가져오기
 
-과제의 GitHub Actions가 올린 결과 파일을 받아 과제 페이지 "한눈에" 탭의 "CI 테스트 결과" 카드에 통과 수, Line, Branch, 출처를 보여 준다. 상태 판정에는 쓰지 않는다. 대상 저장소의 CI가 아래 이름으로 묶음을 올리면 설정에 더 적을 것이 없다(`<종류>`는 `unit`, `api`, `e2e`).
+과제의 CI(GitHub Actions, GitLab CI)가 올린 결과 파일을 받아 과제 페이지 "한눈에" 탭의 "CI 테스트 결과" 카드에 통과 수, Line, Branch, 출처를 보여 준다. 상태 판정에는 쓰지 않는다. 대상 저장소의 CI가 아래 이름으로 묶음을 올리면 설정에 더 적을 것이 없다(`<종류>`는 `unit`, `api`, `e2e`).
 
 | 묶음 이름 | 파일 |
 |---|---|
@@ -195,7 +195,22 @@ projects:
 - 종류마다 기본 브랜치에서 가장 최근에 끝난 실행을 성공과 실패에 상관없이 읽는다. 그 실행에 파일이 없으면 지난 성공으로 돌아가지 않고 "결과 없이 실패"나 "결과 파일 없음"으로 적는다.
 - 여러 환경(JDK 버전 등)에서 돈 같은 테스트는 한 번만 세고, 하나라도 실패하면 실패다.
 - 결과는 `projects/<과제>/results/<종류>/<실행 번호>.json`에 남는다. GitHub의 산출물 보관 기간이 지나도 남고, 같은 실행은 다시 받지 않는다.
-- `hosts`의 GitLab 서버와 `collect.order`의 `direct`(직접 실행)는 이름만 정해 두었다. 과제가 쓰면 "아직 지원하지 않는다"는 설정 오류가 난다.
+- `collect.order`의 `direct`(직접 실행)는 이름만 정해 두었다. 과제가 쓰면 "아직 지원하지 않는다"는 설정 오류가 난다.
+
+GitLab에 있는 과제는 서버를 `hosts`에 적고 과제의 `host`로 고른다. GitHub 과제와 같은 표에 나오고, CI 성공 여부도 GitLab 파이프라인으로 판정한다.
+
+```yaml
+schema: 2
+hosts:
+  lab: {type: gitlab, url: https://gitlab.example.com}      # 공개 프로젝트만 읽으므로 토큰 없이도 된다
+projects:
+  - {name: my-service, repo: group/subgroup/my-service, host: lab}
+```
+
+- 작업 이름이 `unit-test`, `api-test`, `e2e-test`로 시작하면 설정에 더 적을 것이 없다. 이름이 다르면 `artifact` 대신 `job`을 적는다: `unit: {job: verify, junit: "target/surefire-reports/*.xml"}`.
+- 작업은 결과 XML을 `artifacts.paths`에도 올리고 `when: always`로 둔다. `reports: junit`에만 올리면 건수만 읽힌다.
+- 공개(Public)가 아닌 프로젝트는 비공개 GitHub 저장소처럼 사이트에 나오지 않는다.
+- 토큰을 쓰려면 서버에 `tokenEnv: TD_GITLAB_TOKEN`처럼 환경 변수 이름만 적는다(`read_api` 범위). 변수가 비어 있으면 그 서버의 과제는 "미확인"이 된다.
 
 설정이 틀리면 인덱스를 만들지 않고 어디가 왜 틀렸는지 낸다. 게시하기 전에 빈 디렉터리에 그려 보면 설정을 확인할 수 있다(수집 스냅숏이 없으므로 과제 표는 비어 있다).
 
