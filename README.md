@@ -139,6 +139,29 @@ pairwise 케이스 수는 `det.html` 요약 띠에는 없다. 비교 화면(`com
 
 `pipeline/run-all.sh`와 전체 수용 테스트(`pytest tests/acceptance`)를 같은 저장소 디렉터리에서 동시에 돌리지 않는다. 둘이 `work/tools`의 도구와 SUT 작업 디렉터리를 함께 써서 bbtg 출력이 깨질 수 있고, 그러면 LLM arm의 입력 해시가 바뀌어 스냅샷 대신 Claude 생성이 다시 일어난다.
 
+## 팩터 조합 페이지
+
+테스트가 어떤 입력을 써 봤고 무엇을 안 써 봤는지 보여 주는 페이지다. "조합 보기" 탭에 노선도, 관문, 꽃잎이 있고, 다음 탭은 늘 "직접 조합"이다. det 화면(`det.html`)은 생성한 케이스를 보여 주고, 이 페이지는 이미 있는 테스트를 거꾸로 읽은 결과를 보여 준다.
+
+```bash
+pipeline/factor-page.sh petclinic                 # work/factor-page/petclinic/index.html
+pipeline/factor-page.sh petclinic --regenerate    # claude가 extract-factors 스킬을 다시 돌린다
+```
+
+| 단계 | 누가 | 하는 일 |
+|---|---|---|
+| 읽기 | claude | [quality-skills](https://github.com/baekchangjoon/quality-skills)의 `extract-factors` 스킬로 `factors.md`(보고서)와 `factors.json`(화면용 데이터)을 쓴다 |
+| 검사 | 스크립트 | 규격, 서로 어긋난 값, 근거 줄이 실제로 있는지, 범위의 테스트를 빠뜨리지 않았는지 본다. 떨어지면 claude에게 문제를 주고 2번까지 고치게 한다 |
+| 저장 | 스크립트 | `factor-page/generated/<sut>/`에 남긴다. SUT 커밋이 같으면 다음부터 claude를 부르지 않는다 |
+| 그리기 | 스크립트 | 개수, 조합, 멈춘 곳을 계산해 HTML 파일 하나를 만든다. 같은 데이터면 같은 페이지다 |
+
+- **읽기 단계는 claude가 이 PC에서 명령을 직접 실행한다.** 스킬이 SUT를 빌드해 띄우고 요청을 보내 보기 때문이다. 믿을 수 있는 SUT에만 쓴다. `--read-only`를 주면 셸을 주지 않고 코드만 읽는다. 이때는 `결함 의심`과 `보강 추천` 판정이 나오지 않는다.
+- **검사가 보지 못하는 것**: 팩터를 제대로 뽑았는지, 판정이 맞는지. 근거 줄은 있는지만 보고 뜻은 보지 않는다. 다시 돌리면 결과가 달라질 수 있다.
+- 범위는 `suts/<sut>/expected-tests.yaml`의 테스트 클래스다. 다르게 하려면 `--tests 'src/test/java/**/*IT.java'`를 준다(여러 번 쓸 수 있다). 다른 SUT는 `suts/<name>/sut.yaml`과 이 둘 가운데 하나가 있으면 된다.
+- 대화형 claude로 직접 돌리려면 `--workspace <폴더>`로 작업 폴더를 만들고, 끝난 뒤 `--data <폴더>/out`을 준다.
+- `--back <주소>`를 주면 왼쪽 위에 "뒤로"가 생긴다. 저장소가 공개이면 테스트 이름과 근거가 그 커밋의 줄을 연다.
+- 이 명령은 게시하지 않는다. 대시보드의 과제 페이지에서 이어지지도 않는다.
+
 ## 대시보드 과제와 화면
 
 ### 사이트 구성
@@ -368,3 +391,4 @@ uv run --project site-gen pytest tests/acceptance -v
 - 구현 계획: `docs/superpowers/plans/2026-11-18-test-dashboard-poc.md`
 - 화면 재설계: 설계 `docs/superpowers/specs/2026-11-22-dashboard-ui-design.md`, 요구사항명세 `docs/superpowers/requirements/2026-11-22-dashboard-ui-requirements.md`, 구현 계획 `docs/superpowers/plans/2026-11-22-dashboard-ui.md`
 - 글자 링크: 목록 `docs/superpowers/specs/2026-12-28-dashboard-links-inventory.md`, 요구사항명세 `docs/superpowers/requirements/2026-12-28-dashboard-links-requirements.md`
+- 팩터 조합 페이지: 요구사항명세 `docs/superpowers/requirements/2026-12-29-factor-page-requirements.md`
