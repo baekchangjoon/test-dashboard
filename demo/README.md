@@ -12,7 +12,7 @@ baekchangjoon 공개 저장소 34개의 테스트 결과를 피라미드 구조�
 |---|---|---|
 | 1 | `#home` | 위는 점 격자 벽(칸마다 가장 최근 결과), 아래는 지금 대시보드. 분류의 빈 곳을 누르면 아래 목록으로 간다 |
 | 2 | `#t-<분류>`, `#t-all` | 트리맵과 그 분류의 과제 목록 |
-| 3 | `#p-<과제>` | 한눈에. `--trend` 추이, `--api` API, `--quality` 코드 품질 |
+| 3 | `#p-<과제>` | 한눈에. `--trend` 추이, `--api` API, `--quality` 코드 품질, `--map` 커버리지맵(`-ripple` 파급 물결, `-rank` 우선순위, `-fill` 직접 채우기, `-d-<도메인>`, `-r<규칙 번호>`) |
 | 4 | `#f-<과제>-<API 번호>` | 조합 보기(노선도, `-gate` 관문, `-petal` 꽃잎)와 `-mix` 직접 조합, 팩터별 테스트 코드 |
 
 기간(전체, 최근 1일, 최근 1주일, 날짜 지정)과 검색은 모든 화면의 오른쪽 위에 있다.
@@ -29,6 +29,7 @@ baekchangjoon 공개 저장소 34개의 테스트 결과를 피라미드 구조�
 - **Sonar**: Overall은 2026-11-21에 모은 값이다. New code는 PR 검사 `SonarQube Code Analysis`에 남은 게이트와 새 이슈 수다. 이슈는 합계로만 남아서 0건일 때만 Bug, Vulnerability, Code smell을 0으로 적고, 아니면 합계만 적는다. 칸의 S는 Overall 게이트, 없으면 가장 최근 PR의 게이트이고, 둘 다 없는데 분석이 돌았으면 "분석만 돎"이다.
 - **격리한 테스트**: 돌리지 않으므로 전체 건수에서 빼고 "격리(실행 안 함)"로 따로 적는다.
 - **API 커버리지**: spring-petclinic은 코드에 적힌 응답 갈래 중 테스트가 결과까지 확인한 비율이다. 다른 과제는 주소를 부르는 테스트 코드가 있는지만 적는다.
+- **커버리지맵**: 업무 규칙(코드에서 요청을 거절하거나 오류를 돌려주는 조건)을 테스트가 다른 규칙과 구분해서 확인했을 때만 지키는 것으로 센다. 도메인 그래프, 파급 물결, 우선순위, 직접 채우기가 같은 상태를 쓰고, 직접 채우기에서 더한 규칙은 저장하지 않는다. 도구(business-rule-coverage)의 2026-12-29 결과가 있는 spring-petclinic(47개)과 backend-samples의 order-service 모듈(69개)만 나오고, 나머지 과제는 결과가 없다고 적는다. petclinic의 지키는 8개 중 5개는 도구의 정적 추정이고, `rejectValue`로 화면 입력을 거절하는 9곳은 도구가 세지 않아 빠져 있다. 규칙이 속한 도메인은 도구의 짐작이고 한글 이름은 손으로 붙였다. 예시 값은 쓰지 않는다.
 - **트리맵 크기**: 빈 줄을 뺀 코드 줄 수. 아주 작은 과제는 누를 수 있게 키웠다.
 
 ## 실제 값과 예시 값
@@ -51,6 +52,7 @@ baekchangjoon 공개 저장소 34개의 테스트 결과를 피라미드 구조�
 bash demo/gen/fetch.sh /tmp/w            # gh로 CI 기록을 모은다(읽기만). 로그는 최근 90일만 남아 있다
 # 공개 저장소 34개를 /tmp/repos/<이름>에 clone한다
 python3 -I demo/gen/build_data.py /tmp/w /tmp/repos . demo/ref   # site/data.js, site/factors.js
+python3 -I demo/gen/cover_map.py /tmp/repos                    # ref/cover-map.json을 확인하고 site/cover-data.js를 만든다
 npm i jsdom && node demo/check/check.mjs # 화면 이동, 기간, 검색, 숫자, 링크 확인
 ```
 
@@ -58,5 +60,5 @@ npm i jsdom && node demo/check/check.mjs # 화면 이동, 기간, 검색, 숫자
 
 ## 확인하지 못한 것
 
-- 실제 브라우저와 iPhone. jsdom과 정지 그림으로만 확인했다.
+- iPhone과 Chrome. `check/check.mjs`의 항목은 WebKitGTK에서 폭 1280과 390으로 돌려 통과했다(2026-12-29).
 - `reports.dev-temp-mail.com`, `sonar.dev-temp-mail.com` 링크. 저장소에 적힌 실행 번호, 게시 접두, `site-gen/td/site/layout.py`의 배치로 만들었고 열어 보지는 못했다.

@@ -1,4 +1,4 @@
-// 과제 상세: 한눈에, 추이, API, 코드 품질. 맨 아래에 API 하나의 팩터 페이지.
+// 과제 상세: 한눈에, 추이, API, 코드 품질, 커버리지맵(cover-map.js). 맨 아래에 API 하나의 팩터 페이지.
 const XT = `<span class="fake">예시</span>`;
 const exv = v => `<span class="ex num">${v}</span>`;
 const SEV = [["BLOCKER", "Blocker"], ["CRITICAL", "Critical"], ["MAJOR", "Major"], ["MINOR", "Minor"], ["INFO", "Info"]], TYP = [["BUG", "Bug"], ["VULNERABILITY", "Vulnerability"], ["CODE_SMELL", "Code smell"]];
@@ -9,14 +9,14 @@ const emptyBox = (ever, last, what) => `<div class="void"><b>${ever ? "이 기�
 const cvName = e => e?.ln || "Line";
 const sonarU = p => p.sonar?.u || `https://sonar.dev-temp-mail.com/dashboard?id=${encodeURIComponent(p.n)}`;
 const Detail = {p: null, tab: "glance",
-  set(p, t) { this.p = p; this.tab = t; }, get title() { return this.p.n; },
+  set(p, t, sub) { this.p = p; this.tab = t; this.sub = sub; }, get title() { return this.p.n; },
   get crumb() { return `<a href="#t-${this.p.tag}">${esc(TAGN[this.p.tag])}</a><span aria-hidden="true">›</span><b>${esc(this.p.n)}</b>`; },
-  keep(a, b) { const f = s => /^#p-(.+?)(?:--\w+)?$/.exec(s || "")?.[1]; return f(a) && f(a) === f(b); },
-  draw() { const p = this.p, S = state(p), T = [["glance", "한눈에", ""], ["trend", "추이", "--trend"], ["api", "API", "--api"], ["quality", "코드 품질", "--quality"]];
+  keep(a, b) { const f = s => /^#p-(.+?)(?:--[\w-]+)?$/.exec(s || "")?.[1]; return f(a) && f(a) === f(b); },
+  draw() { const p = this.p, S = state(p), T = [["glance", "한눈에", ""], ["trend", "추이", "--trend"], ["api", "API", "--api"], ["quality", "코드 품질", "--quality"], ["map", "커버리지맵", "--map"]];
     return `<h1>${esc(p.n)}</h1>${p.d ? `<p class="lead">${esc(p.d)}</p>` : ""}<div class="meta">${S.st === "bad" ? `<span class="st bad">✕ ${esc(S.bad.join(", "))} 실패</span>` : badge(S.st)}<span>${p.loc ? `코드 ${nf(p.loc)}줄` : "코드 파일 없음"}</span>${S.last ? `<span>최근 실행 ${daytime(S.last)}</span>` : ""}<a href="${GH}${p.n}" target="_blank" rel="noopener">GitHub 저장소 ↗</a></div>
-<nav class="tabs" aria-label="과제 상세">${T.map(([k, n, s]) => `<a href="#p-${p.n}${s}"${k === this.tab ? ' aria-current="page"' : ""}>${n}</a>`).join("")}</nav>
-<div class="fillbar"><label class="sw"><input type="checkbox" id="fill"${Sample.on ? " checked" : ""}>빈 칸을 예시 값으로 채워 보기</label>${Sample.on ? `<span>${XT} 빗금 친 값은 모양을 보려고 지어낸 값이에요.</span>` : ""}</div><div id="tab">${this[this.tab]()}</div>`; },
-  after() { const f = $("#fill"); f.onchange = () => { Sample.on = f.checked; Nav.paint(true); $("#fill").focus({preventScroll: true}); }; if (this.tab === "trend") Trend.after(); if (this.tab === "api") ApiTab.after(); },
+<nav class="tabs five" aria-label="과제 상세">${T.map(([k, n, s]) => `<a href="#p-${p.n}${s}"${k === this.tab ? ' aria-current="page"' : ""}>${n}</a>`).join("")}</nav>
+${this.tab === "map" ? "" : `<div class="fillbar"><label class="sw"><input type="checkbox" id="fill"${Sample.on ? " checked" : ""}>빈 칸을 예시 값으로 채워 보기</label>${Sample.on ? `<span>${XT} 빗금 친 값은 모양을 보려고 지어낸 값이에요.</span>` : ""}</div>`}<div id="tab">${this[this.tab]()}</div>`; },
+  after() { const f = $("#fill"); if (f) f.onchange = () => { Sample.on = f.checked; Nav.paint(true); $("#fill").focus({preventScroll: true}); }; if (this.tab === "trend") Trend.after(); if (this.tab === "api") ApiTab.after(); if (this.tab === "map") CoverMap.after(); const n = $(".tabs.five"), c = $("[aria-current]", n); if (c && c.offsetLeft + c.offsetWidth > n.clientWidth) n.scrollLeft = c.offsetLeft; },
 
   /* ---------- 한눈에 ---------- */
   test(k) { const p = this.p, x = pick(p, k), real = x.l.length > 0, S = Sample.on ? Sample.tests(p, k).at(-1) : null;
@@ -48,6 +48,7 @@ ${cnt ? `<p class="src">${daytime(c.t)}${c.name ? ` · ${esc(c.name)}` : ""} · 
   glance() { return `<div class="boxes">${["unit", "api", "e2e"].map(k => this.test(k)).join("")}${this.sonarBox()}${this.hotBox()}${this.tiaBox()}</div>`; },
   trend() { return Trend.draw(this.p); },
   api() { return ApiTab.draw(this.p); },
+  map() { return CoverMap.draw(this.p, this.sub); },
 
   /* ---------- 코드 품질 ---------- */
   quality() { const p = this.p, so = p.sonar && Period.has(p.sonar.t) ? p.sonar : null, X = Sample.on, s = so || (X ? Sample.sonar(p) : null), sn = inP(p.sn).at(-1), nw = sn ? {g: sn.g, ...(sn.iss === 0 ? {bug: 0, vul: 0, sm: 0} : {})} : X ? Sample.sonar(p, "new") : null, mx = so?.mx || (X ? Sample.mx(p) : null), exm = !so?.mx;
