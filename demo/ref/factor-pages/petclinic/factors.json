@@ -1,0 +1,4706 @@
+{
+ "schema": 1,
+ "probe": {
+  "ran": false,
+  "note": "읽기만 함"
+ },
+ "skipped": [],
+ "endpoints": [
+  {
+   "id": "login",
+   "name": "로그인",
+   "title": "POST /api/auth/login",
+   "at": "src/main/java/org/springframework/samples/petclinic/security/AuthController.java:44",
+   "factors": [
+    {
+     "id": "username",
+     "label": "본문 username",
+     "short": "아이디",
+     "values": [
+      {
+       "id": "admin",
+       "label": "admin",
+       "continues": true,
+       "at": "src/main/java/org/springframework/samples/petclinic/security/CustomUserDetailsService.java:24",
+       "outcome": "비밀번호 확인으로 감"
+      },
+      {
+       "id": "user",
+       "label": "user (다른 계정)",
+       "continues": true,
+       "at": "src/main/java/org/springframework/samples/petclinic/security/CustomUserDetailsService.java:28",
+       "missing": {
+        "why": "도우미와 테스트가 모두 admin만 쓴다.",
+        "expect": "200과 토큰. 근거: 서비스 코드에 있는 계정이다."
+       }
+      },
+      {
+       "id": "unknown",
+       "label": "없는 사용자",
+       "continues": false,
+       "at": "src/main/java/org/springframework/samples/petclinic/security/CustomUserDetailsService.java:33",
+       "missing": {
+        "why": "틀린 비밀번호만 시험했다.",
+        "expect": "400. 근거: 모든 예외를 같은 400으로 바꾼다. 틀린 비밀번호와 응답이 같다."
+       }
+      },
+      {
+       "id": "omitted",
+       "label": "없음",
+       "continues": false,
+       "at": "src/main/java/org/springframework/samples/petclinic/security/AuthController.java:47",
+       "missing": {
+        "why": "본문을 늘 다 채운다.",
+        "expect": "400. 근거: 모든 예외를 같은 400으로 바꾼다."
+       }
+      }
+     ]
+    },
+    {
+     "id": "password",
+     "label": "본문 password",
+     "short": "비밀번호",
+     "values": [
+      {
+       "id": "correct",
+       "label": "맞는 비밀번호",
+       "continues": true,
+       "at": "src/main/java/org/springframework/samples/petclinic/security/CustomUserDetailsService.java:25",
+       "outcome": "200과 토큰"
+      },
+      {
+       "id": "wrong",
+       "label": "틀린 비밀번호",
+       "continues": false,
+       "at": "src/main/java/org/springframework/samples/petclinic/security/AuthController.java:60-63",
+       "outcome": "400"
+      },
+      {
+       "id": "omitted",
+       "label": "없음",
+       "continues": false,
+       "at": "src/main/java/org/springframework/samples/petclinic/security/AuthController.java:47",
+       "missing": {
+        "why": "본문을 늘 다 채운다.",
+        "expect": "400. 근거: 모든 예외를 같은 400으로 바꾼다."
+       }
+      }
+     ]
+    }
+   ],
+   "tests": [
+    {
+     "name": "loginWithValidCredentialsReturnsToken",
+     "at": "src/test/java/org/springframework/samples/petclinic/api/AuthApiBlackBoxIT.java:21",
+     "doc": "POST /api/auth/login with valid credentials returns a JWT",
+     "outcome": "200과 토큰",
+     "values": {
+      "username": {
+       "value": "admin",
+       "at": "src/test/java/org/springframework/samples/petclinic/api/AuthApiBlackBoxIT.java:23",
+       "how": "해석"
+      },
+      "password": {
+       "value": "correct",
+       "at": "src/test/java/org/springframework/samples/petclinic/api/AuthApiBlackBoxIT.java:23",
+       "how": "해석"
+      }
+     }
+    },
+    {
+     "name": "loginWithInvalidCredentialsReturns400",
+     "at": "src/test/java/org/springframework/samples/petclinic/api/AuthApiBlackBoxIT.java:36",
+     "doc": "POST /api/auth/login with bad credentials returns 400",
+     "outcome": "400",
+     "values": {
+      "username": {
+       "value": "admin",
+       "at": "src/test/java/org/springframework/samples/petclinic/api/AuthApiBlackBoxIT.java:38",
+       "how": "해석"
+      },
+      "password": {
+       "value": "wrong",
+       "at": "src/test/java/org/springframework/samples/petclinic/api/AuthApiBlackBoxIT.java:38",
+       "how": "정적"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "validate",
+   "name": "토큰 확인",
+   "title": "POST /api/auth/validate",
+   "at": "src/main/java/org/springframework/samples/petclinic/security/AuthController.java:71",
+   "factors": [
+    {
+     "id": "authorization",
+     "label": "Authorization 헤더",
+     "short": "토큰",
+     "values": [
+      {
+       "id": "valid",
+       "label": "유효한 토큰",
+       "continues": true,
+       "at": "src/main/java/org/springframework/samples/petclinic/security/AuthController.java:78",
+       "outcome": "valid: true"
+      },
+      {
+       "id": "garbage",
+       "label": "토큰이 아닌 글자",
+       "continues": false,
+       "at": "src/main/java/org/springframework/samples/petclinic/security/AuthController.java:90-93",
+       "outcome": "200, valid: false"
+      },
+      {
+       "id": "tampered",
+       "label": "서명을 바꾼 토큰",
+       "continues": false,
+       "at": "src/main/java/org/springframework/samples/petclinic/security/JwtUtil.java:43",
+       "missing": {
+        "why": "서명 검사는 GET /api/owners에서만 시험했다.",
+        "expect": "200과 valid: false. 근거: 서명을 확인하다 예외가 나고 같은 응답으로 바뀐다."
+       }
+      },
+      {
+       "id": "expired",
+       "label": "만료된 토큰",
+       "continues": false,
+       "at": "src/main/java/org/springframework/samples/petclinic/security/JwtUtil.java:43",
+       "missing": {
+        "why": "밖에서는 만료된 토큰을 만들 수 없다.",
+        "expect": "200과 valid: false. 근거: 만료도 같은 예외 처리로 간다."
+       }
+      },
+      {
+       "id": "noScheme",
+       "label": "Bearer 없이 토큰만",
+       "continues": false,
+       "at": "src/main/java/org/springframework/samples/petclinic/security/AuthController.java:74",
+       "missing": {
+        "why": "방식 이름을 빼는 시험은 GET /api/owners에만 있다.",
+        "expect": "200과 valid: false. 근거: Bearer로 시작하지 않으면 false를 돌려준다."
+       }
+      },
+      {
+       "id": "none",
+       "label": "없음",
+       "continues": false,
+       "at": "src/main/java/org/springframework/samples/petclinic/security/AuthController.java:72",
+       "missing": {
+        "why": "헤더를 늘 넣는다.",
+        "expect": "400. 근거: 필수 헤더로 선언돼 있다."
+       }
+      }
+     ]
+    }
+   ],
+   "tests": [
+    {
+     "name": "validateValidTokenReturnsValidTrue",
+     "at": "src/test/java/org/springframework/samples/petclinic/api/AuthApiBlackBoxIT.java:48",
+     "doc": "POST /api/auth/validate with a valid token reports the token as valid",
+     "outcome": "200, valid: true",
+     "values": {
+      "authorization": {
+       "value": "valid",
+       "at": "src/test/java/org/springframework/samples/petclinic/api/AuthApiBlackBoxIT.java:49",
+       "how": "해석"
+      }
+     }
+    },
+    {
+     "name": "validateInvalidTokenReturnsValidFalse",
+     "at": "src/test/java/org/springframework/samples/petclinic/api/AuthApiBlackBoxIT.java:60",
+     "doc": "POST /api/auth/validate with a bogus token reports the token as invalid",
+     "outcome": "200, valid: false",
+     "values": {
+      "authorization": {
+       "value": "garbage",
+       "at": "src/test/java/org/springframework/samples/petclinic/api/AuthApiBlackBoxIT.java:61",
+       "how": "정적"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "owner-list",
+   "name": "주인 목록",
+   "title": "GET /api/owners",
+   "at": "src/main/java/org/springframework/samples/petclinic/owner/OwnerRestController.java:39",
+   "factors": [
+    {
+     "id": "auth",
+     "label": "Authorization 헤더",
+     "short": "인증",
+     "values": [
+      {
+       "id": "valid",
+       "label": "유효한 토큰",
+       "continues": true,
+       "at": "src/main/java/org/springframework/samples/petclinic/security/JwtAuthenticationFilter.java:51",
+       "outcome": "통과"
+      },
+      {
+       "id": "none",
+       "label": "없음",
+       "continues": false,
+       "at": "src/main/java/org/springframework/samples/petclinic/security/SecurityConfig.java:48-49",
+       "outcome": "401 또는 403"
+      },
+      {
+       "id": "tampered",
+       "label": "서명을 바꾼 토큰",
+       "continues": false,
+       "at": "src/main/java/org/springframework/samples/petclinic/security/JwtUtil.java:43",
+       "outcome": "401 또는 403"
+      },
+      {
+       "id": "foreignKey",
+       "label": "다른 키로 서명한 토큰",
+       "continues": false,
+       "at": "src/main/java/org/springframework/samples/petclinic/security/JwtUtil.java:43",
+       "outcome": "401 또는 403"
+      },
+      {
+       "id": "garbage",
+       "label": "토큰이 아닌 글자",
+       "continues": false,
+       "at": "src/main/java/org/springframework/samples/petclinic/security/JwtAuthenticationFilter.java:41-44",
+       "outcome": "401 또는 403"
+      },
+      {
+       "id": "malformed",
+       "label": "조각이 모자란 토큰",
+       "continues": false,
+       "at": "src/main/java/org/springframework/samples/petclinic/security/JwtAuthenticationFilter.java:41-44",
+       "outcome": "401 또는 403"
+      },
+      {
+       "id": "noScheme",
+       "label": "Bearer 없이 토큰만",
+       "continues": false,
+       "at": "src/main/java/org/springframework/samples/petclinic/security/JwtAuthenticationFilter.java:38",
+       "outcome": "401 또는 403"
+      },
+      {
+       "id": "expired",
+       "label": "만료된 토큰",
+       "continues": false,
+       "at": "src/main/java/org/springframework/samples/petclinic/security/JwtUtil.java:67",
+       "missing": {
+        "why": "밖에서 만들 수 없어 일부러 뺐다고 테스트 주석에 적혀 있다.",
+        "expect": "401 또는 403. 근거: 필터가 인증을 세우지 않는다.",
+        "verdict": "에러 코드 노출 필요",
+        "request": "GET /api/owners, 헤더에 만료 시각이 지난 토큰",
+        "predicted": "서명 오류, 형식 오류와 응답이 같아 만료 검사가 없어져도 알 수 없다."
+       }
+      },
+      {
+       "id": "unknownUser",
+       "label": "서명은 맞고 사용자가 없는 토큰",
+       "continues": false,
+       "at": "src/main/java/org/springframework/samples/petclinic/security/JwtAuthenticationFilter.java:49",
+       "missing": {
+        "why": "로그인으로는 이런 토큰을 받을 수 없다.",
+        "expect": "401 또는 403. 근거: 관례. 코드로는 사용자 조회의 예외가 필터 밖으로 나간다."
+       }
+      },
+      {
+       "id": "lowercase",
+       "label": "소문자 bearer",
+       "continues": false,
+       "at": "src/main/java/org/springframework/samples/petclinic/security/JwtAuthenticationFilter.java:38",
+       "missing": {
+        "why": "Bearer의 대소문자를 바꾸지 않았다.",
+        "expect": "통과. 근거: 인증 방식 이름은 대소문자를 가리지 않는 표준. 코드로는 거절된다."
+       }
+      }
+     ]
+    },
+    {
+     "id": "lastName",
+     "label": "쿼리 lastName",
+     "short": "성 필터",
+     "values": [
+      {
+       "id": "omitted",
+       "label": "없음",
+       "continues": true,
+       "at": "src/main/java/org/springframework/samples/petclinic/owner/OwnerRestController.java:41",
+       "outcome": "전체 목록"
+      },
+      {
+       "id": "exact",
+       "label": "있는 성 전체",
+       "continues": true,
+       "at": "src/main/java/org/springframework/samples/petclinic/owner/OwnerRestController.java:43",
+       "outcome": "그 성만"
+      },
+      {
+       "id": "prefix",
+       "label": "성의 앞부분",
+       "continues": true,
+       "at": "src/main/java/org/springframework/samples/petclinic/owner/OwnerRestController.java:43",
+       "missing": {
+        "why": "성 전체로만 걸렀다.",
+        "expect": "200과 그 글자로 시작하는 주인. 근거: startsWith로 비교한다."
+       }
+      },
+      {
+       "id": "case",
+       "label": "대소문자가 다른 성",
+       "continues": true,
+       "at": "src/main/java/org/springframework/samples/petclinic/owner/OwnerRestController.java:43",
+       "missing": {
+        "why": "저장된 모양 그대로만 보냈다.",
+        "expect": "200과 같은 결과. 근거: 양쪽을 소문자로 바꿔 비교한다."
+       }
+      },
+      {
+       "id": "nomatch",
+       "label": "맞는 주인이 없는 성",
+       "continues": true,
+       "at": "src/main/java/org/springframework/samples/petclinic/owner/OwnerRestController.java:43",
+       "missing": {
+        "why": "결과가 있는 성만 썼다.",
+        "expect": "200과 빈 목록. 근거: 걸러 낸 목록을 그대로 돌려준다."
+       }
+      },
+      {
+       "id": "empty",
+       "label": "빈 글자",
+       "continues": true,
+       "at": "src/main/java/org/springframework/samples/petclinic/owner/OwnerRestController.java:41",
+       "missing": {
+        "why": "값을 넣거나 아예 뺐다.",
+        "expect": "200과 전체 목록. 근거: 빈 글자는 필터로 보지 않는다."
+       }
+      }
+     ]
+    }
+   ],
+   "tests": [
+    {
+     "name": "listingOwnersRequiresAuthentication",
+     "at": "src/test/java/org/springframework/samples/petclinic/api/OwnerApiBlackBoxIT.java:25",
+     "doc": "GET /api/owners without a token is rejected",
+     "outcome": "401 또는 403",
+     "values": {
+      "auth": {
+       "value": "none",
+       "at": "src/test/java/org/springframework/samples/petclinic/api/OwnerApiBlackBoxIT.java:26",
+       "how": "정적"
+      },
+      "lastName": {
+       "value": "omitted",
+       "at": "src/test/java/org/springframework/samples/petclinic/api/OwnerApiBlackBoxIT.java:26",
+       "how": "정적"
+      }
+     }
+    },
+    {
+     "name": "listAllOwners",
+     "at": "src/test/java/org/springframework/samples/petclinic/api/OwnerApiBlackBoxIT.java:31",
+     "doc": "GET /api/owners returns the seeded owners",
+     "outcome": "200",
+     "values": {
+      "auth": {
+       "value": "valid",
+       "at": "src/test/java/org/springframework/samples/petclinic/api/ApiBlackBoxTestSupport.java:127",
+       "how": "해석"
+      },
+      "lastName": {
+       "value": "omitted",
+       "at": "src/test/java/org/springframework/samples/petclinic/api/OwnerApiBlackBoxIT.java:33",
+       "how": "정적"
+      }
+     }
+    },
+    {
+     "name": "filterOwnersByLastName",
+     "at": "src/test/java/org/springframework/samples/petclinic/api/OwnerApiBlackBoxIT.java:42",
+     "doc": "GET /api/owners?lastName=Davis filters by last name",
+     "outcome": "200",
+     "values": {
+      "auth": {
+       "value": "valid",
+       "at": "src/test/java/org/springframework/samples/petclinic/api/ApiBlackBoxTestSupport.java:127",
+       "how": "해석"
+      },
+      "lastName": {
+       "value": "exact",
+       "at": "src/test/java/org/springframework/samples/petclinic/api/OwnerApiBlackBoxIT.java:43",
+       "how": "정적"
+      }
+     }
+    },
+    {
+     "name": "tamperedSignatureTokenIsRejected",
+     "at": "src/test/java/org/springframework/samples/petclinic/api/TokenRejectionBlackBoxIT.java:48",
+     "doc": "A token with a tampered signature is rejected",
+     "outcome": "401 또는 403",
+     "values": {
+      "auth": {
+       "value": "tampered",
+       "at": "src/test/java/org/springframework/samples/petclinic/api/TokenRejectionBlackBoxIT.java:52-53",
+       "how": "해석"
+      },
+      "lastName": {
+       "value": "omitted",
+       "at": "src/test/java/org/springframework/samples/petclinic/api/TokenRejectionBlackBoxIT.java:43",
+       "how": "해석"
+      }
+     }
+    },
+    {
+     "name": "tokenSignedWithWrongSecretIsRejected",
+     "at": "src/test/java/org/springframework/samples/petclinic/api/TokenRejectionBlackBoxIT.java:60",
+     "doc": "A token signed with the wrong secret is rejected even with a valid 'admin' subject",
+     "outcome": "401 또는 403",
+     "values": {
+      "auth": {
+       "value": "foreignKey",
+       "at": "src/test/java/org/springframework/samples/petclinic/api/TokenRejectionBlackBoxIT.java:66",
+       "how": "해석"
+      },
+      "lastName": {
+       "value": "omitted",
+       "at": "src/test/java/org/springframework/samples/petclinic/api/TokenRejectionBlackBoxIT.java:43",
+       "how": "해석"
+      }
+     }
+    },
+    {
+     "name": "garbageTokenIsRejected",
+     "at": "src/test/java/org/springframework/samples/petclinic/api/TokenRejectionBlackBoxIT.java:74",
+     "doc": "A garbage token is rejected",
+     "outcome": "401 또는 403",
+     "values": {
+      "auth": {
+       "value": "garbage",
+       "at": "src/test/java/org/springframework/samples/petclinic/api/TokenRejectionBlackBoxIT.java:75",
+       "how": "정적"
+      },
+      "lastName": {
+       "value": "omitted",
+       "at": "src/test/java/org/springframework/samples/petclinic/api/TokenRejectionBlackBoxIT.java:43",
+       "how": "해석"
+      }
+     }
+    },
+    {
+     "name": "malformedTokenStructureIsRejected",
+     "at": "src/test/java/org/springframework/samples/petclinic/api/TokenRejectionBlackBoxIT.java:80",
+     "doc": "A structurally malformed token is rejected",
+     "outcome": "401 또는 403",
+     "values": {
+      "auth": {
+       "value": "malformed",
+       "at": "src/test/java/org/springframework/samples/petclinic/api/TokenRejectionBlackBoxIT.java:81",
+       "how": "정적"
+      },
+      "lastName": {
+       "value": "omitted",
+       "at": "src/test/java/org/springframework/samples/petclinic/api/TokenRejectionBlackBoxIT.java:43",
+       "how": "해석"
+      }
+     }
+    },
+    {
+     "name": "tokenWithoutBearerSchemeIsRejected",
+     "at": "src/test/java/org/springframework/samples/petclinic/api/TokenRejectionBlackBoxIT.java:86",
+     "doc": "A token presented without the 'Bearer' scheme is rejected",
+     "outcome": "401 또는 403",
+     "values": {
+      "auth": {
+       "value": "noScheme",
+       "at": "src/test/java/org/springframework/samples/petclinic/api/TokenRejectionBlackBoxIT.java:87",
+       "how": "해석"
+      },
+      "lastName": {
+       "value": "omitted",
+       "at": "src/test/java/org/springframework/samples/petclinic/api/TokenRejectionBlackBoxIT.java:43",
+       "how": "해석"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "owner-get",
+   "name": "주인 조회",
+   "title": "GET /api/owners/{ownerId}",
+   "at": "src/main/java/org/springframework/samples/petclinic/owner/OwnerRestController.java:51",
+   "factors": [
+    {
+     "id": "auth",
+     "label": "Authorization 헤더",
+     "short": "인증",
+     "values": [
+      {
+       "id": "valid",
+       "label": "유효한 토큰",
+       "continues": true,
+       "at": "src/main/java/org/springframework/samples/petclinic/security/JwtAuthenticationFilter.java:51",
+       "outcome": "통과"
+      },
+      {
+       "id": "none",
+       "label": "없음",
+       "continues": false,
+       "at": "src/main/java/org/springframework/samples/petclinic/security/SecurityConfig.java:48-49",
+       "missing": {
+        "why": "같은 필터를 다른 엔드포인트의 테스트가 지킨다.",
+        "expect": "401 또는 403. 근거: SecurityConfig가 /api/**에 인증을 요구한다."
+       }
+      },
+      {
+       "id": "bad",
+       "label": "잘못된 토큰",
+       "continues": false,
+       "at": "src/main/java/org/springframework/samples/petclinic/security/JwtAuthenticationFilter.java:41-44",
+       "missing": {
+        "why": "같은 필터를 다른 엔드포인트의 테스트가 지킨다.",
+        "expect": "401 또는 403. 근거: 필터가 인증을 세우지 않는다."
+       }
+      }
+     ]
+    },
+    {
+     "id": "ownerId",
+     "label": "경로 ownerId",
+     "short": "주인 id",
+     "values": [
+      {
+       "id": "positive",
+       "label": "양의 정수",
+       "continues": true,
+       "at": "src/main/java/org/springframework/samples/petclinic/owner/OwnerRestController.java:51",
+       "outcome": "조회로 감"
+      },
+      {
+       "id": "nonpositive",
+       "label": "0 또는 음수",
+       "continues": false,
+       "at": "src/main/java/org/springframework/samples/petclinic/owner/OwnerRestController.java:52",
+       "missing": {
+        "why": "없는 id는 큰 수로만 시험했다.",
+        "expect": "404. 근거: 검사 없이 조회하고 그런 행이 없다."
+       }
+      },
+      {
+       "id": "text",
+       "label": "글자",
+       "continues": false,
+       "at": "src/main/java/org/springframework/samples/petclinic/owner/OwnerRestController.java:51",
+       "missing": {
+        "why": "프레임워크가 막는 형식이라 시험하지 않았다.",
+        "expect": "400. 근거: 경로 변수가 Integer 타입이다."
+       }
+      }
+     ]
+    },
+    {
+     "id": "exists",
+     "label": "그 id의 주인",
+     "short": "주인 있음",
+     "requires": {
+      "ownerId": [
+       "positive"
+      ]
+     },
+     "values": [
+      {
+       "id": "found",
+       "label": "있음",
+       "continues": true,
+       "at": "src/main/java/org/springframework/samples/petclinic/owner/OwnerRestController.java:52",
+       "outcome": "200"
+      },
+      {
+       "id": "absent",
+       "label": "없음",
+       "continues": false,
+       "at": "src/main/java/org/springframework/samples/petclinic/owner/OwnerRestController.java:53",
+       "outcome": "404"
+      }
+     ]
+    },
+    {
+     "id": "pets",
+     "label": "주인의 반려동물",
+     "short": "반려동물",
+     "requires": {
+      "exists": [
+       "found"
+      ]
+     },
+     "values": [
+      {
+       "id": "some",
+       "label": "있음",
+       "continues": true,
+       "at": "src/main/java/org/springframework/samples/petclinic/owner/Owner.java:67",
+       "outcome": "함께 돌려줌"
+      },
+      {
+       "id": "empty",
+       "label": "없음",
+       "continues": true,
+       "at": "src/main/java/org/springframework/samples/petclinic/owner/Owner.java:67",
+       "missing": {
+        "why": "반려동물이 있는 주인만 조회했다.",
+        "expect": "200과 빈 목록. 근거: 빈 목록으로 초기화돼 있다."
+       }
+      }
+     ]
+    }
+   ],
+   "tests": [
+    {
+     "name": "getOwnerById",
+     "at": "src/test/java/org/springframework/samples/petclinic/api/OwnerApiBlackBoxIT.java:54",
+     "doc": "GET /api/owners/1 returns George Franklin and his pets",
+     "outcome": "200",
+     "values": {
+      "auth": {
+       "value": "valid",
+       "at": "src/test/java/org/springframework/samples/petclinic/api/ApiBlackBoxTestSupport.java:127",
+       "how": "해석"
+      },
+      "ownerId": {
+       "value": "positive",
+       "at": "src/test/java/org/springframework/samples/petclinic/api/OwnerApiBlackBoxIT.java:56",
+       "how": "정적"
+      },
+      "exists": {
+       "value": "found",
+       "at": "src/main/resources/db/h2/data.sql:25",
+       "how": "해석"
+      },
+      "pets": {
+       "value": "some",
+       "at": "src/main/resources/db/h2/data.sql:36",
+       "how": "해석"
+      }
+     }
+    },
+    {
+     "name": "getMissingOwnerReturns404",
+     "at": "src/test/java/org/springframework/samples/petclinic/api/OwnerApiBlackBoxIT.java:67",
+     "doc": "GET /api/owners/{unknown} returns 404",
+     "outcome": "404",
+     "values": {
+      "auth": {
+       "value": "valid",
+       "at": "src/test/java/org/springframework/samples/petclinic/api/ApiBlackBoxTestSupport.java:127",
+       "how": "해석"
+      },
+      "ownerId": {
+       "value": "positive",
+       "at": "src/test/java/org/springframework/samples/petclinic/api/OwnerApiBlackBoxIT.java:68",
+       "how": "정적"
+      },
+      "exists": {
+       "value": "absent",
+       "at": "src/test/java/org/springframework/samples/petclinic/api/OwnerApiBlackBoxIT.java:68",
+       "how": "해석"
+      }
+     }
+    },
+    {
+     "name": "concurrentPetCreatesForSameOwnerAreAllPersisted",
+     "at": "src/test/java/org/springframework/samples/petclinic/api/ConcurrencyBlackBoxIT.java:80",
+     "doc": "Concurrent POST /api/pets for the same owner persists every pet (no lost updates)",
+     "outcome": "200, 반려동물 수가 늘어남",
+     "values": {
+      "auth": {
+       "value": "valid",
+       "at": "src/test/java/org/springframework/samples/petclinic/api/ApiBlackBoxTestSupport.java:127",
+       "how": "해석"
+      },
+      "ownerId": {
+       "value": "positive",
+       "at": "src/test/java/org/springframework/samples/petclinic/api/ConcurrencyBlackBoxIT.java:81",
+       "how": "해석"
+      },
+      "exists": {
+       "value": "found",
+       "at": "src/main/resources/db/h2/data.sql:30",
+       "how": "해석"
+      },
+      "pets": {
+       "value": "some",
+       "at": "src/main/resources/db/h2/data.sql:42",
+       "how": "해석"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "owner-create",
+   "name": "주인 생성",
+   "title": "POST /api/owners",
+   "at": "src/main/java/org/springframework/samples/petclinic/owner/OwnerRestController.java:58",
+   "factors": [
+    {
+     "id": "auth",
+     "label": "Authorization 헤더",
+     "short": "인증",
+     "values": [
+      {
+       "id": "valid",
+       "label": "유효한 토큰",
+       "continues": true,
+       "at": "src/main/java/org/springframework/samples/petclinic/security/JwtAuthenticationFilter.java:51",
+       "outcome": "통과"
+      },
+      {
+       "id": "none",
+       "label": "없음",
+       "continues": false,
+       "at": "src/main/java/org/springframework/samples/petclinic/security/SecurityConfig.java:48-49",
+       "missing": {
+        "why": "같은 필터를 다른 엔드포인트의 테스트가 지킨다.",
+        "expect": "401 또는 403. 근거: SecurityConfig가 /api/**에 인증을 요구한다."
+       }
+      },
+      {
+       "id": "bad",
+       "label": "잘못된 토큰",
+       "continues": false,
+       "at": "src/main/java/org/springframework/samples/petclinic/security/JwtAuthenticationFilter.java:41-44",
+       "missing": {
+        "why": "같은 필터를 다른 엔드포인트의 테스트가 지킨다.",
+        "expect": "401 또는 403. 근거: 필터가 인증을 세우지 않는다."
+       }
+      }
+     ]
+    },
+    {
+     "id": "bodyId",
+     "label": "본문 id",
+     "short": "본문 id",
+     "values": [
+      {
+       "id": "omitted",
+       "label": "없음",
+       "continues": true,
+       "at": "src/main/java/org/springframework/samples/petclinic/owner/OwnerRestController.java:59",
+       "outcome": "새 id로 저장"
+      },
+      {
+       "id": "existing",
+       "label": "이미 있는 id",
+       "continues": true,
+       "at": "src/main/java/org/springframework/samples/petclinic/owner/OwnerRestController.java:59",
+       "missing": {
+        "why": "모든 테스트가 id 없이 만든다.",
+        "expect": "새 id로 만들거나 4xx. 있던 주인은 그대로. 근거: 관례.",
+        "verdict": "확인 못 함",
+        "request": "POST /api/owners, 정상 본문에 이미 있는 주인의 id를 더함. 이어서 그 주인을 GET으로 확인",
+        "predicted": "본문을 엔티티로 받아 그대로 저장하므로 있던 주인이 바뀌고 201이 온다."
+       }
+      },
+      {
+       "id": "unknown",
+       "label": "없는 id",
+       "continues": false,
+       "at": "src/main/java/org/springframework/samples/petclinic/owner/OwnerRestController.java:59",
+       "missing": {
+        "why": "모든 테스트가 id 없이 만든다.",
+        "expect": "새 id로 만들거나 4xx. 근거: 관례. 코드로는 없는 행을 고치려다 오류가 날 수 있다."
+       }
+      }
+     ]
+    },
+    {
+     "id": "firstName",
+     "label": "본문 firstName",
+     "short": "이름",
+     "values": [
+      {
+       "id": "ok",
+       "label": "채워짐",
+       "continues": true,
+       "at": "src/main/java/org/springframework/samples/petclinic/model/Person.java:32",
+       "outcome": "저장"
+      },
+      {
+       "id": "blank",
+       "label": "없음 또는 빈 글자",
+       "continues": false,
+       "at": "src/main/java/org/springframework/samples/petclinic/model/Person.java:32",
+       "missing": {
+        "why": "본문을 늘 다 채운다.",
+        "expect": "400. 근거: 엔티티에 @NotBlank가 있다. 컨트롤러에 @Valid가 없어 저장할 때 걸린다."
+       }
+      },
+      {
+       "id": "long",
+       "label": "31자 (한도 초과)",
+       "continues": false,
+       "at": "src/main/resources/db/h2/schema.sql:39",
+       "missing": {
+        "why": "짧은 값만 썼다.",
+        "expect": "400. 근거: 관례. 코드에 길이 검사가 없고 컬럼 길이를 넘는다."
+       }
+      }
+     ]
+    },
+    {
+     "id": "lastName",
+     "label": "본문 lastName",
+     "short": "성",
+     "values": [
+      {
+       "id": "ok",
+       "label": "채워짐",
+       "continues": true,
+       "at": "src/main/java/org/springframework/samples/petclinic/model/Person.java:36",
+       "outcome": "저장"
+      },
+      {
+       "id": "blank",
+       "label": "없음 또는 빈 글자",
+       "continues": false,
+       "at": "src/main/java/org/springframework/samples/petclinic/model/Person.java:36",
+       "missing": {
+        "why": "본문을 늘 다 채운다.",
+        "expect": "400. 근거: 엔티티에 @NotBlank가 있다. 컨트롤러에 @Valid가 없어 저장할 때 걸린다."
+       }
+      },
+      {
+       "id": "long",
+       "label": "31자 (한도 초과)",
+       "continues": false,
+       "at": "src/main/resources/db/h2/schema.sql:40",
+       "missing": {
+        "why": "짧은 값만 썼다.",
+        "expect": "400. 근거: 관례. 코드에 길이 검사가 없고 컬럼 길이를 넘는다."
+       }
+      }
+     ]
+    },
+    {
+     "id": "address",
+     "label": "본문 address",
+     "short": "주소",
+     "values": [
+      {
+       "id": "ok",
+       "label": "채워짐",
+       "continues": true,
+       "at": "src/main/java/org/springframework/samples/petclinic/owner/Owner.java:53",
+       "outcome": "저장"
+      },
+      {
+       "id": "blank",
+       "label": "없음 또는 빈 글자",
+       "continues": false,
+       "at": "src/main/java/org/springframework/samples/petclinic/owner/Owner.java:53",
+       "missing": {
+        "why": "본문을 늘 다 채운다.",
+        "expect": "400. 근거: 엔티티에 @NotBlank가 있다. 컨트롤러에 @Valid가 없어 저장할 때 걸린다."
+       }
+      },
+      {
+       "id": "long",
+       "label": "256자 (한도 초과)",
+       "continues": false,
+       "at": "src/main/resources/db/h2/schema.sql:41",
+       "missing": {
+        "why": "짧은 값만 썼다.",
+        "expect": "400. 근거: 관례. 코드에 길이 검사가 없고 컬럼 길이를 넘는다."
+       }
+      }
+     ]
+    },
+    {
+     "id": "city",
+     "label": "본문 city",
+     "short": "도시",
+     "values": [
+      {
+       "id": "ok",
+       "label": "채워짐",
+       "continues": true,
+       "at": "src/main/java/org/springframework/samples/petclinic/owner/Owner.java:57",
+       "outcome": "저장"
+      },
+      {
+       "id": "blank",
+       "label": "없음 또는 빈 글자",
+       "continues": false,
+       "at": "src/main/java/org/springframework/samples/petclinic/owner/Owner.java:57",
+       "missing": {
+        "why": "본문을 늘 다 채운다.",
+        "expect": "400. 근거: 엔티티에 @NotBlank가 있다. 컨트롤러에 @Valid가 없어 저장할 때 걸린다."
+       }
+      },
+      {
+       "id": "long",
+       "label": "81자 (한도 초과)",
+       "continues": false,
+       "at": "src/main/resources/db/h2/schema.sql:42",
+       "missing": {
+        "why": "짧은 값만 썼다.",
+        "expect": "400. 근거: 관례. 코드에 길이 검사가 없고 컬럼 길이를 넘는다."
+       }
+      }
+     ]
+    },
+    {
+     "id": "telephone",
+     "label": "본문 telephone",
+     "short": "전화번호",
+     "values": [
+      {
+       "id": "ok",
+       "label": "숫자 10자리",
+       "continues": true,
+       "at": "src/main/java/org/springframework/samples/petclinic/owner/Owner.java:61",
+       "outcome": "저장"
+      },
+      {
+       "id": "badFormat",
+       "label": "숫자 10자리가 아님",
+       "continues": false,
+       "at": "src/main/java/org/springframework/samples/petclinic/owner/Owner.java:61",
+       "missing": {
+        "why": "모든 테스트가 숫자 10자리만 쓴다.",
+        "expect": "400. 근거: 엔티티에 형식 규칙이 있고 화면용 컨트롤러는 @Valid로 거절한다.",
+        "verdict": "확인 못 함",
+        "request": "POST /api/owners, telephone만 \"123-456-7890\"으로 바꾼 정상 본문",
+        "predicted": "@Valid가 없어 저장할 때 검증 예외가 나고 500이 된다."
+       }
+      },
+      {
+       "id": "blank",
+       "label": "없음 또는 빈 글자",
+       "continues": false,
+       "at": "src/main/java/org/springframework/samples/petclinic/owner/Owner.java:62",
+       "missing": {
+        "why": "본문을 늘 다 채운다.",
+        "expect": "400. 근거: 엔티티에 @NotBlank가 있다. @Valid가 없어 저장할 때 걸린다."
+       }
+      }
+     ]
+    },
+    {
+     "id": "parallel",
+     "label": "보내는 방식",
+     "short": "동시 요청",
+     "values": [
+      {
+       "id": "single",
+       "label": "한 번씩",
+       "continues": true,
+       "at": "src/main/java/org/springframework/samples/petclinic/owner/OwnerRestController.java:59",
+       "outcome": "201"
+      },
+      {
+       "id": "many",
+       "label": "동시에 여러 번",
+       "continues": true,
+       "at": "src/main/java/org/springframework/samples/petclinic/owner/OwnerRestController.java:59",
+       "outcome": "서로 다른 id"
+      }
+     ]
+    }
+   ],
+   "tests": [
+    {
+     "name": "createOwner",
+     "at": "src/test/java/org/springframework/samples/petclinic/api/OwnerApiBlackBoxIT.java:73",
+     "doc": "POST /api/owners creates a new owner",
+     "outcome": "201",
+     "values": {
+      "auth": {
+       "value": "valid",
+       "at": "src/test/java/org/springframework/samples/petclinic/api/ApiBlackBoxTestSupport.java:127",
+       "how": "해석"
+      },
+      "bodyId": {
+       "value": "omitted",
+       "at": "src/test/java/org/springframework/samples/petclinic/api/OwnerApiBlackBoxIT.java:74-75",
+       "how": "정적"
+      },
+      "firstName": {
+       "value": "ok",
+       "at": "src/test/java/org/springframework/samples/petclinic/api/OwnerApiBlackBoxIT.java:74-75",
+       "how": "정적"
+      },
+      "lastName": {
+       "value": "ok",
+       "at": "src/test/java/org/springframework/samples/petclinic/api/OwnerApiBlackBoxIT.java:74-75",
+       "how": "정적"
+      },
+      "address": {
+       "value": "ok",
+       "at": "src/test/java/org/springframework/samples/petclinic/api/OwnerApiBlackBoxIT.java:74-75",
+       "how": "정적"
+      },
+      "city": {
+       "value": "ok",
+       "at": "src/test/java/org/springframework/samples/petclinic/api/OwnerApiBlackBoxIT.java:74-75",
+       "how": "정적"
+      },
+      "telephone": {
+       "value": "ok",
+       "at": "src/test/java/org/springframework/samples/petclinic/api/OwnerApiBlackBoxIT.java:74-75",
+       "how": "정적"
+      },
+      "parallel": {
+       "value": "single",
+       "at": "src/test/java/org/springframework/samples/petclinic/api/OwnerApiBlackBoxIT.java:77",
+       "how": "정적"
+      }
+     }
+    },
+    {
+     "name": "concurrentOwnerCreatesAllSucceedWithDistinctIds",
+     "at": "src/test/java/org/springframework/samples/petclinic/api/ConcurrencyBlackBoxIT.java:59",
+     "doc": "Concurrent POST /api/owners all succeed with distinct ids",
+     "outcome": "201, 서로 다른 id",
+     "values": {
+      "auth": {
+       "value": "valid",
+       "at": "src/test/java/org/springframework/samples/petclinic/api/ApiBlackBoxTestSupport.java:127",
+       "how": "해석"
+      },
+      "bodyId": {
+       "value": "omitted",
+       "at": "src/test/java/org/springframework/samples/petclinic/api/ConcurrencyBlackBoxIT.java:64-65",
+       "how": "정적"
+      },
+      "firstName": {
+       "value": "ok",
+       "at": "src/test/java/org/springframework/samples/petclinic/api/ConcurrencyBlackBoxIT.java:64-65",
+       "how": "정적"
+      },
+      "lastName": {
+       "value": "ok",
+       "at": "src/test/java/org/springframework/samples/petclinic/api/ConcurrencyBlackBoxIT.java:64-65",
+       "how": "정적"
+      },
+      "address": {
+       "value": "ok",
+       "at": "src/test/java/org/springframework/samples/petclinic/api/ConcurrencyBlackBoxIT.java:64-65",
+       "how": "정적"
+      },
+      "city": {
+       "value": "ok",
+       "at": "src/test/java/org/springframework/samples/petclinic/api/ConcurrencyBlackBoxIT.java:64-65",
+       "how": "정적"
+      },
+      "telephone": {
+       "value": "ok",
+       "at": "src/test/java/org/springframework/samples/petclinic/api/ConcurrencyBlackBoxIT.java:64-65",
+       "how": "정적"
+      },
+      "parallel": {
+       "value": "many",
+       "at": "src/test/java/org/springframework/samples/petclinic/api/ConcurrencyBlackBoxIT.java:60",
+       "how": "해석"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "owner-update",
+   "name": "주인 수정",
+   "title": "PUT /api/owners/{ownerId}",
+   "at": "src/main/java/org/springframework/samples/petclinic/owner/OwnerRestController.java:65",
+   "factors": [
+    {
+     "id": "auth",
+     "label": "Authorization 헤더",
+     "short": "인증",
+     "values": [
+      {
+       "id": "valid",
+       "label": "유효한 토큰",
+       "continues": true,
+       "at": "src/main/java/org/springframework/samples/petclinic/security/JwtAuthenticationFilter.java:51",
+       "outcome": "통과"
+      },
+      {
+       "id": "none",
+       "label": "없음",
+       "continues": false,
+       "at": "src/main/java/org/springframework/samples/petclinic/security/SecurityConfig.java:48-49",
+       "missing": {
+        "why": "같은 필터를 다른 엔드포인트의 테스트가 지킨다.",
+        "expect": "401 또는 403. 근거: SecurityConfig가 /api/**에 인증을 요구한다."
+       }
+      },
+      {
+       "id": "bad",
+       "label": "잘못된 토큰",
+       "continues": false,
+       "at": "src/main/java/org/springframework/samples/petclinic/security/JwtAuthenticationFilter.java:41-44",
+       "missing": {
+        "why": "같은 필터를 다른 엔드포인트의 테스트가 지킨다.",
+        "expect": "401 또는 403. 근거: 필터가 인증을 세우지 않는다."
+       }
+      }
+     ]
+    },
+    {
+     "id": "ownerId",
+     "label": "경로 ownerId",
+     "short": "주인 id",
+     "values": [
+      {
+       "id": "positive",
+       "label": "양의 정수",
+       "continues": true,
+       "at": "src/main/java/org/springframework/samples/petclinic/owner/OwnerRestController.java:65",
+       "outcome": "조회로 감"
+      },
+      {
+       "id": "nonpositive",
+       "label": "0 또는 음수",
+       "continues": false,
+       "at": "src/main/java/org/springframework/samples/petclinic/owner/OwnerRestController.java:67",
+       "missing": {
+        "why": "없는 id는 큰 수로만 시험했다.",
+        "expect": "404. 근거: 검사 없이 조회하고 그런 행이 없다."
+       }
+      },
+      {
+       "id": "text",
+       "label": "글자",
+       "continues": false,
+       "at": "src/main/java/org/springframework/samples/petclinic/owner/OwnerRestController.java:65",
+       "missing": {
+        "why": "프레임워크가 막는 형식이라 시험하지 않았다.",
+        "expect": "400. 근거: 경로 변수가 Integer 타입이다."
+       }
+      }
+     ]
+    },
+    {
+     "id": "exists",
+     "label": "그 id의 주인",
+     "short": "주인 있음",
+     "requires": {
+      "ownerId": [
+       "positive"
+      ]
+     },
+     "values": [
+      {
+       "id": "found",
+       "label": "있음",
+       "continues": true,
+       "at": "src/main/java/org/springframework/samples/petclinic/owner/OwnerRestController.java:67",
+       "outcome": "수정으로 감"
+      },
+      {
+       "id": "absent",
+       "label": "없음",
+       "continues": false,
+       "at": "src/main/java/org/springframework/samples/petclinic/owner/OwnerRestController.java:67",
+       "outcome": "404"
+      }
+     ]
+    },
+    {
+     "id": "bodyId",
+     "label": "본문 id",
+     "short": "본문 id",
+     "values": [
+      {
+       "id": "omitted",
+       "label": "없음",
+       "continues": true,
+       "at": "src/main/java/org/springframework/samples/petclinic/owner/OwnerRestController.java:70",
+       "outcome": "경로의 id로 저장"
+      },
+      {
+       "id": "other",
+       "label": "경로와 다른 id",
+       "continues": true,
+       "at": "src/main/java/org/springframework/samples/petclinic/owner/OwnerRestController.java:70",
+       "missing": {
+        "why": "본문에 id를 넣지 않았다.",
+        "expect": "200이고 경로의 주인만 바뀐다. 근거: 본문의 id를 경로의 id로 덮어쓴다."
+       }
+      }
+     ]
+    },
+    {
+     "id": "firstName",
+     "label": "본문 firstName",
+     "short": "이름",
+     "values": [
+      {
+       "id": "ok",
+       "label": "채워짐",
+       "continues": true,
+       "at": "src/main/java/org/springframework/samples/petclinic/model/Person.java:32",
+       "outcome": "저장"
+      },
+      {
+       "id": "blank",
+       "label": "없음 또는 빈 글자",
+       "continues": false,
+       "at": "src/main/java/org/springframework/samples/petclinic/model/Person.java:32",
+       "missing": {
+        "why": "본문을 늘 다 채운다.",
+        "expect": "400. 근거: 엔티티에 @NotBlank가 있다. 컨트롤러에 @Valid가 없어 저장할 때 걸린다."
+       }
+      },
+      {
+       "id": "long",
+       "label": "31자 (한도 초과)",
+       "continues": false,
+       "at": "src/main/resources/db/h2/schema.sql:39",
+       "missing": {
+        "why": "짧은 값만 썼다.",
+        "expect": "400. 근거: 관례. 코드에 길이 검사가 없고 컬럼 길이를 넘는다."
+       }
+      }
+     ]
+    },
+    {
+     "id": "lastName",
+     "label": "본문 lastName",
+     "short": "성",
+     "values": [
+      {
+       "id": "ok",
+       "label": "채워짐",
+       "continues": true,
+       "at": "src/main/java/org/springframework/samples/petclinic/model/Person.java:36",
+       "outcome": "저장"
+      },
+      {
+       "id": "blank",
+       "label": "없음 또는 빈 글자",
+       "continues": false,
+       "at": "src/main/java/org/springframework/samples/petclinic/model/Person.java:36",
+       "missing": {
+        "why": "본문을 늘 다 채운다.",
+        "expect": "400. 근거: 엔티티에 @NotBlank가 있다. 컨트롤러에 @Valid가 없어 저장할 때 걸린다."
+       }
+      },
+      {
+       "id": "long",
+       "label": "31자 (한도 초과)",
+       "continues": false,
+       "at": "src/main/resources/db/h2/schema.sql:40",
+       "missing": {
+        "why": "짧은 값만 썼다.",
+        "expect": "400. 근거: 관례. 코드에 길이 검사가 없고 컬럼 길이를 넘는다."
+       }
+      }
+     ]
+    },
+    {
+     "id": "address",
+     "label": "본문 address",
+     "short": "주소",
+     "values": [
+      {
+       "id": "ok",
+       "label": "채워짐",
+       "continues": true,
+       "at": "src/main/java/org/springframework/samples/petclinic/owner/Owner.java:53",
+       "outcome": "저장"
+      },
+      {
+       "id": "blank",
+       "label": "없음 또는 빈 글자",
+       "continues": false,
+       "at": "src/main/java/org/springframework/samples/petclinic/owner/Owner.java:53",
+       "missing": {
+        "why": "본문을 늘 다 채운다.",
+        "expect": "400. 근거: 엔티티에 @NotBlank가 있다. 컨트롤러에 @Valid가 없어 저장할 때 걸린다."
+       }
+      },
+      {
+       "id": "long",
+       "label": "256자 (한도 초과)",
+       "continues": false,
+       "at": "src/main/resources/db/h2/schema.sql:41",
+       "missing": {
+        "why": "짧은 값만 썼다.",
+        "expect": "400. 근거: 관례. 코드에 길이 검사가 없고 컬럼 길이를 넘는다."
+       }
+      }
+     ]
+    },
+    {
+     "id": "city",
+     "label": "본문 city",
+     "short": "도시",
+     "values": [
+      {
+       "id": "ok",
+       "label": "채워짐",
+       "continues": true,
+       "at": "src/main/java/org/springframework/samples/petclinic/owner/Owner.java:57",
+       "outcome": "저장"
+      },
+      {
+       "id": "blank",
+       "label": "없음 또는 빈 글자",
+       "continues": false,
+       "at": "src/main/java/org/springframework/samples/petclinic/owner/Owner.java:57",
+       "missing": {
+        "why": "본문을 늘 다 채운다.",
+        "expect": "400. 근거: 엔티티에 @NotBlank가 있다. 컨트롤러에 @Valid가 없어 저장할 때 걸린다."
+       }
+      },
+      {
+       "id": "long",
+       "label": "81자 (한도 초과)",
+       "continues": false,
+       "at": "src/main/resources/db/h2/schema.sql:42",
+       "missing": {
+        "why": "짧은 값만 썼다.",
+        "expect": "400. 근거: 관례. 코드에 길이 검사가 없고 컬럼 길이를 넘는다."
+       }
+      }
+     ]
+    },
+    {
+     "id": "telephone",
+     "label": "본문 telephone",
+     "short": "전화번호",
+     "values": [
+      {
+       "id": "ok",
+       "label": "숫자 10자리",
+       "continues": true,
+       "at": "src/main/java/org/springframework/samples/petclinic/owner/Owner.java:61",
+       "outcome": "저장"
+      },
+      {
+       "id": "badFormat",
+       "label": "숫자 10자리가 아님",
+       "continues": false,
+       "at": "src/main/java/org/springframework/samples/petclinic/owner/Owner.java:61",
+       "missing": {
+        "why": "모든 테스트가 숫자 10자리만 쓴다.",
+        "expect": "400. 근거: 엔티티의 형식 규칙. @Valid가 없어 저장할 때 걸린다."
+       }
+      },
+      {
+       "id": "blank",
+       "label": "없음 또는 빈 글자",
+       "continues": false,
+       "at": "src/main/java/org/springframework/samples/petclinic/owner/Owner.java:62",
+       "missing": {
+        "why": "본문을 늘 다 채운다.",
+        "expect": "400. 근거: 엔티티에 @NotBlank가 있다. @Valid가 없어 저장할 때 걸린다."
+       }
+      }
+     ]
+    },
+    {
+     "id": "pets",
+     "label": "고칠 주인의 반려동물",
+     "short": "반려동물",
+     "requires": {
+      "exists": [
+       "found"
+      ]
+     },
+     "values": [
+      {
+       "id": "empty",
+       "label": "없음",
+       "continues": true,
+       "at": "src/main/java/org/springframework/samples/petclinic/owner/OwnerRestController.java:71",
+       "outcome": "200"
+      },
+      {
+       "id": "some",
+       "label": "있음",
+       "continues": true,
+       "at": "src/main/java/org/springframework/samples/petclinic/owner/OwnerRestController.java:71",
+       "missing": {
+        "why": "반려동물이 없는 새 주인만 수정했다.",
+        "expect": "200. 주인 정보만 바뀌고 반려동물은 그대로. 근거: 관례.",
+        "verdict": "확인 못 함",
+        "request": "PUT /api/owners/{반려동물이 있는 주인}, 정상 본문. 이어서 GET으로 pets 확인",
+        "predicted": "본문에 없는 목록이 빈 목록으로 저장돼 반려동물의 owner_id가 비워진다."
+       }
+      }
+     ]
+    }
+   ],
+   "tests": [
+    {
+     "name": "updateOwner",
+     "at": "src/test/java/org/springframework/samples/petclinic/api/OwnerApiBlackBoxIT.java:90",
+     "doc": "PUT /api/owners/{id} updates an existing owner",
+     "outcome": "200",
+     "values": {
+      "auth": {
+       "value": "valid",
+       "at": "src/test/java/org/springframework/samples/petclinic/api/ApiBlackBoxTestSupport.java:127",
+       "how": "해석"
+      },
+      "ownerId": {
+       "value": "positive",
+       "at": "src/test/java/org/springframework/samples/petclinic/api/OwnerApiBlackBoxIT.java:105",
+       "how": "해석"
+      },
+      "exists": {
+       "value": "found",
+       "at": "src/test/java/org/springframework/samples/petclinic/api/OwnerApiBlackBoxIT.java:99",
+       "how": "해석"
+      },
+      "bodyId": {
+       "value": "omitted",
+       "at": "src/test/java/org/springframework/samples/petclinic/api/OwnerApiBlackBoxIT.java:102-103",
+       "how": "정적"
+      },
+      "firstName": {
+       "value": "ok",
+       "at": "src/test/java/org/springframework/samples/petclinic/api/OwnerApiBlackBoxIT.java:102-103",
+       "how": "정적"
+      },
+      "lastName": {
+       "value": "ok",
+       "at": "src/test/java/org/springframework/samples/petclinic/api/OwnerApiBlackBoxIT.java:102-103",
+       "how": "정적"
+      },
+      "address": {
+       "value": "ok",
+       "at": "src/test/java/org/springframework/samples/petclinic/api/OwnerApiBlackBoxIT.java:102-103",
+       "how": "정적"
+      },
+      "city": {
+       "value": "ok",
+       "at": "src/test/java/org/springframework/samples/petclinic/api/OwnerApiBlackBoxIT.java:102-103",
+       "how": "정적"
+      },
+      "telephone": {
+       "value": "ok",
+       "at": "src/test/java/org/springframework/samples/petclinic/api/OwnerApiBlackBoxIT.java:102-103",
+       "how": "정적"
+      },
+      "pets": {
+       "value": "empty",
+       "at": "src/test/java/org/springframework/samples/petclinic/api/OwnerApiBlackBoxIT.java:92-93",
+       "how": "해석"
+      }
+     }
+    },
+    {
+     "name": "updateMissingOwnerReturns404",
+     "at": "src/test/java/org/springframework/samples/petclinic/api/OwnerApiBlackBoxIT.java:115",
+     "doc": "PUT /api/owners/{unknown} returns 404",
+     "outcome": "404",
+     "values": {
+      "auth": {
+       "value": "valid",
+       "at": "src/test/java/org/springframework/samples/petclinic/api/ApiBlackBoxTestSupport.java:127",
+       "how": "해석"
+      },
+      "ownerId": {
+       "value": "positive",
+       "at": "src/test/java/org/springframework/samples/petclinic/api/OwnerApiBlackBoxIT.java:120",
+       "how": "정적"
+      },
+      "exists": {
+       "value": "absent",
+       "at": "src/test/java/org/springframework/samples/petclinic/api/OwnerApiBlackBoxIT.java:120",
+       "how": "해석"
+      },
+      "bodyId": {
+       "value": "omitted",
+       "at": "src/test/java/org/springframework/samples/petclinic/api/OwnerApiBlackBoxIT.java:117-118",
+       "how": "정적"
+      },
+      "firstName": {
+       "value": "ok",
+       "at": "src/test/java/org/springframework/samples/petclinic/api/OwnerApiBlackBoxIT.java:117-118",
+       "how": "정적"
+      },
+      "lastName": {
+       "value": "ok",
+       "at": "src/test/java/org/springframework/samples/petclinic/api/OwnerApiBlackBoxIT.java:117-118",
+       "how": "정적"
+      },
+      "address": {
+       "value": "ok",
+       "at": "src/test/java/org/springframework/samples/petclinic/api/OwnerApiBlackBoxIT.java:117-118",
+       "how": "정적"
+      },
+      "city": {
+       "value": "ok",
+       "at": "src/test/java/org/springframework/samples/petclinic/api/OwnerApiBlackBoxIT.java:117-118",
+       "how": "정적"
+      },
+      "telephone": {
+       "value": "ok",
+       "at": "src/test/java/org/springframework/samples/petclinic/api/OwnerApiBlackBoxIT.java:117-118",
+       "how": "정적"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "pet-types",
+   "name": "동물 종류",
+   "title": "GET /api/pets/types",
+   "at": "src/main/java/org/springframework/samples/petclinic/owner/PetRestController.java:41",
+   "factors": [
+    {
+     "id": "auth",
+     "label": "Authorization 헤더",
+     "short": "인증",
+     "values": [
+      {
+       "id": "valid",
+       "label": "유효한 토큰",
+       "continues": true,
+       "at": "src/main/java/org/springframework/samples/petclinic/security/JwtAuthenticationFilter.java:51",
+       "outcome": "통과"
+      },
+      {
+       "id": "none",
+       "label": "없음",
+       "continues": false,
+       "at": "src/main/java/org/springframework/samples/petclinic/security/SecurityConfig.java:48-49",
+       "missing": {
+        "why": "같은 필터를 다른 엔드포인트의 테스트가 지킨다.",
+        "expect": "401 또는 403. 근거: SecurityConfig가 /api/**에 인증을 요구한다."
+       }
+      },
+      {
+       "id": "bad",
+       "label": "잘못된 토큰",
+       "continues": false,
+       "at": "src/main/java/org/springframework/samples/petclinic/security/JwtAuthenticationFilter.java:41-44",
+       "missing": {
+        "why": "같은 필터를 다른 엔드포인트의 테스트가 지킨다.",
+        "expect": "401 또는 403. 근거: 필터가 인증을 세우지 않는다."
+       }
+      }
+     ]
+    }
+   ],
+   "tests": [
+    {
+     "name": "getPetTypes",
+     "at": "src/test/java/org/springframework/samples/petclinic/api/PetApiBlackBoxIT.java:28",
+     "doc": "GET /api/pets/types returns the seeded pet types",
+     "outcome": "200",
+     "values": {
+      "auth": {
+       "value": "valid",
+       "at": "src/test/java/org/springframework/samples/petclinic/api/ApiBlackBoxTestSupport.java:127",
+       "how": "해석"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "pet-get",
+   "name": "반려동물 조회",
+   "title": "GET /api/pets/{petId}",
+   "at": "src/main/java/org/springframework/samples/petclinic/owner/PetRestController.java:47",
+   "factors": [
+    {
+     "id": "auth",
+     "label": "Authorization 헤더",
+     "short": "인증",
+     "values": [
+      {
+       "id": "valid",
+       "label": "유효한 토큰",
+       "continues": true,
+       "at": "src/main/java/org/springframework/samples/petclinic/security/JwtAuthenticationFilter.java:51",
+       "outcome": "통과"
+      },
+      {
+       "id": "none",
+       "label": "없음",
+       "continues": false,
+       "at": "src/main/java/org/springframework/samples/petclinic/security/SecurityConfig.java:48-49",
+       "outcome": "401 또는 403"
+      },
+      {
+       "id": "bad",
+       "label": "잘못된 토큰",
+       "continues": false,
+       "at": "src/main/java/org/springframework/samples/petclinic/security/JwtAuthenticationFilter.java:41-44",
+       "missing": {
+        "why": "같은 필터를 다른 엔드포인트의 테스트가 지킨다.",
+        "expect": "401 또는 403. 근거: 필터가 인증을 세우지 않는다."
+       }
+      }
+     ]
+    },
+    {
+     "id": "petId",
+     "label": "경로 petId",
+     "short": "동물 id",
+     "values": [
+      {
+       "id": "positive",
+       "label": "양의 정수",
+       "continues": true,
+       "at": "src/main/java/org/springframework/samples/petclinic/owner/PetRestController.java:47",
+       "outcome": "조회로 감"
+      },
+      {
+       "id": "nonpositive",
+       "label": "0 또는 음수",
+       "continues": false,
+       "at": "src/main/java/org/springframework/samples/petclinic/owner/PetRestController.java:50",
+       "missing": {
+        "why": "없는 id는 큰 수로만 시험했다.",
+        "expect": "404. 근거: 검사 없이 조회하고 그런 행이 없다."
+       }
+      },
+      {
+       "id": "text",
+       "label": "글자",
+       "continues": false,
+       "at": "src/main/java/org/springframework/samples/petclinic/owner/PetRestController.java:47",
+       "missing": {
+        "why": "프레임워크가 막는 형식이라 시험하지 않았다.",
+        "expect": "400. 근거: 경로 변수가 Integer 타입이다."
+       }
+      }
+     ]
+    },
+    {
+     "id": "exists",
+     "label": "그 id의 반려동물",
+     "short": "동물 있음",
+     "requires": {
+      "petId": [
+       "positive"
+      ]
+     },
+     "values": [
+      {
+       "id": "found",
+       "label": "있음",
+       "continues": true,
+       "at": "src/main/java/org/springframework/samples/petclinic/owner/PetRestController.java:50",
+       "outcome": "200"
+      },
+      {
+       "id": "absent",
+       "label": "없음",
+       "continues": false,
+       "at": "src/main/java/org/springframework/samples/petclinic/owner/PetRestController.java:55",
+       "outcome": "404"
+      },
+      {
+       "id": "orphan",
+       "label": "있지만 주인이 없음",
+       "continues": false,
+       "at": "src/main/java/org/springframework/samples/petclinic/owner/PetRestController.java:49",
+       "missing": {
+        "why": "미리 넣은 반려동물은 모두 주인이 있다.",
+        "expect": "200 또는 404. 규칙이 코드에 없다. 코드로는 주인을 거쳐 찾으므로 404다."
+       }
+      }
+     ]
+    }
+   ],
+   "tests": [
+    {
+     "name": "readingPetsRequiresAuthentication",
+     "at": "src/test/java/org/springframework/samples/petclinic/api/PetApiBlackBoxIT.java:22",
+     "doc": "GET /api/pets/1 without a token is rejected",
+     "outcome": "401 또는 403",
+     "values": {
+      "auth": {
+       "value": "none",
+       "at": "src/test/java/org/springframework/samples/petclinic/api/PetApiBlackBoxIT.java:23",
+       "how": "정적"
+      },
+      "petId": {
+       "value": "positive",
+       "at": "src/test/java/org/springframework/samples/petclinic/api/PetApiBlackBoxIT.java:23",
+       "how": "정적"
+      },
+      "exists": {
+       "value": "found",
+       "at": "src/main/resources/db/h2/data.sql:36",
+       "how": "해석"
+      }
+     }
+    },
+    {
+     "name": "getPetById",
+     "at": "src/test/java/org/springframework/samples/petclinic/api/PetApiBlackBoxIT.java:39",
+     "doc": "GET /api/pets/1 returns Leo the cat",
+     "outcome": "200",
+     "values": {
+      "auth": {
+       "value": "valid",
+       "at": "src/test/java/org/springframework/samples/petclinic/api/ApiBlackBoxTestSupport.java:127",
+       "how": "해석"
+      },
+      "petId": {
+       "value": "positive",
+       "at": "src/test/java/org/springframework/samples/petclinic/api/PetApiBlackBoxIT.java:41",
+       "how": "정적"
+      },
+      "exists": {
+       "value": "found",
+       "at": "src/main/resources/db/h2/data.sql:36",
+       "how": "해석"
+      }
+     }
+    },
+    {
+     "name": "getMissingPetReturns404",
+     "at": "src/test/java/org/springframework/samples/petclinic/api/PetApiBlackBoxIT.java:51",
+     "doc": "GET /api/pets/{unknown} returns 404",
+     "outcome": "404",
+     "values": {
+      "auth": {
+       "value": "valid",
+       "at": "src/test/java/org/springframework/samples/petclinic/api/ApiBlackBoxTestSupport.java:127",
+       "how": "해석"
+      },
+      "petId": {
+       "value": "positive",
+       "at": "src/test/java/org/springframework/samples/petclinic/api/PetApiBlackBoxIT.java:52",
+       "how": "정적"
+      },
+      "exists": {
+       "value": "absent",
+       "at": "src/test/java/org/springframework/samples/petclinic/api/PetApiBlackBoxIT.java:52",
+       "how": "해석"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "pet-create",
+   "name": "반려동물 생성",
+   "title": "POST /api/pets",
+   "at": "src/main/java/org/springframework/samples/petclinic/owner/PetRestController.java:60",
+   "factors": [
+    {
+     "id": "auth",
+     "label": "Authorization 헤더",
+     "short": "인증",
+     "values": [
+      {
+       "id": "valid",
+       "label": "유효한 토큰",
+       "continues": true,
+       "at": "src/main/java/org/springframework/samples/petclinic/security/JwtAuthenticationFilter.java:51",
+       "outcome": "통과"
+      },
+      {
+       "id": "none",
+       "label": "없음",
+       "continues": false,
+       "at": "src/main/java/org/springframework/samples/petclinic/security/SecurityConfig.java:48-49",
+       "missing": {
+        "why": "같은 필터를 다른 엔드포인트의 테스트가 지킨다.",
+        "expect": "401 또는 403. 근거: SecurityConfig가 /api/**에 인증을 요구한다."
+       }
+      },
+      {
+       "id": "bad",
+       "label": "잘못된 토큰",
+       "continues": false,
+       "at": "src/main/java/org/springframework/samples/petclinic/security/JwtAuthenticationFilter.java:41-44",
+       "missing": {
+        "why": "같은 필터를 다른 엔드포인트의 테스트가 지킨다.",
+        "expect": "401 또는 403. 근거: 필터가 인증을 세우지 않는다."
+       }
+      }
+     ]
+    },
+    {
+     "id": "ownerId",
+     "label": "쿼리 ownerId",
+     "short": "주인 id",
+     "values": [
+      {
+       "id": "positive",
+       "label": "정수",
+       "continues": true,
+       "at": "src/main/java/org/springframework/samples/petclinic/owner/PetRestController.java:60",
+       "outcome": "주인 조회로 감"
+      },
+      {
+       "id": "omitted",
+       "label": "없음",
+       "continues": false,
+       "at": "src/main/java/org/springframework/samples/petclinic/owner/PetRestController.java:61",
+       "missing": {
+        "why": "모든 테스트가 ownerId를 넣는다.",
+        "expect": "400. 근거: 필수 값이 빠진 요청은 4xx로 거절하는 관례.",
+        "verdict": "확인 못 함",
+        "request": "POST /api/pets, 쿼리 없이 정상 본문",
+        "predicted": "없으면 null이 그대로 조회에 들어가 500이 된다."
+       }
+      },
+      {
+       "id": "text",
+       "label": "글자",
+       "continues": false,
+       "at": "src/main/java/org/springframework/samples/petclinic/owner/PetRestController.java:60",
+       "missing": {
+        "why": "프레임워크가 막는 형식이라 시험하지 않았다.",
+        "expect": "400. 근거: Integer 타입이다."
+       }
+      }
+     ]
+    },
+    {
+     "id": "ownerExists",
+     "label": "그 id의 주인",
+     "short": "주인 있음",
+     "requires": {
+      "ownerId": [
+       "positive"
+      ]
+     },
+     "values": [
+      {
+       "id": "found",
+       "label": "있음",
+       "continues": true,
+       "at": "src/main/java/org/springframework/samples/petclinic/owner/PetRestController.java:61",
+       "outcome": "저장으로 감"
+      },
+      {
+       "id": "absent",
+       "label": "없음",
+       "continues": false,
+       "at": "src/main/java/org/springframework/samples/petclinic/owner/PetRestController.java:62",
+       "missing": {
+        "why": "있는 주인에게만 만들었다.",
+        "expect": "404. 근거: 주인이 없으면 404를 돌려준다."
+       }
+      }
+     ]
+    },
+    {
+     "id": "petId",
+     "label": "본문 id",
+     "short": "본문 id",
+     "values": [
+      {
+       "id": "omitted",
+       "label": "없음",
+       "continues": true,
+       "at": "src/main/java/org/springframework/samples/petclinic/owner/Owner.java:98-99",
+       "outcome": "새로 저장"
+      },
+      {
+       "id": "given",
+       "label": "있음",
+       "continues": true,
+       "at": "src/main/java/org/springframework/samples/petclinic/owner/Owner.java:98-99",
+       "missing": {
+        "why": "모든 테스트가 id 없이 만든다.",
+        "expect": "저장하거나 4xx. 근거: 201은 만들어졌다는 뜻이다.",
+        "verdict": "확인 못 함",
+        "request": "POST /api/pets?ownerId=1, 정상 본문에 id를 더함. 이어서 GET /api/owners/1로 확인",
+        "predicted": "새것일 때만 목록에 더하므로 아무것도 저장하지 않고 201이 온다."
+       }
+      }
+     ]
+    },
+    {
+     "id": "petName",
+     "label": "본문 name",
+     "short": "이름",
+     "values": [
+      {
+       "id": "ok",
+       "label": "채워짐",
+       "continues": true,
+       "at": "src/main/java/org/springframework/samples/petclinic/model/NamedEntity.java:35",
+       "outcome": "저장"
+      },
+      {
+       "id": "blank",
+       "label": "없음 또는 빈 글자",
+       "continues": false,
+       "at": "src/main/java/org/springframework/samples/petclinic/model/NamedEntity.java:35",
+       "missing": {
+        "why": "본문을 늘 다 채운다.",
+        "expect": "400. 근거: 엔티티에 @NotBlank가 있다. @Valid가 없어 저장할 때 걸린다."
+       }
+      },
+      {
+       "id": "long",
+       "label": "31자 (한도 초과)",
+       "continues": false,
+       "at": "src/main/resources/db/h2/schema.sql:49",
+       "missing": {
+        "why": "짧은 이름만 썼다.",
+        "expect": "400. 근거: 관례. 코드에 길이 검사가 없고 컬럼 길이를 넘는다."
+       }
+      }
+     ]
+    },
+    {
+     "id": "sameName",
+     "label": "같은 이름의 반려동물",
+     "short": "같은 이름",
+     "values": [
+      {
+       "id": "none",
+       "label": "없음",
+       "continues": true,
+       "at": "src/main/java/org/springframework/samples/petclinic/owner/Owner.java:98-99",
+       "outcome": "저장"
+      },
+      {
+       "id": "exists",
+       "label": "이미 있음",
+       "continues": true,
+       "at": "src/main/java/org/springframework/samples/petclinic/owner/Owner.java:98-99",
+       "outcome": "201, 따로 저장"
+      }
+     ]
+    },
+    {
+     "id": "birthDate",
+     "label": "본문 birthDate",
+     "short": "생일",
+     "values": [
+      {
+       "id": "past",
+       "label": "지난 날짜",
+       "continues": true,
+       "at": "src/main/java/org/springframework/samples/petclinic/owner/Pet.java:50",
+       "outcome": "저장"
+      },
+      {
+       "id": "future",
+       "label": "앞날",
+       "continues": true,
+       "at": "src/main/java/org/springframework/samples/petclinic/owner/Pet.java:50",
+       "missing": {
+        "why": "지난 날짜만 썼다.",
+        "expect": "4xx. 근거: 화면용 PetController가 앞날의 생일을 거절한다.",
+        "verdict": "확인 못 함",
+        "request": "POST /api/pets?ownerId=1, birthDate만 내일로 바꾼 정상 본문",
+        "predicted": "API에는 그 검사가 없어 그대로 저장되고 201이 온다."
+       }
+      },
+      {
+       "id": "omitted",
+       "label": "없음",
+       "continues": true,
+       "at": "src/main/java/org/springframework/samples/petclinic/owner/Pet.java:50",
+       "missing": {
+        "why": "날짜를 늘 채운다.",
+        "expect": "4xx. 근거: 화면용 PetValidator는 필수로 본다. 코드로는 비어 있는 채로 저장된다."
+       }
+      },
+      {
+       "id": "badFormat",
+       "label": "날짜가 아닌 글자",
+       "continues": false,
+       "at": "src/main/java/org/springframework/samples/petclinic/owner/Pet.java:50",
+       "missing": {
+        "why": "프레임워크가 막는 형식이라 시험하지 않았다.",
+        "expect": "400. 근거: 날짜 타입이다."
+       }
+      }
+     ]
+    },
+    {
+     "id": "typeId",
+     "label": "본문 type.id",
+     "short": "종류",
+     "values": [
+      {
+       "id": "known",
+       "label": "있는 종류",
+       "continues": true,
+       "at": "src/main/java/org/springframework/samples/petclinic/owner/Pet.java:54",
+       "outcome": "저장"
+      },
+      {
+       "id": "omitted",
+       "label": "type이 없음",
+       "continues": false,
+       "at": "src/main/resources/db/h2/schema.sql:51",
+       "missing": {
+        "why": "종류를 늘 채운다.",
+        "expect": "400. 근거: 화면용 PetValidator는 종류를 필수로 본다.",
+        "verdict": "확인 못 함",
+        "request": "POST /api/pets?ownerId=1, type을 뺀 정상 본문",
+        "predicted": "코드에 검사가 없고 컬럼이 NULL을 받지 않아 500이 된다."
+       }
+      },
+      {
+       "id": "unknown",
+       "label": "없는 종류 id",
+       "continues": false,
+       "at": "src/main/resources/db/h2/schema.sql:55",
+       "missing": {
+        "why": "있는 종류만 썼다.",
+        "expect": "400. 근거: 관례. 코드에 검사가 없어 저장할 때 걸린다."
+       }
+      },
+      {
+       "id": "noId",
+       "label": "id 없이 이름만",
+       "continues": false,
+       "at": "src/main/java/org/springframework/samples/petclinic/owner/Pet.java:54",
+       "missing": {
+        "why": "id와 이름을 늘 함께 넣는다.",
+        "expect": "400. 근거: 관례. 저장되지 않은 종류를 가리키게 된다."
+       }
+      }
+     ]
+    },
+    {
+     "id": "typeName",
+     "label": "type.name과 id",
+     "short": "종류 이름",
+     "requires": {
+      "typeId": [
+       "known"
+      ]
+     },
+     "values": [
+      {
+       "id": "same",
+       "label": "id와 맞는 이름",
+       "continues": true,
+       "at": "src/main/java/org/springframework/samples/petclinic/owner/Pet.java:54",
+       "outcome": "그대로 돌려줌"
+      },
+      {
+       "id": "different",
+       "label": "id와 다른 이름",
+       "continues": true,
+       "at": "src/main/java/org/springframework/samples/petclinic/owner/PetRestController.java:70",
+       "missing": {
+        "why": "맞는 이름만 썼다.",
+        "expect": "4xx이거나 저장된 이름을 돌려준다. 코드로는 요청의 이름을 그대로 돌려줘 저장된 것과 다르다."
+       }
+      }
+     ]
+    },
+    {
+     "id": "parallel",
+     "label": "보내는 방식",
+     "short": "동시 요청",
+     "values": [
+      {
+       "id": "single",
+       "label": "한 번씩",
+       "continues": true,
+       "at": "src/main/java/org/springframework/samples/petclinic/owner/PetRestController.java:68",
+       "outcome": "201"
+      },
+      {
+       "id": "many",
+       "label": "같은 주인에게 동시에 여러 번",
+       "continues": true,
+       "at": "src/main/java/org/springframework/samples/petclinic/owner/PetRestController.java:68",
+       "outcome": "모두 저장되는지 확인"
+      }
+     ]
+    }
+   ],
+   "tests": [
+    {
+     "name": "createPet",
+     "at": "src/test/java/org/springframework/samples/petclinic/api/PetApiBlackBoxIT.java:57",
+     "doc": "POST /api/pets?ownerId=1 creates a pet for an owner and echoes it back",
+     "outcome": "201",
+     "values": {
+      "auth": {
+       "value": "valid",
+       "at": "src/test/java/org/springframework/samples/petclinic/api/ApiBlackBoxTestSupport.java:127",
+       "how": "해석"
+      },
+      "ownerId": {
+       "value": "positive",
+       "at": "src/test/java/org/springframework/samples/petclinic/api/PetApiBlackBoxIT.java:63",
+       "how": "정적"
+      },
+      "ownerExists": {
+       "value": "found",
+       "at": "src/main/resources/db/h2/data.sql:25",
+       "how": "해석"
+      },
+      "petId": {
+       "value": "omitted",
+       "at": "src/test/java/org/springframework/samples/petclinic/api/PetApiBlackBoxIT.java:58-59",
+       "how": "정적"
+      },
+      "petName": {
+       "value": "ok",
+       "at": "src/test/java/org/springframework/samples/petclinic/api/PetApiBlackBoxIT.java:58-59",
+       "how": "정적"
+      },
+      "birthDate": {
+       "value": "past",
+       "at": "src/test/java/org/springframework/samples/petclinic/api/PetApiBlackBoxIT.java:58-59",
+       "how": "정적"
+      },
+      "typeId": {
+       "value": "known",
+       "at": "src/test/java/org/springframework/samples/petclinic/api/PetApiBlackBoxIT.java:58-59",
+       "how": "정적"
+      },
+      "typeName": {
+       "value": "same",
+       "at": "src/test/java/org/springframework/samples/petclinic/api/PetApiBlackBoxIT.java:58-59",
+       "how": "정적"
+      },
+      "sameName": {
+       "value": "none",
+       "at": "src/test/java/org/springframework/samples/petclinic/api/PetApiBlackBoxIT.java:58",
+       "how": "추정"
+      },
+      "parallel": {
+       "value": "single",
+       "at": "src/test/java/org/springframework/samples/petclinic/api/PetApiBlackBoxIT.java:66",
+       "how": "정적"
+      }
+     }
+    },
+    {
+     "name": "concurrentPetCreatesForSameOwnerAreAllPersisted",
+     "at": "src/test/java/org/springframework/samples/petclinic/api/ConcurrencyBlackBoxIT.java:80",
+     "doc": "Concurrent POST /api/pets for the same owner persists every pet (no lost updates)",
+     "outcome": "201, 모두 저장",
+     "values": {
+      "auth": {
+       "value": "valid",
+       "at": "src/test/java/org/springframework/samples/petclinic/api/ApiBlackBoxTestSupport.java:127",
+       "how": "해석"
+      },
+      "ownerId": {
+       "value": "positive",
+       "at": "src/test/java/org/springframework/samples/petclinic/api/ConcurrencyBlackBoxIT.java:81",
+       "how": "해석"
+      },
+      "ownerExists": {
+       "value": "found",
+       "at": "src/main/resources/db/h2/data.sql:30",
+       "how": "해석"
+      },
+      "petId": {
+       "value": "omitted",
+       "at": "src/test/java/org/springframework/samples/petclinic/api/ConcurrencyBlackBoxIT.java:88",
+       "how": "정적"
+      },
+      "petName": {
+       "value": "ok",
+       "at": "src/test/java/org/springframework/samples/petclinic/api/ConcurrencyBlackBoxIT.java:88",
+       "how": "정적"
+      },
+      "birthDate": {
+       "value": "past",
+       "at": "src/test/java/org/springframework/samples/petclinic/api/ConcurrencyBlackBoxIT.java:88",
+       "how": "정적"
+      },
+      "typeId": {
+       "value": "known",
+       "at": "src/test/java/org/springframework/samples/petclinic/api/ConcurrencyBlackBoxIT.java:88",
+       "how": "정적"
+      },
+      "typeName": {
+       "value": "same",
+       "at": "src/test/java/org/springframework/samples/petclinic/api/ConcurrencyBlackBoxIT.java:88",
+       "how": "정적"
+      },
+      "sameName": {
+       "value": "exists",
+       "at": "src/test/java/org/springframework/samples/petclinic/api/ConcurrencyBlackBoxIT.java:88",
+       "how": "해석"
+      },
+      "parallel": {
+       "value": "many",
+       "at": "src/test/java/org/springframework/samples/petclinic/api/ConcurrencyBlackBoxIT.java:82",
+       "how": "해석"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "vet-list",
+   "name": "수의사 목록",
+   "title": "GET /api/vets",
+   "at": "src/main/java/org/springframework/samples/petclinic/vet/VetRestController.java:34",
+   "factors": [
+    {
+     "id": "auth",
+     "label": "Authorization 헤더",
+     "short": "인증",
+     "values": [
+      {
+       "id": "valid",
+       "label": "유효한 토큰",
+       "continues": true,
+       "at": "src/main/java/org/springframework/samples/petclinic/security/JwtAuthenticationFilter.java:51",
+       "outcome": "통과"
+      },
+      {
+       "id": "none",
+       "label": "없음",
+       "continues": false,
+       "at": "src/main/java/org/springframework/samples/petclinic/security/SecurityConfig.java:48-49",
+       "outcome": "401 또는 403"
+      },
+      {
+       "id": "bad",
+       "label": "잘못된 토큰",
+       "continues": false,
+       "at": "src/main/java/org/springframework/samples/petclinic/security/JwtAuthenticationFilter.java:41-44",
+       "missing": {
+        "why": "같은 필터를 다른 엔드포인트의 테스트가 지킨다.",
+        "expect": "401 또는 403. 근거: 필터가 인증을 세우지 않는다."
+       }
+      }
+     ]
+    },
+    {
+     "id": "specialty",
+     "label": "쿼리 specialty",
+     "short": "전문 필터",
+     "values": [
+      {
+       "id": "omitted",
+       "label": "없음",
+       "continues": true,
+       "at": "src/main/java/org/springframework/samples/petclinic/vet/VetRestController.java:37",
+       "outcome": "전체 목록"
+      },
+      {
+       "id": "exact",
+       "label": "있는 전문 분야 전체",
+       "continues": true,
+       "at": "src/main/java/org/springframework/samples/petclinic/vet/VetRestController.java:41",
+       "outcome": "그 분야만"
+      },
+      {
+       "id": "part",
+       "label": "분야 이름의 일부",
+       "continues": true,
+       "at": "src/main/java/org/springframework/samples/petclinic/vet/VetRestController.java:41",
+       "missing": {
+        "why": "이름 전체로만 걸렀다.",
+        "expect": "200과 그 글자가 든 분야의 수의사. 근거: contains로 비교한다."
+       }
+      },
+      {
+       "id": "case",
+       "label": "대소문자가 다른 이름",
+       "continues": true,
+       "at": "src/main/java/org/springframework/samples/petclinic/vet/VetRestController.java:41",
+       "missing": {
+        "why": "저장된 모양 그대로만 보냈다.",
+        "expect": "200과 같은 결과. 근거: 양쪽을 소문자로 바꿔 비교한다."
+       }
+      },
+      {
+       "id": "nomatch",
+       "label": "없는 분야",
+       "continues": true,
+       "at": "src/main/java/org/springframework/samples/petclinic/vet/VetRestController.java:41",
+       "missing": {
+        "why": "결과가 있는 분야만 썼다.",
+        "expect": "200과 빈 목록. 근거: 걸러 낸 목록을 그대로 돌려준다."
+       }
+      },
+      {
+       "id": "empty",
+       "label": "빈 글자",
+       "continues": true,
+       "at": "src/main/java/org/springframework/samples/petclinic/vet/VetRestController.java:37",
+       "missing": {
+        "why": "값을 넣거나 아예 뺐다.",
+        "expect": "200과 전체 목록. 근거: 빈 글자는 필터로 보지 않는다."
+       }
+      }
+     ]
+    }
+   ],
+   "tests": [
+    {
+     "name": "listingVetsRequiresAuthentication",
+     "at": "src/test/java/org/springframework/samples/petclinic/api/VetApiBlackBoxIT.java:20",
+     "doc": "GET /api/vets without a token is rejected",
+     "outcome": "401 또는 403",
+     "values": {
+      "auth": {
+       "value": "none",
+       "at": "src/test/java/org/springframework/samples/petclinic/api/VetApiBlackBoxIT.java:21",
+       "how": "정적"
+      },
+      "specialty": {
+       "value": "omitted",
+       "at": "src/test/java/org/springframework/samples/petclinic/api/VetApiBlackBoxIT.java:21",
+       "how": "정적"
+      }
+     }
+    },
+    {
+     "name": "listAllVets",
+     "at": "src/test/java/org/springframework/samples/petclinic/api/VetApiBlackBoxIT.java:26",
+     "doc": "GET /api/vets returns the seeded veterinarians",
+     "outcome": "200",
+     "values": {
+      "auth": {
+       "value": "valid",
+       "at": "src/test/java/org/springframework/samples/petclinic/api/ApiBlackBoxTestSupport.java:127",
+       "how": "해석"
+      },
+      "specialty": {
+       "value": "omitted",
+       "at": "src/test/java/org/springframework/samples/petclinic/api/VetApiBlackBoxIT.java:28",
+       "how": "정적"
+      }
+     }
+    },
+    {
+     "name": "filterVetsBySpecialty",
+     "at": "src/test/java/org/springframework/samples/petclinic/api/VetApiBlackBoxIT.java:37",
+     "doc": "GET /api/vets?specialty=surgery filters by specialty",
+     "outcome": "200",
+     "values": {
+      "auth": {
+       "value": "valid",
+       "at": "src/test/java/org/springframework/samples/petclinic/api/ApiBlackBoxTestSupport.java:127",
+       "how": "해석"
+      },
+      "specialty": {
+       "value": "exact",
+       "at": "src/test/java/org/springframework/samples/petclinic/api/VetApiBlackBoxIT.java:38",
+       "how": "정적"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "vet-get",
+   "name": "수의사 조회",
+   "title": "GET /api/vets/{vetId}",
+   "at": "src/main/java/org/springframework/samples/petclinic/vet/VetRestController.java:49",
+   "factors": [
+    {
+     "id": "auth",
+     "label": "Authorization 헤더",
+     "short": "인증",
+     "values": [
+      {
+       "id": "valid",
+       "label": "유효한 토큰",
+       "continues": true,
+       "at": "src/main/java/org/springframework/samples/petclinic/security/JwtAuthenticationFilter.java:51",
+       "outcome": "통과"
+      },
+      {
+       "id": "none",
+       "label": "없음",
+       "continues": false,
+       "at": "src/main/java/org/springframework/samples/petclinic/security/SecurityConfig.java:48-49",
+       "missing": {
+        "why": "같은 필터를 다른 엔드포인트의 테스트가 지킨다.",
+        "expect": "401 또는 403. 근거: SecurityConfig가 /api/**에 인증을 요구한다."
+       }
+      },
+      {
+       "id": "bad",
+       "label": "잘못된 토큰",
+       "continues": false,
+       "at": "src/main/java/org/springframework/samples/petclinic/security/JwtAuthenticationFilter.java:41-44",
+       "missing": {
+        "why": "같은 필터를 다른 엔드포인트의 테스트가 지킨다.",
+        "expect": "401 또는 403. 근거: 필터가 인증을 세우지 않는다."
+       }
+      }
+     ]
+    },
+    {
+     "id": "vetId",
+     "label": "경로 vetId",
+     "short": "수의사 id",
+     "values": [
+      {
+       "id": "positive",
+       "label": "양의 정수",
+       "continues": true,
+       "at": "src/main/java/org/springframework/samples/petclinic/vet/VetRestController.java:49",
+       "outcome": "조회로 감"
+      },
+      {
+       "id": "nonpositive",
+       "label": "0 또는 음수",
+       "continues": true,
+       "at": "src/main/java/org/springframework/samples/petclinic/vet/VetRestController.java:50",
+       "missing": {
+        "why": "없는 id는 큰 수로만 시험했다.",
+        "expect": "200과 빈 본문. 근거: 검사 없이 찾고 없으면 null을 돌려준다."
+       }
+      },
+      {
+       "id": "text",
+       "label": "글자",
+       "continues": false,
+       "at": "src/main/java/org/springframework/samples/petclinic/vet/VetRestController.java:49",
+       "missing": {
+        "why": "프레임워크가 막는 형식이라 시험하지 않았다.",
+        "expect": "400. 근거: 경로 변수가 Integer 타입이다."
+       }
+      }
+     ]
+    },
+    {
+     "id": "exists",
+     "label": "그 id의 수의사",
+     "short": "수의사 있음",
+     "requires": {
+      "vetId": [
+       "positive"
+      ]
+     },
+     "values": [
+      {
+       "id": "found",
+       "label": "있음",
+       "continues": true,
+       "at": "src/main/java/org/springframework/samples/petclinic/vet/VetRestController.java:50",
+       "outcome": "200"
+      },
+      {
+       "id": "absent",
+       "label": "없음",
+       "continues": true,
+       "at": "src/main/java/org/springframework/samples/petclinic/vet/VetRestController.java:50",
+       "outcome": "200, 빈 본문"
+      }
+     ]
+    },
+    {
+     "id": "specialties",
+     "label": "수의사의 전문 분야",
+     "short": "전문 분야",
+     "requires": {
+      "exists": [
+       "found"
+      ]
+     },
+     "values": [
+      {
+       "id": "some",
+       "label": "있음",
+       "continues": true,
+       "at": "src/main/resources/db/h2/data.sql:13",
+       "outcome": "함께 돌려줌"
+      },
+      {
+       "id": "empty",
+       "label": "없음",
+       "continues": true,
+       "at": "src/main/resources/db/h2/data.sql:1",
+       "missing": {
+        "why": "전문 분야가 있는 수의사만 조회했다.",
+        "expect": "200과 빈 목록. 근거: 없으면 빈 묶음을 만든다."
+       }
+      }
+     ]
+    }
+   ],
+   "tests": [
+    {
+     "name": "getVetById",
+     "at": "src/test/java/org/springframework/samples/petclinic/api/VetApiBlackBoxIT.java:49",
+     "doc": "GET /api/vets/3 returns Linda Douglas with her specialties",
+     "outcome": "200",
+     "values": {
+      "auth": {
+       "value": "valid",
+       "at": "src/test/java/org/springframework/samples/petclinic/api/ApiBlackBoxTestSupport.java:127",
+       "how": "해석"
+      },
+      "vetId": {
+       "value": "positive",
+       "at": "src/test/java/org/springframework/samples/petclinic/api/VetApiBlackBoxIT.java:51",
+       "how": "정적"
+      },
+      "exists": {
+       "value": "found",
+       "at": "src/main/resources/db/h2/data.sql:3",
+       "how": "해석"
+      },
+      "specialties": {
+       "value": "some",
+       "at": "src/main/resources/db/h2/data.sql:13",
+       "how": "해석"
+      }
+     }
+    },
+    {
+     "name": "getMissingVetReturnsEmptyBody",
+     "at": "src/test/java/org/springframework/samples/petclinic/api/VetApiBlackBoxIT.java:62",
+     "doc": "GET /api/vets/{unknown} returns 200 with an empty body (documented behavior)",
+     "outcome": "200, 빈 본문",
+     "values": {
+      "auth": {
+       "value": "valid",
+       "at": "src/test/java/org/springframework/samples/petclinic/api/ApiBlackBoxTestSupport.java:127",
+       "how": "해석"
+      },
+      "vetId": {
+       "value": "positive",
+       "at": "src/test/java/org/springframework/samples/petclinic/api/VetApiBlackBoxIT.java:63",
+       "how": "정적"
+      },
+      "exists": {
+       "value": "absent",
+       "at": "src/test/java/org/springframework/samples/petclinic/api/VetApiBlackBoxIT.java:63",
+       "how": "해석"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "reservation-create",
+   "name": "예약 생성",
+   "title": "POST /api/reservations",
+   "at": "src/main/java/org/springframework/samples/petclinic/boarding/ReservationRestController.java:64",
+   "factors": [
+    {
+     "id": "auth",
+     "label": "Authorization 헤더",
+     "short": "인증",
+     "values": [
+      {
+       "id": "valid",
+       "label": "유효한 토큰",
+       "continues": true,
+       "at": "src/main/java/org/springframework/samples/petclinic/security/JwtAuthenticationFilter.java:51",
+       "outcome": "통과"
+      },
+      {
+       "id": "none",
+       "label": "없음",
+       "continues": false,
+       "at": "src/main/java/org/springframework/samples/petclinic/security/SecurityConfig.java:48-49",
+       "missing": {
+        "why": "같은 필터를 다른 엔드포인트의 테스트가 지킨다.",
+        "expect": "401 또는 403. 근거: SecurityConfig가 /api/**에 인증을 요구한다."
+       }
+      },
+      {
+       "id": "bad",
+       "label": "잘못된 토큰",
+       "continues": false,
+       "at": "src/main/java/org/springframework/samples/petclinic/security/JwtAuthenticationFilter.java:41-44",
+       "missing": {
+        "why": "같은 필터를 다른 엔드포인트의 테스트가 지킨다.",
+        "expect": "401 또는 403. 근거: 필터가 인증을 세우지 않는다."
+       }
+      }
+     ]
+    },
+    {
+     "id": "nights",
+     "label": "본문 nights",
+     "short": "박 수",
+     "values": [
+      {
+       "id": "middle",
+       "label": "3",
+       "continues": true,
+       "at": "src/main/java/org/springframework/samples/petclinic/boarding/ReservationService.java:49",
+       "outcome": "통과"
+      },
+      {
+       "id": "zero",
+       "label": "0",
+       "continues": false,
+       "at": "src/main/java/org/springframework/samples/petclinic/boarding/ReservationService.java:49",
+       "outcome": "422"
+      },
+      {
+       "id": "one",
+       "label": "1 (가장 작은 값)",
+       "continues": true,
+       "at": "src/main/java/org/springframework/samples/petclinic/boarding/ReservationService.java:49",
+       "missing": {
+        "why": "범위 안쪽 값만 썼다.",
+        "expect": "201. 근거: 코드가 허용하는 경계다."
+       }
+      },
+      {
+       "id": "thirty",
+       "label": "30 (가장 큰 값)",
+       "continues": true,
+       "at": "src/main/java/org/springframework/samples/petclinic/boarding/ReservationService.java:49",
+       "missing": {
+        "why": "범위 안쪽 값만 썼다.",
+        "expect": "201. 근거: 코드가 허용하는 경계다."
+       }
+      },
+      {
+       "id": "over",
+       "label": "31",
+       "continues": false,
+       "at": "src/main/java/org/springframework/samples/petclinic/boarding/ReservationService.java:49",
+       "missing": {
+        "why": "범위의 아래쪽만 시험했다.",
+        "expect": "422. 근거: 코드의 박 수 범위 검사."
+       }
+      },
+      {
+       "id": "negative",
+       "label": "음수",
+       "continues": false,
+       "at": "src/main/java/org/springframework/samples/petclinic/boarding/ReservationService.java:49",
+       "missing": {
+        "why": "아래쪽은 0만 썼다.",
+        "expect": "422. 근거: 코드의 박 수 범위 검사."
+       }
+      },
+      {
+       "id": "decimal",
+       "label": "소수 (예: 3.9)",
+       "continues": true,
+       "at": "src/main/java/org/springframework/samples/petclinic/boarding/ReservationDtos.java:29-31",
+       "missing": {
+        "why": "정수만 썼다.",
+        "expect": "400이거나 잘라서 저장. 규칙이 코드에 없다."
+       }
+      },
+      {
+       "id": "omitted",
+       "label": "없음",
+       "continues": false,
+       "at": "src/main/java/org/springframework/samples/petclinic/boarding/ReservationDtos.java:29-31",
+       "missing": {
+        "why": "본문을 늘 다 채운다.",
+        "expect": "400 또는 422. 근거: 관례. 생략한 숫자를 어떻게 읽는지는 프레임워크 설정에 달렸다."
+       }
+      }
+     ]
+    },
+    {
+     "id": "roomNumber",
+     "label": "본문 roomNumber",
+     "short": "방 번호",
+     "values": [
+      {
+       "id": "middle",
+       "label": "100과 499 사이",
+       "continues": true,
+       "at": "src/main/java/org/springframework/samples/petclinic/boarding/ReservationService.java:52",
+       "outcome": "통과"
+      },
+      {
+       "id": "min",
+       "label": "100 (가장 작은 값)",
+       "continues": true,
+       "at": "src/main/java/org/springframework/samples/petclinic/boarding/ReservationService.java:52",
+       "missing": {
+        "why": "범위 안쪽 값만 썼다.",
+        "expect": "201. 근거: 코드가 허용하는 경계다."
+       }
+      },
+      {
+       "id": "max",
+       "label": "499 (가장 큰 값)",
+       "continues": true,
+       "at": "src/main/java/org/springframework/samples/petclinic/boarding/ReservationService.java:52",
+       "missing": {
+        "why": "범위 안쪽 값만 썼다.",
+        "expect": "201. 근거: 코드가 허용하는 경계다."
+       }
+      },
+      {
+       "id": "below",
+       "label": "99",
+       "continues": false,
+       "at": "src/main/java/org/springframework/samples/petclinic/boarding/ReservationService.java:52",
+       "missing": {
+        "why": "범위 안쪽 값만 썼다.",
+        "expect": "422. 근거: 코드의 방 번호 범위 검사."
+       }
+      },
+      {
+       "id": "above",
+       "label": "500",
+       "continues": false,
+       "at": "src/main/java/org/springframework/samples/petclinic/boarding/ReservationService.java:52",
+       "missing": {
+        "why": "범위 안쪽 값만 썼다.",
+        "expect": "422. 근거: 코드의 방 번호 범위 검사."
+       }
+      },
+      {
+       "id": "omitted",
+       "label": "없음",
+       "continues": false,
+       "at": "src/main/java/org/springframework/samples/petclinic/boarding/ReservationDtos.java:29-31",
+       "missing": {
+        "why": "본문을 늘 다 채운다.",
+        "expect": "400 또는 422. 근거: 관례. 생략한 숫자를 어떻게 읽는지는 프레임워크 설정에 달렸다."
+       }
+      }
+     ]
+    },
+    {
+     "id": "animalCount",
+     "label": "본문 animalCount",
+     "short": "동물 수",
+     "values": [
+      {
+       "id": "one",
+       "label": "1 (가장 작은 값)",
+       "continues": true,
+       "at": "src/main/java/org/springframework/samples/petclinic/boarding/ReservationService.java:55",
+       "outcome": "통과"
+      },
+      {
+       "id": "four",
+       "label": "4 (가장 큰 값)",
+       "continues": true,
+       "at": "src/main/java/org/springframework/samples/petclinic/boarding/ReservationService.java:55",
+       "missing": {
+        "why": "도우미가 한 값으로 고정했다.",
+        "expect": "201. 근거: 코드가 허용하는 경계다."
+       }
+      },
+      {
+       "id": "zero",
+       "label": "0",
+       "continues": false,
+       "at": "src/main/java/org/springframework/samples/petclinic/boarding/ReservationService.java:55",
+       "missing": {
+        "why": "도우미가 한 값으로 고정했다.",
+        "expect": "422. 근거: 코드의 동물 수 범위 검사."
+       }
+      },
+      {
+       "id": "five",
+       "label": "5",
+       "continues": false,
+       "at": "src/main/java/org/springframework/samples/petclinic/boarding/ReservationService.java:55",
+       "missing": {
+        "why": "도우미가 한 값으로 고정했다.",
+        "expect": "422. 근거: 코드의 동물 수 범위 검사."
+       }
+      },
+      {
+       "id": "omitted",
+       "label": "없음",
+       "continues": false,
+       "at": "src/main/java/org/springframework/samples/petclinic/boarding/ReservationDtos.java:29-31",
+       "missing": {
+        "why": "본문을 늘 다 채운다.",
+        "expect": "400 또는 422. 근거: 관례. 생략한 숫자를 어떻게 읽는지는 프레임워크 설정에 달렸다."
+       }
+      }
+     ]
+    },
+    {
+     "id": "petName",
+     "label": "본문 petName",
+     "short": "동물 이름",
+     "values": [
+      {
+       "id": "ok",
+       "label": "3자",
+       "continues": true,
+       "at": "src/main/java/org/springframework/samples/petclinic/boarding/ReservationService.java:58",
+       "outcome": "통과"
+      },
+      {
+       "id": "two",
+       "label": "2자 (가장 짧음)",
+       "continues": true,
+       "at": "src/main/java/org/springframework/samples/petclinic/boarding/ReservationService.java:58",
+       "missing": {
+        "why": "도우미가 한 값으로 고정했다.",
+        "expect": "201. 근거: 코드가 허용하는 경계다."
+       }
+      },
+      {
+       "id": "fifty",
+       "label": "50자 (가장 긺)",
+       "continues": true,
+       "at": "src/main/java/org/springframework/samples/petclinic/boarding/ReservationService.java:58",
+       "missing": {
+        "why": "도우미가 한 값으로 고정했다.",
+        "expect": "201. 근거: 코드의 한도와 컬럼 길이가 같다."
+       }
+      },
+      {
+       "id": "oneChar",
+       "label": "1자",
+       "continues": false,
+       "at": "src/main/java/org/springframework/samples/petclinic/boarding/ReservationService.java:58",
+       "missing": {
+        "why": "도우미가 한 값으로 고정했다.",
+        "expect": "422. 근거: 코드의 이름 길이 검사."
+       }
+      },
+      {
+       "id": "long",
+       "label": "51자",
+       "continues": false,
+       "at": "src/main/java/org/springframework/samples/petclinic/boarding/ReservationService.java:58",
+       "missing": {
+        "why": "도우미가 한 값으로 고정했다.",
+        "expect": "422. 근거: 코드의 이름 길이 검사."
+       }
+      },
+      {
+       "id": "omitted",
+       "label": "없음",
+       "continues": false,
+       "at": "src/main/java/org/springframework/samples/petclinic/boarding/ReservationService.java:58",
+       "missing": {
+        "why": "본문을 늘 다 채운다.",
+        "expect": "422. 근거: 코드의 이름 길이 검사."
+       }
+      }
+     ]
+    },
+    {
+     "id": "priceTier",
+     "label": "본문 priceTier",
+     "short": "요금 등급",
+     "values": [
+      {
+       "id": "basic",
+       "label": "BASIC",
+       "continues": true,
+       "at": "src/main/java/org/springframework/samples/petclinic/boarding/PriceTier.java:24",
+       "outcome": "통과"
+      },
+      {
+       "id": "premium",
+       "label": "PREMIUM",
+       "continues": true,
+       "at": "src/main/java/org/springframework/samples/petclinic/boarding/PriceTier.java:24",
+       "missing": {
+        "why": "도우미가 BASIC으로 고정했다.",
+        "expect": "보증금이 충분하면 201. 근거: 등급마다 요금이 다르다."
+       }
+      },
+      {
+       "id": "vip",
+       "label": "VIP",
+       "continues": true,
+       "at": "src/main/java/org/springframework/samples/petclinic/boarding/ReservationService.java:64",
+       "missing": {
+        "why": "도우미가 BASIC으로 고정했다.",
+        "expect": "포인트가 500 이상이면 201, 모자라면 422. 근거: 코드의 VIP 조건."
+       }
+      },
+      {
+       "id": "unknown",
+       "label": "모르는 등급",
+       "continues": false,
+       "at": "src/main/java/org/springframework/samples/petclinic/boarding/PriceTier.java:24",
+       "missing": {
+        "why": "프레임워크가 막는 형식이라 시험하지 않았다.",
+        "expect": "400. 근거: 정해진 값만 받는 타입이다."
+       }
+      },
+      {
+       "id": "omitted",
+       "label": "없음",
+       "continues": false,
+       "at": "src/main/java/org/springframework/samples/petclinic/boarding/ReservationService.java:61",
+       "missing": {
+        "why": "본문을 늘 다 채운다.",
+        "expect": "422. 근거: 코드의 등급 필수 검사."
+       }
+      }
+     ]
+    },
+    {
+     "id": "loyaltyPoints",
+     "label": "본문 loyaltyPoints",
+     "short": "포인트",
+     "values": [
+      {
+       "id": "zero",
+       "label": "0",
+       "continues": true,
+       "at": "src/main/java/org/springframework/samples/petclinic/boarding/ReservationService.java:64",
+       "outcome": "통과"
+      },
+      {
+       "id": "enough",
+       "label": "500 이상",
+       "continues": true,
+       "at": "src/main/java/org/springframework/samples/petclinic/boarding/ReservationService.java:64",
+       "missing": {
+        "why": "도우미가 0으로 고정했다.",
+        "expect": "201. 근거: VIP가 되는 경계다."
+       }
+      },
+      {
+       "id": "negative",
+       "label": "음수",
+       "continues": true,
+       "at": "src/main/java/org/springframework/samples/petclinic/boarding/ReservationService.java:80",
+       "missing": {
+        "why": "도우미가 0으로 고정했다.",
+        "expect": "규칙이 코드와 설계 문서에 없다. 거절할지 받을지 정해야 한다.",
+        "verdict": "규칙 확인 필요",
+        "request": "POST /api/reservations, loyaltyPoints만 음수로 바꾼 정상 본문",
+        "predicted": "VIP가 아니면 검사가 없어 음수로도 저장되고 201이 온다."
+       }
+      },
+      {
+       "id": "max",
+       "label": "정수의 최댓값",
+       "continues": true,
+       "at": "src/main/java/org/springframework/samples/petclinic/boarding/ReservationService.java:82",
+       "missing": {
+        "why": "도우미가 0으로 고정했다.",
+        "expect": "4xx이거나 그대로 저장. 코드로는 프로모션 점수를 더하다 음수로 바뀔 수 있다."
+       }
+      },
+      {
+       "id": "omitted",
+       "label": "없음",
+       "continues": false,
+       "at": "src/main/java/org/springframework/samples/petclinic/boarding/ReservationDtos.java:29-31",
+       "missing": {
+        "why": "본문을 늘 다 채운다.",
+        "expect": "0으로 볼지 400인지 코드에 없다. 프레임워크 설정에 달렸다."
+       }
+      }
+     ]
+    },
+    {
+     "id": "ownerEmail",
+     "label": "본문 ownerEmail",
+     "short": "이메일",
+     "values": [
+      {
+       "id": "ok",
+       "label": "맞는 형식",
+       "continues": true,
+       "at": "src/main/java/org/springframework/samples/petclinic/boarding/ReservationService.java:67",
+       "outcome": "통과"
+      },
+      {
+       "id": "badFormat",
+       "label": "@가 없는 글자",
+       "continues": false,
+       "at": "src/main/java/org/springframework/samples/petclinic/boarding/ReservationService.java:67",
+       "missing": {
+        "why": "도우미가 한 값으로 고정했다.",
+        "expect": "422. 근거: 코드의 이메일 형식 검사."
+       }
+      },
+      {
+       "id": "long",
+       "label": "256자 이상",
+       "continues": false,
+       "at": "src/main/resources/db/h2/schema.sql:70",
+       "missing": {
+        "why": "짧은 값만 썼다.",
+        "expect": "4xx. 근거: 관례. 형식만 보고 길이는 보지 않아 컬럼 길이를 넘는다."
+       }
+      },
+      {
+       "id": "omitted",
+       "label": "없음",
+       "continues": false,
+       "at": "src/main/java/org/springframework/samples/petclinic/boarding/ReservationService.java:67",
+       "missing": {
+        "why": "본문을 늘 다 채운다.",
+        "expect": "422. 근거: 코드의 이메일 필수 검사."
+       }
+      }
+     ]
+    },
+    {
+     "id": "checkInDate",
+     "label": "본문 checkInDate",
+     "short": "입실일",
+     "values": [
+      {
+       "id": "later",
+       "label": "한 달 뒤",
+       "continues": true,
+       "at": "src/main/java/org/springframework/samples/petclinic/boarding/ReservationService.java:70",
+       "outcome": "통과"
+      },
+      {
+       "id": "tomorrow",
+       "label": "내일 (가장 이른 날)",
+       "continues": true,
+       "at": "src/main/java/org/springframework/samples/petclinic/boarding/ReservationService.java:70",
+       "missing": {
+        "why": "한 달 뒤로만 고정했다.",
+        "expect": "201. 근거: 오늘보다 뒤면 받는다."
+       }
+      },
+      {
+       "id": "today",
+       "label": "오늘",
+       "continues": false,
+       "at": "src/main/java/org/springframework/samples/petclinic/boarding/ReservationService.java:70",
+       "missing": {
+        "why": "한 달 뒤로만 고정했다.",
+        "expect": "422. 근거: 코드의 입실일 검사."
+       }
+      },
+      {
+       "id": "past",
+       "label": "지난 날짜",
+       "continues": false,
+       "at": "src/main/java/org/springframework/samples/petclinic/boarding/ReservationService.java:70",
+       "missing": {
+        "why": "한 달 뒤로만 고정했다.",
+        "expect": "422. 근거: 코드의 입실일 검사."
+       }
+      },
+      {
+       "id": "omitted",
+       "label": "없음",
+       "continues": false,
+       "at": "src/main/java/org/springframework/samples/petclinic/boarding/ReservationService.java:70",
+       "missing": {
+        "why": "본문을 늘 다 채운다.",
+        "expect": "422. 근거: 코드의 입실일 검사."
+       }
+      },
+      {
+       "id": "badFormat",
+       "label": "날짜가 아닌 글자",
+       "continues": false,
+       "at": "src/main/java/org/springframework/samples/petclinic/boarding/ReservationDtos.java:29-31",
+       "missing": {
+        "why": "프레임워크가 막는 형식이라 시험하지 않았다.",
+        "expect": "400. 근거: 날짜 타입이다."
+       }
+      }
+     ]
+    },
+    {
+     "id": "deposit",
+     "label": "보증금과 숙박 요금",
+     "short": "보증금",
+     "values": [
+      {
+       "id": "enough",
+       "label": "충분함",
+       "continues": true,
+       "at": "src/main/java/org/springframework/samples/petclinic/boarding/ReservationService.java:73",
+       "outcome": "통과"
+      },
+      {
+       "id": "edge",
+       "label": "딱 맞는 가장 적은 금액",
+       "continues": true,
+       "at": "src/main/java/org/springframework/samples/petclinic/boarding/ReservationService.java:73",
+       "missing": {
+        "why": "넉넉한 금액으로 고정했다.",
+        "expect": "201. 근거: 보증금의 1.1배가 요금 이상이면 받는다."
+       }
+      },
+      {
+       "id": "short",
+       "label": "모자람",
+       "continues": false,
+       "at": "src/main/java/org/springframework/samples/petclinic/boarding/ReservationService.java:73",
+       "missing": {
+        "why": "넉넉한 금액으로 고정했다.",
+        "expect": "422. 근거: 코드의 보증금 검사."
+       }
+      },
+      {
+       "id": "omitted",
+       "label": "없음",
+       "continues": false,
+       "at": "src/main/java/org/springframework/samples/petclinic/boarding/ReservationDtos.java:29-31",
+       "missing": {
+        "why": "본문을 늘 다 채운다.",
+        "expect": "400 또는 422. 근거: 관례. 생략한 숫자를 어떻게 읽는지는 프레임워크 설정에 달렸다."
+       }
+      }
+     ]
+    },
+    {
+     "id": "roomConfirmed",
+     "label": "같은 방의 확정 예약",
+     "short": "확정 예약",
+     "values": [
+      {
+       "id": "free",
+       "label": "자리 있음",
+       "continues": true,
+       "at": "src/main/java/org/springframework/samples/petclinic/boarding/ReservationService.java:76",
+       "outcome": "저장으로 감"
+      },
+      {
+       "id": "full",
+       "label": "가득 참",
+       "continues": false,
+       "at": "src/main/java/org/springframework/samples/petclinic/boarding/ReservationService.java:76",
+       "missing": {
+        "why": "빈 방에만 예약했다.",
+        "expect": "409. 근거: 설계 문서와 코드의 정원 검사.",
+        "verdict": "확인 못 함",
+        "request": "POST /api/reservations, 같은 방의 예약을 정원만큼 확정한 뒤 그 방으로 정상 본문",
+        "predicted": "기대와 같다. 검사가 없어지면 201로 바뀌어 테스트로 지킬 수 있다."
+       }
+      }
+     ]
+    },
+    {
+     "id": "promoCode",
+     "label": "본문 promoCode",
+     "short": "프로모션",
+     "values": [
+      {
+       "id": "welcome",
+       "label": "WELCOME10",
+       "continues": true,
+       "at": "src/main/java/org/springframework/samples/petclinic/boarding/ReservationService.java:81",
+       "outcome": "promoApplied: true"
+      },
+      {
+       "id": "omitted",
+       "label": "없음",
+       "continues": true,
+       "at": "src/main/java/org/springframework/samples/petclinic/boarding/ReservationService.java:84",
+       "missing": {
+        "why": "도우미가 한 값으로 고정했다.",
+        "expect": "201이고 promoApplied: false. 근거: 없는 값을 따로 다룬다."
+       }
+      },
+      {
+       "id": "other",
+       "label": "다른 코드",
+       "continues": true,
+       "at": "src/main/java/org/springframework/samples/petclinic/boarding/ReservationService.java:81",
+       "missing": {
+        "why": "도우미가 한 값으로 고정했다.",
+        "expect": "201이고 promoApplied: false. 근거: 정해진 코드와만 비교한다."
+       }
+      },
+      {
+       "id": "bonus",
+       "label": "보너스 점수를 받는 코드 (예: WINTER)",
+       "continues": true,
+       "at": "src/main/java/org/springframework/samples/petclinic/boarding/ReservationService.java:84",
+       "missing": {
+        "why": "도우미가 쓰는 코드는 보너스 대상이 아니다.",
+        "expect": "201이고 포인트에 50이 더해진다. 근거: 해시 조건이 맞는 코드다."
+       }
+      },
+      {
+       "id": "long",
+       "label": "51자 (한도 초과)",
+       "continues": false,
+       "at": "src/main/resources/db/h2/schema.sql:71",
+       "missing": {
+        "why": "도우미가 짧은 코드로 고정했다.",
+        "expect": "4xx. 근거: 같은 요청의 다른 항목은 저장 전에 거절한다.",
+        "verdict": "확인 못 함",
+        "request": "POST /api/reservations, promoCode만 51자로 바꾼 정상 본문",
+        "predicted": "코드에 길이 검사가 없고 컬럼 길이를 넘어 500이 된다."
+       }
+      }
+     ]
+    }
+   ],
+   "tests": [
+    {
+     "name": "fullCrudRoundTrip",
+     "at": "src/test/java/org/springframework/samples/petclinic/api/ReservationApiBlackBoxIT.java:55",
+     "doc": "POST /api/reservations creates, then GET/PUT/DELETE round-trip",
+     "outcome": "201",
+     "values": {
+      "auth": {
+       "value": "valid",
+       "at": "src/test/java/org/springframework/samples/petclinic/api/ApiBlackBoxTestSupport.java:127",
+       "how": "해석"
+      },
+      "nights": {
+       "value": "middle",
+       "at": "src/test/java/org/springframework/samples/petclinic/api/ReservationApiBlackBoxIT.java:44",
+       "how": "해석"
+      },
+      "roomNumber": {
+       "value": "middle",
+       "at": "src/test/java/org/springframework/samples/petclinic/api/ReservationApiBlackBoxIT.java:56",
+       "how": "해석"
+      },
+      "animalCount": {
+       "value": "one",
+       "at": "src/test/java/org/springframework/samples/petclinic/api/ReservationApiBlackBoxIT.java:45",
+       "how": "해석"
+      },
+      "petName": {
+       "value": "ok",
+       "at": "src/test/java/org/springframework/samples/petclinic/api/ReservationApiBlackBoxIT.java:40",
+       "how": "해석"
+      },
+      "priceTier": {
+       "value": "basic",
+       "at": "src/test/java/org/springframework/samples/petclinic/api/ReservationApiBlackBoxIT.java:47",
+       "how": "해석"
+      },
+      "loyaltyPoints": {
+       "value": "zero",
+       "at": "src/test/java/org/springframework/samples/petclinic/api/ReservationApiBlackBoxIT.java:46",
+       "how": "해석"
+      },
+      "ownerEmail": {
+       "value": "ok",
+       "at": "src/test/java/org/springframework/samples/petclinic/api/ReservationApiBlackBoxIT.java:41",
+       "how": "해석"
+      },
+      "checkInDate": {
+       "value": "later",
+       "at": "src/test/java/org/springframework/samples/petclinic/api/ReservationApiBlackBoxIT.java:49",
+       "how": "해석"
+      },
+      "deposit": {
+       "value": "enough",
+       "at": "src/test/java/org/springframework/samples/petclinic/api/ReservationApiBlackBoxIT.java:48",
+       "how": "해석"
+      },
+      "promoCode": {
+       "value": "welcome",
+       "at": "src/test/java/org/springframework/samples/petclinic/api/ReservationApiBlackBoxIT.java:42",
+       "how": "해석"
+      },
+      "roomConfirmed": {
+       "value": "free",
+       "at": "src/test/java/org/springframework/samples/petclinic/api/ReservationApiBlackBoxIT.java:56",
+       "how": "추정"
+      }
+     }
+    },
+    {
+     "name": "createWithInvalidNightsReturns422",
+     "at": "src/test/java/org/springframework/samples/petclinic/api/ReservationApiBlackBoxIT.java:102",
+     "doc": "POST /api/reservations with nights out of range returns 422",
+     "outcome": "422",
+     "values": {
+      "auth": {
+       "value": "valid",
+       "at": "src/test/java/org/springframework/samples/petclinic/api/ApiBlackBoxTestSupport.java:127",
+       "how": "해석"
+      },
+      "nights": {
+       "value": "zero",
+       "at": "src/test/java/org/springframework/samples/petclinic/api/ReservationApiBlackBoxIT.java:104",
+       "how": "정적"
+      },
+      "roomNumber": {
+       "value": "middle",
+       "at": "src/test/java/org/springframework/samples/petclinic/api/ReservationApiBlackBoxIT.java:103",
+       "how": "해석"
+      },
+      "animalCount": {
+       "value": "one",
+       "at": "src/test/java/org/springframework/samples/petclinic/api/ReservationApiBlackBoxIT.java:45",
+       "how": "해석"
+      },
+      "petName": {
+       "value": "ok",
+       "at": "src/test/java/org/springframework/samples/petclinic/api/ReservationApiBlackBoxIT.java:40",
+       "how": "해석"
+      },
+      "priceTier": {
+       "value": "basic",
+       "at": "src/test/java/org/springframework/samples/petclinic/api/ReservationApiBlackBoxIT.java:47",
+       "how": "해석"
+      },
+      "loyaltyPoints": {
+       "value": "zero",
+       "at": "src/test/java/org/springframework/samples/petclinic/api/ReservationApiBlackBoxIT.java:46",
+       "how": "해석"
+      },
+      "ownerEmail": {
+       "value": "ok",
+       "at": "src/test/java/org/springframework/samples/petclinic/api/ReservationApiBlackBoxIT.java:41",
+       "how": "해석"
+      },
+      "checkInDate": {
+       "value": "later",
+       "at": "src/test/java/org/springframework/samples/petclinic/api/ReservationApiBlackBoxIT.java:49",
+       "how": "해석"
+      },
+      "deposit": {
+       "value": "enough",
+       "at": "src/test/java/org/springframework/samples/petclinic/api/ReservationApiBlackBoxIT.java:48",
+       "how": "해석"
+      },
+      "promoCode": {
+       "value": "welcome",
+       "at": "src/test/java/org/springframework/samples/petclinic/api/ReservationApiBlackBoxIT.java:42",
+       "how": "해석"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "reservation-list",
+   "name": "예약 목록",
+   "title": "GET /api/reservations",
+   "at": "src/main/java/org/springframework/samples/petclinic/boarding/ReservationRestController.java:85",
+   "factors": [
+    {
+     "id": "auth",
+     "label": "Authorization 헤더",
+     "short": "인증",
+     "values": [
+      {
+       "id": "valid",
+       "label": "유효한 토큰",
+       "continues": true,
+       "at": "src/main/java/org/springframework/samples/petclinic/security/JwtAuthenticationFilter.java:51",
+       "missing": {
+        "why": "토큰 없는 요청만 있다.",
+        "expect": "200과 예약 목록. 필터를 주면 맞는 예약만. 근거: 설계 문서와 코드.",
+        "verdict": "확인 못 함",
+        "request": "GET /api/reservations, 유효한 토큰. minNights, tier, recentOnly를 하나씩 더해 다시 보냄",
+        "predicted": "기대와 같다. 필터 조건이 깨지면 목록이 달라져 테스트로 지킬 수 있다."
+       }
+      },
+      {
+       "id": "none",
+       "label": "없음",
+       "continues": false,
+       "at": "src/main/java/org/springframework/samples/petclinic/security/SecurityConfig.java:48-49",
+       "outcome": "401 또는 403"
+      },
+      {
+       "id": "bad",
+       "label": "잘못된 토큰",
+       "continues": false,
+       "at": "src/main/java/org/springframework/samples/petclinic/security/JwtAuthenticationFilter.java:41-44",
+       "missing": {
+        "why": "같은 필터를 다른 엔드포인트의 테스트가 지킨다.",
+        "expect": "401 또는 403. 근거: 필터가 인증을 세우지 않는다."
+       }
+      }
+     ]
+    },
+    {
+     "id": "minNights",
+     "label": "쿼리 minNights",
+     "short": "최소 박 수",
+     "values": [
+      {
+       "id": "omitted",
+       "label": "없음",
+       "continues": true,
+       "at": "src/main/java/org/springframework/samples/petclinic/boarding/ReservationService.java:115",
+       "outcome": "거르지 않음"
+      },
+      {
+       "id": "positive",
+       "label": "양수",
+       "continues": true,
+       "at": "src/main/java/org/springframework/samples/petclinic/boarding/ReservationService.java:115",
+       "missing": {
+        "why": "토큰 없는 요청만 있어 목록의 내용은 아무 테스트도 보지 않는다.",
+        "expect": "200과 그 박 수 이상인 예약. 근거: 이상으로 비교한다."
+       }
+      },
+      {
+       "id": "zero",
+       "label": "0",
+       "continues": true,
+       "at": "src/main/java/org/springframework/samples/petclinic/boarding/ReservationRestController.java:87",
+       "missing": {
+        "why": "토큰 없는 요청만 있어 목록의 내용은 아무 테스트도 보지 않는다.",
+        "expect": "200과 전체 목록. 근거: 음수만 거절한다."
+       }
+      },
+      {
+       "id": "negative",
+       "label": "음수",
+       "continues": false,
+       "at": "src/main/java/org/springframework/samples/petclinic/boarding/ReservationRestController.java:87",
+       "missing": {
+        "why": "토큰 없는 요청만 있어 목록의 내용은 아무 테스트도 보지 않는다.",
+        "expect": "400. 근거: 코드의 음수 검사."
+       }
+      },
+      {
+       "id": "text",
+       "label": "글자",
+       "continues": false,
+       "at": "src/main/java/org/springframework/samples/petclinic/boarding/ReservationRestController.java:85",
+       "missing": {
+        "why": "토큰 없는 요청만 있어 목록의 내용은 아무 테스트도 보지 않는다.",
+        "expect": "400. 근거: Integer 타입이다."
+       }
+      }
+     ]
+    },
+    {
+     "id": "tier",
+     "label": "쿼리 tier",
+     "short": "등급 필터",
+     "values": [
+      {
+       "id": "omitted",
+       "label": "없음",
+       "continues": true,
+       "at": "src/main/java/org/springframework/samples/petclinic/boarding/ReservationService.java:116",
+       "outcome": "거르지 않음"
+      },
+      {
+       "id": "known",
+       "label": "있는 등급",
+       "continues": true,
+       "at": "src/main/java/org/springframework/samples/petclinic/boarding/ReservationService.java:116",
+       "missing": {
+        "why": "토큰 없는 요청만 있어 목록의 내용은 아무 테스트도 보지 않는다.",
+        "expect": "200과 그 등급의 예약. 근거: 같은 등급만 남긴다."
+       }
+      },
+      {
+       "id": "unknown",
+       "label": "모르는 등급",
+       "continues": false,
+       "at": "src/main/java/org/springframework/samples/petclinic/boarding/ReservationRestController.java:86",
+       "missing": {
+        "why": "토큰 없는 요청만 있어 목록의 내용은 아무 테스트도 보지 않는다.",
+        "expect": "400. 근거: 정해진 값만 받는 타입이다."
+       }
+      }
+     ]
+    },
+    {
+     "id": "recentOnly",
+     "label": "쿼리 recentOnly",
+     "short": "최근만",
+     "values": [
+      {
+       "id": "omitted",
+       "label": "없음",
+       "continues": true,
+       "at": "src/main/java/org/springframework/samples/petclinic/boarding/ReservationRestController.java:86",
+       "outcome": "false로 봄"
+      },
+      {
+       "id": "true",
+       "label": "true",
+       "continues": true,
+       "at": "src/main/java/org/springframework/samples/petclinic/boarding/ReservationService.java:117",
+       "missing": {
+        "why": "토큰 없는 요청만 있어 목록의 내용은 아무 테스트도 보지 않는다.",
+        "expect": "200과 최근 한 주에 만든 예약. 근거: 만든 시각으로 거른다."
+       }
+      },
+      {
+       "id": "text",
+       "label": "참·거짓이 아닌 글자",
+       "continues": false,
+       "at": "src/main/java/org/springframework/samples/petclinic/boarding/ReservationRestController.java:86",
+       "missing": {
+        "why": "토큰 없는 요청만 있어 목록의 내용은 아무 테스트도 보지 않는다.",
+        "expect": "400. 근거: boolean 타입이다."
+       }
+      }
+     ]
+    }
+   ],
+   "tests": [
+    {
+     "name": "listingRequiresAuthentication",
+     "at": "src/test/java/org/springframework/samples/petclinic/api/ReservationApiBlackBoxIT.java:96",
+     "doc": "GET /api/reservations without a token is rejected",
+     "outcome": "401 또는 403",
+     "values": {
+      "auth": {
+       "value": "none",
+       "at": "src/test/java/org/springframework/samples/petclinic/api/ReservationApiBlackBoxIT.java:97",
+       "how": "정적"
+      },
+      "minNights": {
+       "value": "omitted",
+       "at": "src/test/java/org/springframework/samples/petclinic/api/ReservationApiBlackBoxIT.java:97",
+       "how": "정적"
+      },
+      "tier": {
+       "value": "omitted",
+       "at": "src/test/java/org/springframework/samples/petclinic/api/ReservationApiBlackBoxIT.java:97",
+       "how": "정적"
+      },
+      "recentOnly": {
+       "value": "omitted",
+       "at": "src/test/java/org/springframework/samples/petclinic/api/ReservationApiBlackBoxIT.java:97",
+       "how": "정적"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "reservation-get",
+   "name": "예약 조회",
+   "title": "GET /api/reservations/{id}",
+   "at": "src/main/java/org/springframework/samples/petclinic/boarding/ReservationRestController.java:74",
+   "factors": [
+    {
+     "id": "auth",
+     "label": "Authorization 헤더",
+     "short": "인증",
+     "values": [
+      {
+       "id": "valid",
+       "label": "유효한 토큰",
+       "continues": true,
+       "at": "src/main/java/org/springframework/samples/petclinic/security/JwtAuthenticationFilter.java:51",
+       "outcome": "통과"
+      },
+      {
+       "id": "none",
+       "label": "없음",
+       "continues": false,
+       "at": "src/main/java/org/springframework/samples/petclinic/security/SecurityConfig.java:48-49",
+       "missing": {
+        "why": "같은 필터를 다른 엔드포인트의 테스트가 지킨다.",
+        "expect": "401 또는 403. 근거: SecurityConfig가 /api/**에 인증을 요구한다."
+       }
+      },
+      {
+       "id": "bad",
+       "label": "잘못된 토큰",
+       "continues": false,
+       "at": "src/main/java/org/springframework/samples/petclinic/security/JwtAuthenticationFilter.java:41-44",
+       "missing": {
+        "why": "같은 필터를 다른 엔드포인트의 테스트가 지킨다.",
+        "expect": "401 또는 403. 근거: 필터가 인증을 세우지 않는다."
+       }
+      }
+     ]
+    },
+    {
+     "id": "id",
+     "label": "경로 id",
+     "short": "예약 id",
+     "values": [
+      {
+       "id": "positive",
+       "label": "양의 정수",
+       "continues": true,
+       "at": "src/main/java/org/springframework/samples/petclinic/boarding/ReservationRestController.java:76",
+       "outcome": "조회로 감"
+      },
+      {
+       "id": "zero",
+       "label": "0",
+       "continues": false,
+       "at": "src/main/java/org/springframework/samples/petclinic/boarding/ReservationRestController.java:76",
+       "outcome": "400"
+      },
+      {
+       "id": "negative",
+       "label": "음수",
+       "continues": false,
+       "at": "src/main/java/org/springframework/samples/petclinic/boarding/ReservationRestController.java:76",
+       "missing": {
+        "why": "0만 시험했다.",
+        "expect": "400. 근거: 코드의 양수 검사."
+       }
+      },
+      {
+       "id": "text",
+       "label": "글자",
+       "continues": false,
+       "at": "src/main/java/org/springframework/samples/petclinic/boarding/ReservationRestController.java:74",
+       "missing": {
+        "why": "프레임워크가 막는 형식이라 시험하지 않았다.",
+        "expect": "400. 근거: Integer 타입이다."
+       }
+      }
+     ]
+    },
+    {
+     "id": "includeStale",
+     "label": "쿼리 includeStale",
+     "short": "지난 예약",
+     "values": [
+      {
+       "id": "omitted",
+       "label": "없음",
+       "continues": true,
+       "at": "src/main/java/org/springframework/samples/petclinic/boarding/ReservationRestController.java:75",
+       "outcome": "true로 봄"
+      },
+      {
+       "id": "true",
+       "label": "true",
+       "continues": true,
+       "at": "src/main/java/org/springframework/samples/petclinic/boarding/ReservationRestController.java:75",
+       "missing": {
+        "why": "쿼리를 넣은 적이 없다.",
+        "expect": "200. 근거: 뺐을 때와 같은 값이다."
+       }
+      },
+      {
+       "id": "false",
+       "label": "false",
+       "continues": true,
+       "at": "src/main/java/org/springframework/samples/petclinic/boarding/ReservationService.java:107",
+       "missing": {
+        "why": "쿼리를 넣은 적이 없다.",
+        "expect": "입실일이 앞날이면 200, 지났으면 404. 근거: 설계 문서와 코드."
+       }
+      },
+      {
+       "id": "text",
+       "label": "참·거짓이 아닌 글자",
+       "continues": false,
+       "at": "src/main/java/org/springframework/samples/petclinic/boarding/ReservationRestController.java:75",
+       "missing": {
+        "why": "쿼리를 넣은 적이 없다.",
+        "expect": "400. 근거: boolean 타입이다."
+       }
+      }
+     ]
+    },
+    {
+     "id": "exists",
+     "label": "그 id의 예약",
+     "short": "예약 있음",
+     "requires": {
+      "id": [
+       "positive"
+      ]
+     },
+     "values": [
+      {
+       "id": "found",
+       "label": "있음",
+       "continues": true,
+       "at": "src/main/java/org/springframework/samples/petclinic/boarding/ReservationService.java:105",
+       "outcome": "200"
+      },
+      {
+       "id": "absent",
+       "label": "없음",
+       "continues": false,
+       "at": "src/main/java/org/springframework/samples/petclinic/boarding/ReservationService.java:106",
+       "outcome": "404"
+      },
+      {
+       "id": "deleted",
+       "label": "방금 지움",
+       "continues": false,
+       "at": "src/main/java/org/springframework/samples/petclinic/boarding/ReservationService.java:106",
+       "outcome": "404"
+      }
+     ]
+    },
+    {
+     "id": "checkIn",
+     "label": "저장된 입실일",
+     "short": "입실일",
+     "requires": {
+      "exists": [
+       "found"
+      ]
+     },
+     "values": [
+      {
+       "id": "future",
+       "label": "앞날",
+       "continues": true,
+       "at": "src/main/java/org/springframework/samples/petclinic/boarding/ReservationService.java:107",
+       "outcome": "200"
+      },
+      {
+       "id": "past",
+       "label": "지난 날짜",
+       "continues": true,
+       "at": "src/main/java/org/springframework/samples/petclinic/boarding/ReservationService.java:107",
+       "missing": {
+        "why": "API로는 앞날의 예약만 만들 수 있다.",
+        "expect": "200. includeStale=false면 404. 근거: 설계 문서와 코드."
+       }
+      }
+     ]
+    }
+   ],
+   "tests": [
+    {
+     "name": "fullCrudRoundTrip",
+     "at": "src/test/java/org/springframework/samples/petclinic/api/ReservationApiBlackBoxIT.java:55",
+     "doc": "POST /api/reservations creates, then GET/PUT/DELETE round-trip",
+     "outcome": "200",
+     "values": {
+      "auth": {
+       "value": "valid",
+       "at": "src/test/java/org/springframework/samples/petclinic/api/ApiBlackBoxTestSupport.java:127",
+       "how": "해석"
+      },
+      "id": {
+       "value": "positive",
+       "at": "src/test/java/org/springframework/samples/petclinic/api/ReservationApiBlackBoxIT.java:69",
+       "how": "해석"
+      },
+      "includeStale": {
+       "value": "omitted",
+       "at": "src/test/java/org/springframework/samples/petclinic/api/ReservationApiBlackBoxIT.java:69",
+       "how": "정적"
+      },
+      "exists": {
+       "value": "found",
+       "at": "src/test/java/org/springframework/samples/petclinic/api/ReservationApiBlackBoxIT.java:58",
+       "how": "해석"
+      },
+      "checkIn": {
+       "value": "future",
+       "at": "src/test/java/org/springframework/samples/petclinic/api/ReservationApiBlackBoxIT.java:49",
+       "how": "해석"
+      }
+     }
+    },
+    {
+     "name": "fullCrudRoundTrip #2",
+     "at": "src/test/java/org/springframework/samples/petclinic/api/ReservationApiBlackBoxIT.java:55",
+     "doc": "POST /api/reservations creates, then GET/PUT/DELETE round-trip",
+     "outcome": "404",
+     "values": {
+      "auth": {
+       "value": "valid",
+       "at": "src/test/java/org/springframework/samples/petclinic/api/ApiBlackBoxTestSupport.java:127",
+       "how": "해석"
+      },
+      "id": {
+       "value": "positive",
+       "at": "src/test/java/org/springframework/samples/petclinic/api/ReservationApiBlackBoxIT.java:91",
+       "how": "해석"
+      },
+      "includeStale": {
+       "value": "omitted",
+       "at": "src/test/java/org/springframework/samples/petclinic/api/ReservationApiBlackBoxIT.java:91",
+       "how": "정적"
+      },
+      "exists": {
+       "value": "deleted",
+       "at": "src/test/java/org/springframework/samples/petclinic/api/ReservationApiBlackBoxIT.java:89",
+       "how": "해석"
+      }
+     }
+    },
+    {
+     "name": "getMissingReturns404",
+     "at": "src/test/java/org/springframework/samples/petclinic/api/ReservationApiBlackBoxIT.java:128",
+     "doc": "GET /api/reservations/{unknown} returns 404",
+     "outcome": "404",
+     "values": {
+      "auth": {
+       "value": "valid",
+       "at": "src/test/java/org/springframework/samples/petclinic/api/ApiBlackBoxTestSupport.java:127",
+       "how": "해석"
+      },
+      "id": {
+       "value": "positive",
+       "at": "src/test/java/org/springframework/samples/petclinic/api/ReservationApiBlackBoxIT.java:129",
+       "how": "정적"
+      },
+      "includeStale": {
+       "value": "omitted",
+       "at": "src/test/java/org/springframework/samples/petclinic/api/ReservationApiBlackBoxIT.java:129",
+       "how": "정적"
+      },
+      "exists": {
+       "value": "absent",
+       "at": "src/test/java/org/springframework/samples/petclinic/api/ReservationApiBlackBoxIT.java:129",
+       "how": "해석"
+      }
+     }
+    },
+    {
+     "name": "getNonPositiveIdReturns400",
+     "at": "src/test/java/org/springframework/samples/petclinic/api/ReservationApiBlackBoxIT.java:134",
+     "doc": "GET /api/reservations/0 returns 400 (id guard)",
+     "outcome": "400",
+     "values": {
+      "auth": {
+       "value": "valid",
+       "at": "src/test/java/org/springframework/samples/petclinic/api/ApiBlackBoxTestSupport.java:127",
+       "how": "해석"
+      },
+      "id": {
+       "value": "zero",
+       "at": "src/test/java/org/springframework/samples/petclinic/api/ReservationApiBlackBoxIT.java:135",
+       "how": "정적"
+      },
+      "includeStale": {
+       "value": "omitted",
+       "at": "src/test/java/org/springframework/samples/petclinic/api/ReservationApiBlackBoxIT.java:135",
+       "how": "정적"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "reservation-update",
+   "name": "예약 수정",
+   "title": "PUT /api/reservations/{id}",
+   "at": "src/main/java/org/springframework/samples/petclinic/boarding/ReservationRestController.java:95",
+   "factors": [
+    {
+     "id": "auth",
+     "label": "Authorization 헤더",
+     "short": "인증",
+     "values": [
+      {
+       "id": "valid",
+       "label": "유효한 토큰",
+       "continues": true,
+       "at": "src/main/java/org/springframework/samples/petclinic/security/JwtAuthenticationFilter.java:51",
+       "outcome": "통과"
+      },
+      {
+       "id": "none",
+       "label": "없음",
+       "continues": false,
+       "at": "src/main/java/org/springframework/samples/petclinic/security/SecurityConfig.java:48-49",
+       "missing": {
+        "why": "같은 필터를 다른 엔드포인트의 테스트가 지킨다.",
+        "expect": "401 또는 403. 근거: SecurityConfig가 /api/**에 인증을 요구한다."
+       }
+      },
+      {
+       "id": "bad",
+       "label": "잘못된 토큰",
+       "continues": false,
+       "at": "src/main/java/org/springframework/samples/petclinic/security/JwtAuthenticationFilter.java:41-44",
+       "missing": {
+        "why": "같은 필터를 다른 엔드포인트의 테스트가 지킨다.",
+        "expect": "401 또는 403. 근거: 필터가 인증을 세우지 않는다."
+       }
+      }
+     ]
+    },
+    {
+     "id": "id",
+     "label": "경로 id",
+     "short": "예약 id",
+     "values": [
+      {
+       "id": "positive",
+       "label": "양의 정수",
+       "continues": true,
+       "at": "src/main/java/org/springframework/samples/petclinic/boarding/ReservationRestController.java:97",
+       "outcome": "조회로 감"
+      },
+      {
+       "id": "zero",
+       "label": "0",
+       "continues": false,
+       "at": "src/main/java/org/springframework/samples/petclinic/boarding/ReservationRestController.java:97",
+       "missing": {
+        "why": "같은 검사를 GET에서만 시험했다.",
+        "expect": "400. 근거: 코드의 양수 검사."
+       }
+      },
+      {
+       "id": "negative",
+       "label": "음수",
+       "continues": false,
+       "at": "src/main/java/org/springframework/samples/petclinic/boarding/ReservationRestController.java:97",
+       "missing": {
+        "why": "같은 검사를 GET에서만 시험했다.",
+        "expect": "400. 근거: 코드의 양수 검사."
+       }
+      },
+      {
+       "id": "text",
+       "label": "글자",
+       "continues": false,
+       "at": "src/main/java/org/springframework/samples/petclinic/boarding/ReservationRestController.java:95",
+       "missing": {
+        "why": "프레임워크가 막는 형식이라 시험하지 않았다.",
+        "expect": "400. 근거: Integer 타입이다."
+       }
+      }
+     ]
+    },
+    {
+     "id": "fields",
+     "label": "본문에 든 항목",
+     "short": "본문 항목",
+     "values": [
+      {
+       "id": "status",
+       "label": "status만",
+       "continues": true,
+       "at": "src/main/java/org/springframework/samples/petclinic/boarding/ReservationRestController.java:100",
+       "outcome": "상태 변경"
+      },
+      {
+       "id": "nights",
+       "label": "nights만",
+       "continues": true,
+       "at": "src/main/java/org/springframework/samples/petclinic/boarding/ReservationRestController.java:100",
+       "missing": {
+        "why": "수정 테스트는 상태만 바꾼다.",
+        "expect": "200이고 박 수만 바뀐다. 근거: 하나만 있어도 받는다."
+       }
+      },
+      {
+       "id": "both",
+       "label": "둘 다",
+       "continues": true,
+       "at": "src/main/java/org/springframework/samples/petclinic/boarding/ReservationRestController.java:100",
+       "missing": {
+        "why": "수정 테스트는 상태만 바꾼다.",
+        "expect": "200이고 둘 다 바뀐다. 근거: 차례로 처리한다."
+       }
+      },
+      {
+       "id": "neither",
+       "label": "둘 다 없음",
+       "continues": false,
+       "at": "src/main/java/org/springframework/samples/petclinic/boarding/ReservationRestController.java:100",
+       "missing": {
+        "why": "본문을 비워 보낸 적이 없다.",
+        "expect": "400. 근거: 하나는 있어야 한다는 코드의 검사."
+       }
+      }
+     ]
+    },
+    {
+     "id": "exists",
+     "label": "그 id의 예약",
+     "short": "예약 있음",
+     "requires": {
+      "id": [
+       "positive"
+      ]
+     },
+     "values": [
+      {
+       "id": "found",
+       "label": "있음",
+       "continues": true,
+       "at": "src/main/java/org/springframework/samples/petclinic/boarding/ReservationService.java:121",
+       "outcome": "수정으로 감"
+      },
+      {
+       "id": "absent",
+       "label": "없음",
+       "continues": false,
+       "at": "src/main/java/org/springframework/samples/petclinic/boarding/ReservationService.java:122",
+       "missing": {
+        "why": "없는 id는 GET에서만 시험했다.",
+        "expect": "404. 근거: 설계 문서와 코드."
+       }
+      }
+     ]
+    },
+    {
+     "id": "checkIn",
+     "label": "저장된 입실일",
+     "short": "입실일",
+     "requires": {
+      "exists": [
+       "found"
+      ]
+     },
+     "values": [
+      {
+       "id": "future",
+       "label": "앞날",
+       "continues": true,
+       "at": "src/main/java/org/springframework/samples/petclinic/boarding/ReservationService.java:124",
+       "outcome": "수정으로 감"
+      },
+      {
+       "id": "started",
+       "label": "오늘이거나 지남",
+       "continues": false,
+       "at": "src/main/java/org/springframework/samples/petclinic/boarding/ReservationService.java:124",
+       "missing": {
+        "why": "API로는 앞날의 예약만 만들 수 있다.",
+        "expect": "422. 근거: 입실이 시작되면 고칠 수 없다는 코드의 검사."
+       }
+      }
+     ]
+    },
+    {
+     "id": "transition",
+     "label": "상태 바꾸기 (지금 → 요청)",
+     "short": "상태 변경",
+     "requires": {
+      "fields": [
+       "status",
+       "both"
+      ]
+     },
+     "values": [
+      {
+       "id": "pendingConfirmed",
+       "label": "대기 → 확정",
+       "continues": true,
+       "at": "src/main/java/org/springframework/samples/petclinic/boarding/ReservationStatus.java:31",
+       "outcome": "200"
+      },
+      {
+       "id": "confirmedCancelled",
+       "label": "확정 → 취소",
+       "continues": true,
+       "at": "src/main/java/org/springframework/samples/petclinic/boarding/ReservationStatus.java:32",
+       "outcome": "200"
+      },
+      {
+       "id": "pendingCancelled",
+       "label": "대기 → 취소",
+       "continues": true,
+       "at": "src/main/java/org/springframework/samples/petclinic/boarding/ReservationStatus.java:31",
+       "missing": {
+        "why": "뒷정리에서만 보내고 응답을 확인하지 않는다.",
+        "expect": "200. 근거: 코드가 허용하는 변경이다."
+       }
+      },
+      {
+       "id": "confirmedCheckedIn",
+       "label": "확정 → 입실",
+       "continues": true,
+       "at": "src/main/java/org/springframework/samples/petclinic/boarding/ReservationStatus.java:32",
+       "missing": {
+        "why": "취소로 가는 길만 시험했다.",
+        "expect": "200. 근거: 코드가 허용하는 변경이다."
+       }
+      },
+      {
+       "id": "pendingCheckedIn",
+       "label": "대기 → 입실",
+       "continues": false,
+       "at": "src/main/java/org/springframework/samples/petclinic/boarding/ReservationService.java:129",
+       "missing": {
+        "why": "허용되는 변경만 시험했다.",
+        "expect": "409. 근거: 허용하지 않는 변경은 409다."
+       }
+      },
+      {
+       "id": "confirmedPending",
+       "label": "확정 → 대기",
+       "continues": false,
+       "at": "src/main/java/org/springframework/samples/petclinic/boarding/ReservationService.java:129",
+       "missing": {
+        "why": "허용되는 변경만 시험했다.",
+        "expect": "409. 근거: 허용하지 않는 변경은 409다."
+       }
+      },
+      {
+       "id": "checkedInOther",
+       "label": "입실 → 다른 상태",
+       "continues": false,
+       "at": "src/main/java/org/springframework/samples/petclinic/boarding/ReservationStatus.java:33",
+       "missing": {
+        "why": "허용되는 변경만 시험했다.",
+        "expect": "409. 근거: 끝난 상태에서는 바꿀 수 없다."
+       }
+      },
+      {
+       "id": "cancelledOther",
+       "label": "취소 → 다른 상태",
+       "continues": false,
+       "at": "src/main/java/org/springframework/samples/petclinic/boarding/ReservationStatus.java:33",
+       "missing": {
+        "why": "허용되는 변경만 시험했다.",
+        "expect": "409. 근거: 끝난 상태에서는 바꿀 수 없다."
+       }
+      },
+      {
+       "id": "same",
+       "label": "같은 상태로",
+       "continues": true,
+       "at": "src/main/java/org/springframework/samples/petclinic/boarding/ReservationService.java:128",
+       "missing": {
+        "why": "늘 다른 상태로 바꾼다.",
+        "expect": "200이고 그대로다. 근거: 같은 상태는 검사하지 않는다."
+       }
+      },
+      {
+       "id": "unknown",
+       "label": "모르는 상태",
+       "continues": false,
+       "at": "src/main/java/org/springframework/samples/petclinic/boarding/ReservationDtos.java:35",
+       "missing": {
+        "why": "프레임워크가 막는 형식이라 시험하지 않았다.",
+        "expect": "400. 근거: 정해진 값만 받는 타입이다."
+       }
+      }
+     ]
+    },
+    {
+     "id": "nights",
+     "label": "본문 nights",
+     "short": "박 수",
+     "requires": {
+      "fields": [
+       "nights",
+       "both"
+      ]
+     },
+     "values": [
+      {
+       "id": "ok",
+       "label": "범위 안, 보증금 충분",
+       "continues": true,
+       "at": "src/main/java/org/springframework/samples/petclinic/boarding/ReservationService.java:135",
+       "missing": {
+        "why": "수정 테스트는 상태만 바꾼다.",
+        "expect": "200이고 박 수가 바뀐다. 근거: 범위 안의 값이다."
+       }
+      },
+      {
+       "id": "unpaid",
+       "label": "범위 안, 보증금 모자람",
+       "continues": true,
+       "at": "src/main/java/org/springframework/samples/petclinic/boarding/ReservationService.java:142",
+       "missing": {
+        "why": "수정 테스트는 상태만 바꾼다.",
+        "expect": "규칙이 설계 문서에 없다. 만들 때처럼 거절할지 정해야 한다.",
+        "verdict": "규칙 확인 필요",
+        "request": "PUT /api/reservations/{보증금이 요금에 맞는 예약}, 본문 {\"nights\": 30}",
+        "predicted": "고칠 때는 보증금을 다시 보지 않아 200이 온다."
+       }
+      },
+      {
+       "id": "zero",
+       "label": "0",
+       "continues": false,
+       "at": "src/main/java/org/springframework/samples/petclinic/boarding/ReservationService.java:135",
+       "missing": {
+        "why": "수정 테스트는 상태만 바꾼다.",
+        "expect": "422. 근거: 코드의 박 수 범위 검사."
+       }
+      },
+      {
+       "id": "over",
+       "label": "31",
+       "continues": false,
+       "at": "src/main/java/org/springframework/samples/petclinic/boarding/ReservationService.java:135",
+       "missing": {
+        "why": "수정 테스트는 상태만 바꾼다.",
+        "expect": "422. 근거: 코드의 박 수 범위 검사."
+       }
+      },
+      {
+       "id": "text",
+       "label": "글자",
+       "continues": false,
+       "at": "src/main/java/org/springframework/samples/petclinic/boarding/ReservationDtos.java:35",
+       "missing": {
+        "why": "수정 테스트는 상태만 바꾼다.",
+        "expect": "400. 근거: Integer 타입이다."
+       }
+      }
+     ]
+    },
+    {
+     "id": "roomConfirmed",
+     "label": "같은 방의 확정 예약",
+     "short": "확정 예약",
+     "values": [
+      {
+       "id": "free",
+       "label": "자리 있음",
+       "continues": true,
+       "at": "src/main/java/org/springframework/samples/petclinic/boarding/ReservationService.java:138",
+       "outcome": "저장"
+      },
+      {
+       "id": "fullStatus",
+       "label": "가득 참, 박 수는 그대로",
+       "continues": true,
+       "at": "src/main/java/org/springframework/samples/petclinic/boarding/ReservationService.java:146",
+       "missing": {
+        "why": "빈 방의 예약만 확정했다.",
+        "expect": "규칙이 설계 문서에 없다. 확정할 때도 정원을 볼지 정해야 한다.",
+        "verdict": "규칙 확인 필요",
+        "request": "PUT /api/reservations/{대기 예약}, 본문 {\"status\": \"CONFIRMED\"}. 같은 방의 확정 예약이 정원만큼 있음",
+        "predicted": "박 수를 바꿀 때만 정원을 보므로 정원을 넘겨 확정되고 200이 온다."
+       }
+      },
+      {
+       "id": "fullNights",
+       "label": "가득 참, 박 수를 바꿈",
+       "continues": false,
+       "at": "src/main/java/org/springframework/samples/petclinic/boarding/ReservationService.java:138",
+       "missing": {
+        "why": "수정 테스트는 상태만 바꾼다.",
+        "expect": "409. 근거: 설계 문서와 코드. 고치는 예약이 이미 확정이면 자신도 세므로 규칙을 확인해야 한다."
+       }
+      }
+     ]
+    }
+   ],
+   "tests": [
+    {
+     "name": "fullCrudRoundTrip",
+     "at": "src/test/java/org/springframework/samples/petclinic/api/ReservationApiBlackBoxIT.java:55",
+     "doc": "POST /api/reservations creates, then GET/PUT/DELETE round-trip",
+     "outcome": "200",
+     "values": {
+      "auth": {
+       "value": "valid",
+       "at": "src/test/java/org/springframework/samples/petclinic/api/ApiBlackBoxTestSupport.java:127",
+       "how": "해석"
+      },
+      "id": {
+       "value": "positive",
+       "at": "src/test/java/org/springframework/samples/petclinic/api/ReservationApiBlackBoxIT.java:77",
+       "how": "해석"
+      },
+      "fields": {
+       "value": "status",
+       "at": "src/test/java/org/springframework/samples/petclinic/api/ReservationApiBlackBoxIT.java:75",
+       "how": "정적"
+      },
+      "exists": {
+       "value": "found",
+       "at": "src/test/java/org/springframework/samples/petclinic/api/ReservationApiBlackBoxIT.java:58",
+       "how": "해석"
+      },
+      "checkIn": {
+       "value": "future",
+       "at": "src/test/java/org/springframework/samples/petclinic/api/ReservationApiBlackBoxIT.java:49",
+       "how": "해석"
+      },
+      "transition": {
+       "value": "pendingConfirmed",
+       "at": "src/test/java/org/springframework/samples/petclinic/api/ReservationApiBlackBoxIT.java:75",
+       "how": "해석"
+      },
+      "roomConfirmed": {
+       "value": "free",
+       "at": "src/test/java/org/springframework/samples/petclinic/api/ReservationApiBlackBoxIT.java:56",
+       "how": "추정"
+      }
+     }
+    },
+    {
+     "name": "fullCrudRoundTrip #2",
+     "at": "src/test/java/org/springframework/samples/petclinic/api/ReservationApiBlackBoxIT.java:55",
+     "doc": "POST /api/reservations creates, then GET/PUT/DELETE round-trip",
+     "outcome": "200",
+     "values": {
+      "auth": {
+       "value": "valid",
+       "at": "src/test/java/org/springframework/samples/petclinic/api/ApiBlackBoxTestSupport.java:127",
+       "how": "해석"
+      },
+      "id": {
+       "value": "positive",
+       "at": "src/test/java/org/springframework/samples/petclinic/api/ReservationApiBlackBoxIT.java:84",
+       "how": "해석"
+      },
+      "fields": {
+       "value": "status",
+       "at": "src/test/java/org/springframework/samples/petclinic/api/ReservationApiBlackBoxIT.java:82",
+       "how": "정적"
+      },
+      "exists": {
+       "value": "found",
+       "at": "src/test/java/org/springframework/samples/petclinic/api/ReservationApiBlackBoxIT.java:58",
+       "how": "해석"
+      },
+      "checkIn": {
+       "value": "future",
+       "at": "src/test/java/org/springframework/samples/petclinic/api/ReservationApiBlackBoxIT.java:49",
+       "how": "해석"
+      },
+      "transition": {
+       "value": "confirmedCancelled",
+       "at": "src/test/java/org/springframework/samples/petclinic/api/ReservationApiBlackBoxIT.java:82",
+       "how": "해석"
+      },
+      "roomConfirmed": {
+       "value": "free",
+       "at": "src/test/java/org/springframework/samples/petclinic/api/ReservationApiBlackBoxIT.java:56",
+       "how": "추정"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "reservation-delete",
+   "name": "예약 삭제",
+   "title": "DELETE /api/reservations/{id}",
+   "at": "src/main/java/org/springframework/samples/petclinic/boarding/ReservationRestController.java:109",
+   "factors": [
+    {
+     "id": "auth",
+     "label": "Authorization 헤더",
+     "short": "인증",
+     "values": [
+      {
+       "id": "valid",
+       "label": "유효한 토큰",
+       "continues": true,
+       "at": "src/main/java/org/springframework/samples/petclinic/security/JwtAuthenticationFilter.java:51",
+       "outcome": "통과"
+      },
+      {
+       "id": "none",
+       "label": "없음",
+       "continues": false,
+       "at": "src/main/java/org/springframework/samples/petclinic/security/SecurityConfig.java:48-49",
+       "missing": {
+        "why": "같은 필터를 다른 엔드포인트의 테스트가 지킨다.",
+        "expect": "401 또는 403. 근거: SecurityConfig가 /api/**에 인증을 요구한다."
+       }
+      },
+      {
+       "id": "bad",
+       "label": "잘못된 토큰",
+       "continues": false,
+       "at": "src/main/java/org/springframework/samples/petclinic/security/JwtAuthenticationFilter.java:41-44",
+       "missing": {
+        "why": "같은 필터를 다른 엔드포인트의 테스트가 지킨다.",
+        "expect": "401 또는 403. 근거: 필터가 인증을 세우지 않는다."
+       }
+      }
+     ]
+    },
+    {
+     "id": "id",
+     "label": "경로 id",
+     "short": "예약 id",
+     "values": [
+      {
+       "id": "positive",
+       "label": "양의 정수",
+       "continues": true,
+       "at": "src/main/java/org/springframework/samples/petclinic/boarding/ReservationRestController.java:111",
+       "outcome": "조회로 감"
+      },
+      {
+       "id": "zero",
+       "label": "0",
+       "continues": false,
+       "at": "src/main/java/org/springframework/samples/petclinic/boarding/ReservationRestController.java:111",
+       "missing": {
+        "why": "같은 검사를 GET에서만 시험했다.",
+        "expect": "400. 근거: 코드의 양수 검사."
+       }
+      },
+      {
+       "id": "negative",
+       "label": "음수",
+       "continues": false,
+       "at": "src/main/java/org/springframework/samples/petclinic/boarding/ReservationRestController.java:111",
+       "missing": {
+        "why": "같은 검사를 GET에서만 시험했다.",
+        "expect": "400. 근거: 코드의 양수 검사."
+       }
+      },
+      {
+       "id": "text",
+       "label": "글자",
+       "continues": false,
+       "at": "src/main/java/org/springframework/samples/petclinic/boarding/ReservationRestController.java:109",
+       "missing": {
+        "why": "프레임워크가 막는 형식이라 시험하지 않았다.",
+        "expect": "400. 근거: Integer 타입이다."
+       }
+      }
+     ]
+    },
+    {
+     "id": "confirm",
+     "label": "쿼리 confirm",
+     "short": "삭제 확인",
+     "values": [
+      {
+       "id": "true",
+       "label": "true",
+       "continues": true,
+       "at": "src/main/java/org/springframework/samples/petclinic/boarding/ReservationRestController.java:114",
+       "outcome": "삭제로 감"
+      },
+      {
+       "id": "omitted",
+       "label": "없음",
+       "continues": false,
+       "at": "src/main/java/org/springframework/samples/petclinic/boarding/ReservationRestController.java:114",
+       "outcome": "400"
+      },
+      {
+       "id": "false",
+       "label": "false",
+       "continues": false,
+       "at": "src/main/java/org/springframework/samples/petclinic/boarding/ReservationRestController.java:114",
+       "missing": {
+        "why": "빼는 것만 시험했다.",
+        "expect": "400. 근거: true가 아니면 거절한다."
+       }
+      },
+      {
+       "id": "text",
+       "label": "참·거짓이 아닌 글자",
+       "continues": false,
+       "at": "src/main/java/org/springframework/samples/petclinic/boarding/ReservationRestController.java:110",
+       "missing": {
+        "why": "프레임워크가 막는 형식이라 시험하지 않았다.",
+        "expect": "400. 근거: boolean 타입이다."
+       }
+      }
+     ]
+    },
+    {
+     "id": "exists",
+     "label": "그 id의 예약",
+     "short": "예약 있음",
+     "requires": {
+      "id": [
+       "positive"
+      ]
+     },
+     "values": [
+      {
+       "id": "found",
+       "label": "있음",
+       "continues": true,
+       "at": "src/main/java/org/springframework/samples/petclinic/boarding/ReservationService.java:152",
+       "outcome": "삭제로 감"
+      },
+      {
+       "id": "absent",
+       "label": "없음",
+       "continues": false,
+       "at": "src/main/java/org/springframework/samples/petclinic/boarding/ReservationService.java:153",
+       "missing": {
+        "why": "없는 id는 GET에서만 시험했다.",
+        "expect": "404. 근거: 설계 문서와 코드."
+       }
+      }
+     ]
+    },
+    {
+     "id": "status",
+     "label": "저장된 상태",
+     "short": "예약 상태",
+     "requires": {
+      "exists": [
+       "found"
+      ]
+     },
+     "values": [
+      {
+       "id": "cancelled",
+       "label": "취소",
+       "continues": true,
+       "at": "src/main/java/org/springframework/samples/petclinic/boarding/ReservationService.java:155",
+       "outcome": "204"
+      },
+      {
+       "id": "pending",
+       "label": "대기",
+       "continues": true,
+       "at": "src/main/java/org/springframework/samples/petclinic/boarding/ReservationService.java:155",
+       "outcome": "204"
+      },
+      {
+       "id": "confirmed",
+       "label": "확정",
+       "continues": false,
+       "at": "src/main/java/org/springframework/samples/petclinic/boarding/ReservationService.java:155",
+       "missing": {
+        "why": "취소나 대기 상태만 지웠다.",
+        "expect": "409. 근거: 설계 문서와 코드의 상태 검사.",
+        "verdict": "확인 못 함",
+        "request": "DELETE /api/reservations/{확정한 예약}?confirm=true",
+        "predicted": "기대와 같다. 검사가 없어지면 204로 바뀌어 테스트로 지킬 수 있다."
+       }
+      },
+      {
+       "id": "checkedIn",
+       "label": "입실",
+       "continues": false,
+       "at": "src/main/java/org/springframework/samples/petclinic/boarding/ReservationService.java:155",
+       "missing": {
+        "why": "취소나 대기 상태만 지웠다.",
+        "expect": "409. 근거: 설계 문서와 코드의 상태 검사."
+       }
+      }
+     ]
+    },
+    {
+     "id": "checkIn",
+     "label": "저장된 입실일",
+     "short": "입실일",
+     "requires": {
+      "exists": [
+       "found"
+      ]
+     },
+     "values": [
+      {
+       "id": "far",
+       "label": "한 달 뒤",
+       "continues": true,
+       "at": "src/main/java/org/springframework/samples/petclinic/boarding/ReservationService.java:159",
+       "outcome": "204"
+      },
+      {
+       "id": "soon",
+       "label": "48시간 안",
+       "continues": false,
+       "at": "src/main/java/org/springframework/samples/petclinic/boarding/ReservationService.java:159",
+       "missing": {
+        "why": "입실일을 한 달 뒤로만 고정했다.",
+        "expect": "409. 근거: 설계 문서와 코드의 시간 검사."
+       }
+      }
+     ]
+    }
+   ],
+   "tests": [
+    {
+     "name": "fullCrudRoundTrip",
+     "at": "src/test/java/org/springframework/samples/petclinic/api/ReservationApiBlackBoxIT.java:55",
+     "doc": "POST /api/reservations creates, then GET/PUT/DELETE round-trip",
+     "outcome": "204",
+     "values": {
+      "auth": {
+       "value": "valid",
+       "at": "src/test/java/org/springframework/samples/petclinic/api/ApiBlackBoxTestSupport.java:127",
+       "how": "해석"
+      },
+      "id": {
+       "value": "positive",
+       "at": "src/test/java/org/springframework/samples/petclinic/api/ReservationApiBlackBoxIT.java:89",
+       "how": "해석"
+      },
+      "confirm": {
+       "value": "true",
+       "at": "src/test/java/org/springframework/samples/petclinic/api/ReservationApiBlackBoxIT.java:89",
+       "how": "정적"
+      },
+      "exists": {
+       "value": "found",
+       "at": "src/test/java/org/springframework/samples/petclinic/api/ReservationApiBlackBoxIT.java:58",
+       "how": "해석"
+      },
+      "status": {
+       "value": "cancelled",
+       "at": "src/test/java/org/springframework/samples/petclinic/api/ReservationApiBlackBoxIT.java:82",
+       "how": "해석"
+      },
+      "checkIn": {
+       "value": "far",
+       "at": "src/test/java/org/springframework/samples/petclinic/api/ReservationApiBlackBoxIT.java:49",
+       "how": "해석"
+      }
+     }
+    },
+    {
+     "name": "deleteWithoutConfirmReturns400",
+     "at": "src/test/java/org/springframework/samples/petclinic/api/ReservationApiBlackBoxIT.java:110",
+     "doc": "DELETE without confirm=true returns 400",
+     "outcome": "400",
+     "values": {
+      "auth": {
+       "value": "valid",
+       "at": "src/test/java/org/springframework/samples/petclinic/api/ApiBlackBoxTestSupport.java:127",
+       "how": "해석"
+      },
+      "id": {
+       "value": "positive",
+       "at": "src/test/java/org/springframework/samples/petclinic/api/ReservationApiBlackBoxIT.java:120",
+       "how": "해석"
+      },
+      "confirm": {
+       "value": "omitted",
+       "at": "src/test/java/org/springframework/samples/petclinic/api/ReservationApiBlackBoxIT.java:120",
+       "how": "정적"
+      },
+      "exists": {
+       "value": "found",
+       "at": "src/test/java/org/springframework/samples/petclinic/api/ReservationApiBlackBoxIT.java:111",
+       "how": "해석"
+      },
+      "status": {
+       "value": "pending",
+       "at": "src/test/java/org/springframework/samples/petclinic/api/ReservationApiBlackBoxIT.java:111",
+       "how": "해석"
+      },
+      "checkIn": {
+       "value": "far",
+       "at": "src/test/java/org/springframework/samples/petclinic/api/ReservationApiBlackBoxIT.java:49",
+       "how": "해석"
+      }
+     }
+    },
+    {
+     "name": "deleteWithoutConfirmReturns400 #2",
+     "at": "src/test/java/org/springframework/samples/petclinic/api/ReservationApiBlackBoxIT.java:110",
+     "doc": "DELETE without confirm=true returns 400",
+     "outcome": "204",
+     "values": {
+      "auth": {
+       "value": "valid",
+       "at": "src/test/java/org/springframework/samples/petclinic/api/ApiBlackBoxTestSupport.java:127",
+       "how": "해석"
+      },
+      "id": {
+       "value": "positive",
+       "at": "src/test/java/org/springframework/samples/petclinic/api/ReservationApiBlackBoxIT.java:123",
+       "how": "해석"
+      },
+      "confirm": {
+       "value": "true",
+       "at": "src/test/java/org/springframework/samples/petclinic/api/ReservationApiBlackBoxIT.java:123",
+       "how": "정적"
+      },
+      "exists": {
+       "value": "found",
+       "at": "src/test/java/org/springframework/samples/petclinic/api/ReservationApiBlackBoxIT.java:111",
+       "how": "해석"
+      },
+      "status": {
+       "value": "pending",
+       "at": "src/test/java/org/springframework/samples/petclinic/api/ReservationApiBlackBoxIT.java:111",
+       "how": "해석"
+      },
+      "checkIn": {
+       "value": "far",
+       "at": "src/test/java/org/springframework/samples/petclinic/api/ReservationApiBlackBoxIT.java:49",
+       "how": "해석"
+      }
+     }
+    }
+   ]
+  }
+ ]
+}

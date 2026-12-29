@@ -47,7 +47,7 @@ ${cnt ? `<p class="src">${daytime(c.t)}${c.name ? ` · ${esc(c.name)}` : ""} · 
 <dl class="nums"><div><dt>바뀐 줄을 지나는 테스트</dt><dd>${N(t.det)}</dd></div><div><dt>판단할 수 없어 안전하게 넣은 테스트</dt><dd>${N(t.con)}</dd></div><div><dt>건너뛰어도 되는 테스트</dt><dd>${N(t.idx - t.sel)}</dd></div></dl>${t.ex ? "" : `<p class="src">${day(t.t)} · ${esc(t.src)}</p>`}` : emptyBox(!!p.tia, p.tia?.t, "바뀐 코드에 영향받는 테스트를 고른 기록이 아직 없어요.")}</section>`; },
   glance() { return `<div class="boxes">${["unit", "api", "e2e"].map(k => this.test(k)).join("")}${this.sonarBox()}${this.hotBox()}${this.tiaBox()}</div>`; },
   trend() { return Trend.draw(this.p); },
-  api() { return ApiTab.draw(this.p); },
+  api() { return ApiTab.draw(this.p, this.sub); },
   map() { return CoverMap.draw(this.p, this.sub); },
 
   /* ---------- 코드 품질 ---------- */
@@ -103,7 +103,8 @@ ${sr.length ? `<h3 style="font-size:16px;margin-top:14px">분석 워크플로 �
 /* ---------- API 탭 ---------- */
 const ApiTab = {view: "tree",
   data(p) { return p.api && Period.has(p.api.t) ? p.api : null; },
-  draw(p) { const d = this.data(p);
+  draw(p, sub) { return p.api ? FactorTab.nav(p, sub) + (sub ? FactorTab.draw(p, sub) : this.cover(p)) : this.cover(p); },
+  cover(p) { const d = this.data(p);
     if (!d && (p.api || !Sample.on)) return `<div class="blank"><h2>${p.api ? "이 기간에 API 결과가 없어요" : "API 목록이 없어요"}</h2><p class="mut">${p.api ? `마지막 기록은 ${day(p.api.t)}이에요.` : "코드에서 HTTP 주소를 찾지 못했거나, 서버가 아닌 과제예요."}</p>${p.api ? askAll : `<button class="btn" id="apiex">예시로 모양 보기</button>`}</div>`;
     return `${d ? "" : `<p style="margin-bottom:14px">${XT} API가 100개를 넘는 과제의 모양을 보려고 지어낸 쇼핑몰이에요.</p>`}<div class="panel"><span class="seg" role="group" aria-label="보는 방식">${[["tree", "주소 나무"], ["area", "넓이 지도"], ["line", "노선도"]].map(([k, n]) => `<button data-apiv="${k}" aria-pressed="${k === this.view}">${n}</button>`).join("")}</span><div id="apibox"></div></div>`; },
   after() { const p = Detail.p, d = this.data(p), ex = $("#apiex"); if (ex) ex.onclick = () => { Sample.on = true; Nav.paint(true); };
@@ -113,22 +114,25 @@ const ApiTab = {view: "tree",
 
 /* ---------- API 하나: 응답 커버리지, 조합 보기, 직접 조합, 팩터 목록 ---------- */
 const FactorPage = {p: null, i: 0, view: "line",
-  set(p, i, v) { const k = p.n + i; if (k !== this.key) { this.key = k; this.exa = false; } this.p = p; this.i = i; this.view = v || "line"; },
+  // k는 팩터를 뽑은 테스트 묶음(gen). 없으면 첫 묶음이고, 그 묶음에 이 API가 없으면 있는 묶음을 연다.
+  set(p, i, v, k) { const key = p.n + i; if (key !== this.key) { this.key = key; this.exa = false; } this.p = p; this.i = i; this.view = v || "line";
+    const l = FactorTab.sets(p).filter(s => this.has(s)); this.S = l.find(s => s.k === k) || l[0] || null; },
+  has(s) { const a = this.a; return FactorTab.list(this.p, s).find(e => e.id === `${a.m} ${a.p}`) || null; },
   get D() { return this.p.api && !this.fakeShop ? this.p.api : TD.shop; }, get fakeShop() { return !this.p.api; },
   get a() { return this.D.apis[this.i]; }, get title() { return this.a.s; },
   get crumb() { return `<a href="#p-${this.p.n}">${esc(this.p.n)}</a><span aria-hidden="true">›</span><a href="#p-${this.p.n}--api">API</a><span aria-hidden="true">›</span><b>${esc(this.a.s)}</b>`; },
-  keep(a, b) { const f = s => /^#(f-.+?-\d+)(?:-(?:line|gate|petal|mix))?$/.exec(s || "")?.[1]; return f(a) && f(a) === f(b); },
-  get E() { const l = FACT[this.p.n] || [], a = this.a; return l.find(e => e.id === `${a.m} ${a.p}`) || null; },
+  keep(a, b) { const f = s => /^#(f-.+?-\d+)(?:-gen)?(?:-(?:line|gate|petal|mix))?$/.exec(s || "")?.[1]; return f(a) && f(a) === f(b); },
+  get E() { return this.S ? this.has(this.S) : null; },
   cover() { const a = this.a, D = this.D, t = u => `<a class="code" href="${esc(u.u)}" target="_blank" rel="noopener">${esc(u.n)} ↗</a>`;
     if (a.o) { const h = a.o.filter(o => o.y).length; return `<h2>응답 커버리지 ${this.fakeShop ? XT : ""} ${h}/${a.o.length}</h2><ul class="outs">${a.o.map(o => `<li><i class="dot ${o.y ? "f" : "n"}"></i><div><b>${esc(o.l)}</b><small>${o.c} · ${o.y ? `테스트 ${o.t?.length ?? o.n}개` : "확인하는 테스트 없음"}</small>${o.t?.length ? `<details><summary>테스트 코드 보기</summary>${o.t.map(i => t(D.tests[i])).join("")}</details>` : ""}</div></li>`).join("")}</ul><p class="src">${this.fakeShop ? "모두 지어낸 값이에요." : esc(D.note)}</p>`; }
     return `<h2>이 API를 부르는 테스트 ${a.T.length}개</h2>${a.T.length ? `<details${a.T.length < 7 ? " open" : ""}><summary class="lnk" style="padding:9px 0">테스트 코드 보기</summary>${a.T.map(t).join("")}</details>` : `<p class="void">이 주소를 부르는 테스트 코드를 저장소에서 찾지 못했어요.</p>`}<p class="src">${esc(D.note)}</p>`; },
   draw() { const a = this.a, E = this.E, X = !E && this.exa, cov = `<section class="panel" style="margin:18px 0">${this.cover()}</section>`;
     return `<h1>${esc(a.s)}</h1><p class="path"><b>${a.m}</b> ${esc(a.p)}${a.fu ? ` · <a href="${esc(a.fu)}" target="_blank" rel="noopener">코드 보기 ↗</a>` : ""}</p>
-${E || X ? "" : cov}${E || X ? `${X ? `<p style="margin-bottom:12px">${XT} 이 API의 팩터가 아니라 bbtg의 order-api 예제예요. 모양만 봐 주세요.</p>` : ""}<section class="panel fv" style="margin-top:18px"><nav class="tabs" style="margin-top:0" aria-label="팩터 화면"><a href="#${this.base}-${FactorViews.last}"${this.view !== "mix" ? ' aria-current="page"' : ""}>조합 보기</a><a href="#${this.base}-mix"${this.view === "mix" ? ' aria-current="page"' : ""}>직접 조합</a></nav><div id="fbox"></div></section>
+${E || X ? "" : cov}${E || X ? `${X ? `<p style="margin-bottom:12px">${XT} 이 API의 팩터가 아니라 bbtg의 order-api 예제예요. 모양만 봐 주세요.</p>` : ""}<section class="panel fv" style="margin-top:18px">${E ? FactorTab.source(this.p, this.S, s => this.has(s) && {n: this.has(s).tests.length, u: `${FactorTab.at(this.p, this.i, s)}-${this.view}`}) : ""}<nav class="tabs" style="margin-top:0" aria-label="팩터 화면"><a href="#${this.base}-${FactorViews.last}"${this.view !== "mix" ? ' aria-current="page"' : ""}>조합 보기</a><a href="#${this.base}-mix"${this.view === "mix" ? ' aria-current="page"' : ""}>직접 조합</a></nav><div id="fbox"></div></section>
 <section class="panel flist" id="flist"></section>${cov}` : `<div class="blank"><h2>아직 팩터를 뽑지 않은 API예요</h2><p class="mut">테스트 코드에서 팩터와 값을 거꾸로 뽑으면 여기에 조합 보기와 직접 조합이 나와요. 지금은 spring-petclinic의 17개와 bbtg의 2개만 있어요.</p><button class="btn" id="fex">order-api 예시로 모양 보기</button></div>`}`; },
-  get base() { return `f-${this.p.n}-${this.i}`; },
+  get base() { return FactorTab.at(this.p, this.i, this.S); },
   after() { const b = $("#fex"); if (b) b.onclick = () => { this.exa = true; Nav.paint(true); };
     const E = this.E || (this.exa ? FACT.bbtg[0] : null); if (!E) return;
     FactorViews.mount($("#fbox"), E, this.view, v => { location.hash = `#${this.base}-${v}`; }, this.base);
-    $("#flist").innerHTML = `<h2>팩터와 테스트 코드</h2><p class="mut">팩터를 펼치면 값마다 그 값을 쓴 테스트 코드로 갈 수 있어요.</p>${E.factors.map(f => { const miss = f.dom.filter(v => !v.t.length).length; return `<details><summary>${esc(f.label)}<span>값 ${f.dom.length}개${f.unk ? "" : miss ? `, 빠짐 ${miss}` : ", 모두 있음"}</span></summary><dl>${f.dom.map(v => `<dt><i class="dot ${v.t.length ? "u" : v.c === "catch" || v.c === "rule" ? "w" : "m"}"></i>${esc(v.label)}</dt><dd>${v.t.length ? `${v.t.slice(0, 6).map(i => `<a class="code" href="${esc(E.tests[i].u)}" target="_blank" rel="noopener">${esc(E.tests[i].n)} ↗</a>`).join("")}${v.t.length > 6 ? `<details><summary>${v.t.length - 6}개 더 보기</summary>${v.t.slice(6).map(i => `<a class="code" href="${esc(E.tests[i].u)}" target="_blank" rel="noopener">${esc(E.tests[i].n)} ↗</a>`).join("")}</details>` : ""}` : "이 값을 쓴 테스트가 없어요."}</dd>`).join("")}</dl></details>`; }).join("")}`; }
+    $("#flist").innerHTML = `<h2>팩터와 테스트 코드</h2><p class="mut">팩터를 펼치면 값마다 그 값을 쓴 테스트 코드로 갈 수 있어요.</p>${E.factors.map(f => { const miss = f.dom.filter(v => !v.t.length).length; return `<details><summary>${esc(f.label)}<span>값 ${f.dom.length}개${f.unk ? "" : miss ? `, 빠짐 ${miss}` : ", 모두 있음"}</span></summary><dl>${f.dom.map(v => `<dt><i class="dot ${v.t.length ? "u" : FactorViews.st(v)}"></i>${v.u ? `<a href="${esc(v.u)}" target="_blank" rel="noopener">${esc(v.label)}</a>` : esc(v.label)}</dt><dd>${v.t.length ? `${v.t.slice(0, 6).map(i => `<a class="code" href="${esc(E.tests[i].u)}" target="_blank" rel="noopener">${esc(E.tests[i].n)} ↗</a>`).join("")}${v.t.length > 6 ? `<details><summary>${v.t.length - 6}개 더 보기</summary>${v.t.slice(6).map(i => `<a class="code" href="${esc(E.tests[i].u)}" target="_blank" rel="noopener">${esc(E.tests[i].n)} ↗</a>`).join("")}</details>` : ""}` : v.cut ? "넣은 테스트는 있지만 그 앞에서 요청이 끝났어요." : "이 값을 쓴 테스트가 없어요."}</dd>`).join("")}</dl></details>`; }).join("")}`; }
 };

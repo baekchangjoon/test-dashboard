@@ -1,5 +1,5 @@
 // 공통: 기간, 상태 계산, 검색, 주소(#)에 따른 화면 이동, 첫 페이지, 트리맵.
-// 주소: #home  #t-<분류>  #p-<과제>[--trend|--api|--quality|--map[-ripple|-rank|-fill|-d-<도메인>|-r<규칙>]]  #f-<과제>-<API 번호>[-line|-gate|-petal|-mix]
+// 주소: #home  #t-<분류>  #p-<과제>[--trend|--api[-factor[-gen][-gate|-petal]]|--quality|--map[-ripple|-rank|-fill|-d-<도메인>|-r<규칙>]]  #f-<과제>-<API 번호>[-gen][-line|-gate|-petal|-mix]
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[c]));
 const n1 = x => Math.round(x * 10) / 10, nf = x => Number(x).toLocaleString("ko-KR");
@@ -69,7 +69,7 @@ const Find = {q: "", ix: null,
       p.api?.apis.forEach((a, i) => { L.push(["API", `${a.m} ${a.p}`, `${p.n} · ${a.s}`, `#f-${p.n}-${i}`, p.n]); a.T?.forEach(t => L.push(["테스트", t.n, `${p.n} · ${a.m} ${a.p}`, t.u, p.n])); });
       p.api?.tests?.forEach(t => L.push(["테스트", t.n, `${p.n} · 블랙박스 테스트`, t.u, p.n]));
       p.hot?.l.forEach(h => L.push(["Hotspot", h[0], `${p.n} · 점수 ${h[1]}`, h[2], p.n]));
-      (FACT[p.n] || []).forEach(E => { const i = apiIndex(p, E); if (i < 0) return; E.factors.forEach(f => L.push(["팩터", f.label, `${p.n} · ${E.id}`, `#f-${p.n}-${i}`, p.n])); E.tests.forEach(t => L.push(["테스트", t.n, `${p.n} · 생성된 테스트`, t.u, p.n])); }); });
+      FactorTab.sets(p).forEach(s => FactorTab.list(p, s).forEach(E => { const i = apiIndex(p, E); if (i < 0) return; E.factors.forEach(f => L.push(["팩터", f.label, `${p.n} · ${E.id} · ${s.name}`, `#${FactorTab.at(p, i, s)}`, p.n])); if (!s.list) E.tests.forEach(t => L.push(["테스트", t.n, `${p.n} · 생성된 테스트`, t.u, p.n])); })); });
     CoverMap.names().forEach(n => { const D = CoverMap.get(n); D.areas.forEach(a => L.push(["도메인", a.ko, `${n} · 업무 규칙 ${a.l.length}개`, `#p-${n}--map-d-${a.n}`, n])); D.rules.forEach(r => L.push(["규칙", r.ko, `${n} · ${D.ko[r.a]} 도메인의 업무 규칙`, `#p-${n}--map-r${r.i}`, n])); });
     const seen = new Set(); this.ix = L.filter(x => { const k = x[0] + x[1] + x[3]; return !seen.has(k) && seen.add(k); }).map(x => [...x, (x[1] + " " + x[2]).toLowerCase()]); },
   run(q) { const w = q.toLowerCase().split(/\s+/).filter(Boolean); const at = x => x[1].toLowerCase() === q.toLowerCase() ? 0 : x[1].toLowerCase().startsWith(w[0]) ? 1 : 2; return w.length ? this.ix.filter(x => w.every(v => x[5].includes(v))).sort((a, b) => at(a) - at(b)) : []; },
@@ -118,8 +118,8 @@ const width = () => { const m = $("#page"), s = m && getComputedStyle(m); return
 const Nav = {cur: null, w: 0, pos: {}, key: "",
   match() { const h = decodeURIComponent(location.hash.slice(1)); let m;
     if (m = /^t-(.+)$/.exec(h)) if (m[1] === "all" || TAGN[m[1]]) { Tree.t = m[1]; return Tree; }
-    if (m = /^p-(.+?)(?:--(trend|api|quality|map)(?:-([\w-]+))?)?$/.exec(h)) if (byName[m[1]] && (!m[3] || m[2] === "map")) { Detail.set(byName[m[1]], m[2] || "glance", m[3]); return Detail; }
-    if (m = /^f-(.+)-(\d+)(?:-(line|gate|petal|mix))?$/.exec(h)) { const p = byName[m[1]]; if (p?.api?.apis[m[2]] || (p && !p.api && TD.shop.apis[m[2]] && (Sample.on = true))) { FactorPage.set(p, +m[2], m[3]); return FactorPage; } }
+    if (m = /^p-(.+?)(?:--(trend|api|quality|map)(?:-([\w-]+))?)?$/.exec(h)) if (byName[m[1]] && (!m[3] || m[2] === "map" || (m[2] === "api" && byName[m[1]].api && FactorTab.SUB.test(m[3])))) { Detail.set(byName[m[1]], m[2] || "glance", m[3]); return Detail; }
+    if (m = /^f-(.+)-(\d+)(?:-(gen))?(?:-(line|gate|petal|mix))?$/.exec(h)) { const p = byName[m[1]]; if (p?.api?.apis[m[2]] || (p && !p.api && TD.shop.apis[m[2]] && (Sample.on = true))) { FactorPage.set(p, +m[2], m[4], m[3]); return FactorPage; } }
     return Home; },
   go() { FactorViews.stop(); closeSheet(); hideTip(); $("#hits").hidden = true; $("#days").hidden = true; const old = this.key; if (old) this.pos[old] = scrollY; this.key = location.hash || "#home"; this.cur = this.match(); this.paint();
     const back = this.pop; this.pop = false; const same = this.cur.keep?.(old, this.key); if (back) scrollTo(0, this.pos[this.key] || 0); else if (!same) scrollTo(0, 0); else { const t = $$(".tabs").at(-1), y = t ? t.getBoundingClientRect().top + scrollY - 96 : 0; if (scrollY > y) scrollTo(0, y); } },

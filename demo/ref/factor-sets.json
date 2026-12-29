@@ -1,0 +1,9 @@
+{
+ "spring-petclinic": [
+  {"k": "hand", "name": "사람이 쓴 테스트", "what": "블랙박스 테스트", "repo": "baekchangjoon/spring-petclinic", "from": "petclinic"},
+  {"k": "gen", "name": "자동 생성 테스트", "what": "생성 테스트", "repo": "baekchangjoon/test-dashboard", "sha": "5c7d8fa195e257ab5addf3a8af2a55c8ced1128f", "day": "2026-11-22", "run": "det 2-way"}
+ ],
+ "bbtg": [
+  {"k": "gen", "name": "bbtg가 만든 테스트", "what": "생성 테스트", "repo": "baekchangjoon/bbtg", "sha": "83ea6fdb51934a6202084aeb660d92de8e0e9b56", "day": "2026-12-17"}
+ ]
+}

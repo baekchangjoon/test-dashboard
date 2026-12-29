@@ -7,9 +7,13 @@ const VD = {
   catch: ["결함을 잡는 값", "서버 코드를 일부러 망가뜨렸을 때 이 값을 넣은 테스트가 알아챘어요."],
   rule: ["규칙을 묻는 값", "지금 동작이 의도한 규칙인지 확인해야 하는 값이에요."],
   blind: ["구분 안 되는 값", "다른 실패와 똑같은 500이 돌아와 무엇이 막았는지 알 수 없어요."],
-  same: ["이미 가 본 길", "기존 테스트와 같은 경로로 처리됐어요."]};
+  same: ["이미 가 본 길", "기존 테스트와 같은 경로로 처리됐어요."],
+  // extract-factors 스킬의 판정은 이름을 그대로 쓴다
+  ...Object.fromEntries(["결함 의심", "보강 추천", "규칙 확인 필요", "에러 코드 노출 필요", "같은 경로", "확인 못 함"].map(k => [k, [k]]))};
+const WORTH = new Set(["catch", "rule", "결함 의심", "보강 추천", "규칙 확인 필요", "확인 못 함"]);
+const gap = v => v.cut ? "넣었지만 앞에서 끝나 닿지 않음" : v.f.unk || !v.c ? "빠짐" : "빠짐 · " + VD[v.c][0];
 // u = has a test, w = missing and worth adding, m = missing but can wait
-const st = v => v.t.length ? "u" : v.c === "catch" || v.c === "rule" ? "w" : "m";
+const st = v => v.t.length ? "u" : WORTH.has(v.c) ? "w" : "m";
 const known = E => E.factors.filter(f => !f.unk);
 const vals = E => known(E).flatMap(f => f.dom);
 const cnt = l => ({n: l.length, u: l.filter(v => st(v) === "u").length, miss: l.filter(v => st(v) !== "u").length, w: l.filter(v => st(v) === "w").length});
@@ -27,7 +31,7 @@ const changed = (E, t) => t.m.map(id => E.f[id].v[t.v[id]]);
 const seg = (name, opts, cur) => `<span class="seg" role="group">${opts.map(([k, l]) => `<button data-do="${name}:${k}" aria-pressed="${k == cur}">${esc(l)}</button>`).join("")}</span>`;
 const KEY = `<p class="key"><span><i class="u"></i>테스트가 쓴 값</span><span><i class="w"></i>빠짐, 추가할 만함</span><span><i class="m"></i>빠짐, 미뤄도 됨</span></p>`;
 
-const index = () => Object.values(FACT).flat().forEach(E => { E.f = {}; E.factors.forEach(f => { E.f[f.id] = f; f.v = {}; f.dom.forEach(v => { f.v[v.id] = v; v.f = f; v.E = E; v.key = `${f.id}|${v.id}`; }); }); });
+const index = () => [...Object.values(FACT).flat(), ...Object.values(FSETS).flat().flatMap(s => s.list || [])].forEach(E => { E.f = {}; E.factors.forEach(f => { E.f[f.id] = f; f.v = {}; f.dom.forEach(v => { f.v[v.id] = v; v.f = f; v.E = E; v.key = `${f.id}|${v.id}`; }); }); });
 index();
 const byKey = k => { const [f, v] = k.split("|"); return E.f[f].v[v]; };
 const stop = () => { clearInterval(timer); timer = 0; };
@@ -162,9 +166,10 @@ const onDo = (a, b) => { if (a === "view") return go(b);
   if (a === "tmix") { closeSheet(); V.mix.c = {...V.mix.base(E), ...E.tests[b].v}; return go("mix"); }
   if (a === "tline") { closeSheet(); V.line.i = +b; return go("line"); }
   cur.on?.(a, b, E); };
+const where = u => u.replace(/^.*\//, "").replace("#L", " ").replace("-L", "~") + "줄";
 const row = (a, b) => b ? `<div><dt>${a}</dt><dd>${esc(b)}</dd></div>` : "";
 const openValue = v => { const s = st(v), t = i => E.tests[i];
-  openSheet(`<p class="mut">${esc(v.f.label)}</p><h2>${esc(v.label)}</h2><span class="tag ${s}">${s === "u" ? `테스트 ${v.t.length}개` : v.f.unk || !v.c ? "빠짐" : "빠짐 · " + VD[v.c][0]}</span>${cur.id === "mix" ? "" : carry("vmix:" + v.key, "직접 조합에 넣어 보기")}<dl>${s === "u" ? row("이 값의 처리", v.exp) : row("직접 돌려 본 결과", v.note) + row("왜 빈칸인가", v.why)}${s === "u" ? `<div><dt>이 값을 쓴 테스트</dt><dd><ul>${v.t.map(i => `<li><button data-t="${i}">${esc(t(i).n)}</button>${t(i).u ? `<a href="${esc(t(i).u)}" target="_blank" rel="noopener" aria-label="${esc(t(i).n)} 테스트 코드">코드 ↗</a>` : ""}</li>`).join("")}</ul></dd></div>` : ""}</dl>`); };
+  openSheet(`<p class="mut">${esc(v.f.label)}</p><h2>${esc(v.label)}</h2><span class="tag ${s}">${s === "u" ? `테스트 ${v.t.length}개` : gap(v)}</span>${cur.id === "mix" ? "" : carry("vmix:" + v.key, "직접 조합에 넣어 보기")}<dl>${s === "u" ? row("이 값의 처리", v.exp) : row("직접 돌려 본 결과", v.note) + row("왜 빈칸인가", v.why) + row("기대하는 응답", v.want) + row("코드를 읽고 예상한 결과", v.guess) + row("이렇게 확인해요", v.ask)}${s === "u" ? `<div><dt>이 값을 쓴 테스트</dt><dd><ul>${v.t.map(i => `<li><button data-t="${i}">${esc(t(i).n)}</button>${t(i).u ? `<a href="${esc(t(i).ev?.[v.f.id]?.[0] || t(i).u)}" target="_blank" rel="noopener" aria-label="${esc(t(i).n)} 테스트 코드">코드${t(i).ev?.[v.f.id]?.[1] === "추정" ? "(추정)" : ""} ↗</a>` : ""}</li>`).join("")}</ul></dd></div>` : ""}${v.u ? `<div><dt>이 값을 처리하는 코드</dt><dd><a class="code" href="${esc(v.u)}" target="_blank" rel="noopener">${esc(where(v.u))} ↗</a></dd></div>` : ""}</dl>`); };
 const openTest = i => { const t = E.tests[i], c = changed(E, t);
   openSheet(`<p class="mut">테스트${t.bad ? " · 마지막 실행에서 실패" : ""}</p><h2 style="overflow-wrap:anywhere;font-size:19px">${esc(t.n)}</h2>${cur.id === "mix" ? carry("tline:" + i, "노선도에서 보기", codeBtn(t)) : carry("tmix:" + i, "직접 조합에 넣어 보기", codeBtn(t))}<dl>${row("응답", t.out)}<div><dt>기준에서 바꾼 값</dt><dd>${c.length ? `<ul>${c.map(v => `<li><button data-v="${esc(v.key)}">${esc(v.f.label)}: ${esc(v.label)}</button></li>`).join("")}</ul>` : "없음 (기준값 그대로)"}</dd></div>${row("멈춘 곳", t.stop ? E.f[t.stop].label + "에서 거절" : "끝까지 처리됨")}${row("코드에 적힌 설명", t.doc)}</dl>`); };
 const act = e => { const el = e.target.closest?.("[data-do],[data-v],[data-t]"); if (!el) return false; const d = el.dataset;
@@ -173,8 +178,19 @@ const act = e => { const el = e.target.closest?.("[data-do],[data-v],[data-t]");
 const mount = (b, e, view, g, k) => { stop(); box = b; E = e; go = g; if (k + e.id !== key) { key = k + e.id; Object.values(V).forEach(v => v.reset?.(E)); } cur = V[view]; if (view !== "mix") last = view; paint();
   b.addEventListener("click", act); b.addEventListener("keydown", x => { if ((x.key === "Enter" || x.key === " ") && x.target.ownerSVGElement && act(x)) x.preventDefault(); });
   b.addEventListener("pointermove", x => { if (x.pointerType !== "mouse") return; const el = x.target.closest?.("[data-v],[data-t]"); if (!el) return hideTip();
-    if (el.dataset.v) { const v = byKey(el.dataset.v); tipAt(`${esc(v.label)}<small>${esc(v.f.label)} · ${v.t.length ? `테스트 ${v.t.length}개` : "빠짐" + (v.c ? ", " + VD[v.c][0] : "")}</small>`, x.clientX, x.clientY); }
+    if (el.dataset.v) { const v = byKey(el.dataset.v); tipAt(`${esc(v.label)}<small>${esc(v.f.label)} · ${v.t.length ? `테스트 ${v.t.length}개` : v.cut ? gap(v) : "빠짐" + (v.c ? ", " + VD[v.c][0] : "")}</small>`, x.clientX, x.clientY); }
     else { const t = E.tests[el.dataset.t]; tipAt(`${esc(t.n)}<small>${esc(changed(E, t).map(v => v.f.s + " = " + v.label).join(", ") || "기준값 그대로")}</small>`, x.clientX, x.clientY); } });
   b.addEventListener("pointerleave", hideTip); document.querySelector("#sheet").onclick = act; };
-return {mount, stop, get last() { return last; }};
+/* ---------- 작은 그림: API 탭의 목록에서 API마다 한 장씩 ---------- */
+const mini = (E, view, W, H) => { const F = E.factors, n = F.length, rh = H / n; let s = "";
+  if (view === "petal") { let c = 1; while (Math.min(W / c, H / Math.ceil(n / c)) < Math.min(W / (c + 1), H / Math.ceil(n / (c + 1)))) c++; const w = W / c, h = H / Math.ceil(n / c), R = Math.min(w, h) / 2 - 1;
+    s = F.map((f, i) => `<g transform="translate(${n1(w * (i % c + .5))},${n1(h * (Math.floor(i / c) + .5))})">${flower(f, R, false)}</g>`).join(""); }
+  else if (view === "gate") { const bw = W * .42, k = bw / Math.max(1, E.tests.length); let left = E.tests.length, d = `M0,0H${n1(bw)}`;
+    F.forEach((f, j) => { const ex = f.dom.filter(v => !v.cont), y0 = j * rh; ex.forEach((v, i) => { const y = y0 + rh * (i + .5) / ex.length, out = E.tests.filter(t => t.stop === f.id && t.v[f.id] === v.id).length, x = left * k; left -= out; d += `V${n1(y)}H${n1(left * k)}`;
+      s += `<path d="M${n1(x)},${n1(y)}H${n1(W - 8)}" class="${v.t.length ? "uL" : "mL"}" stroke-width="${n1(Math.max(1, Math.min(out * k, rh / ex.length, 7)))}" stroke-opacity=".5"/><circle cx="${n1(W - 5)}" cy="${n1(y)}" r="${n1(Math.min(3.6, rh / ex.length / 2 - .4))}" class="f${st(v)}"/>`; }); });
+    s = `<path d="${d}V${H}H0Z" class="tint"/>` + s; }
+  else { const max = Math.max(...F.map(f => f.dom.length)), step = Math.min(26, (W - 14) / Math.max(1, max - 1)), L = lines(E, 7, step, rh / 2, rh, false), r = Math.min(6, step / 2 - .6, rh / 2 - .5);
+    s = L.web + F.map((f, j) => order(f).map(v => `<circle cx="${n1(L.X[f.id][v.id])}" cy="${n1(rh * (j + .5))}" r="${n1(r)}" class="f${st(v)}"/>`).join("")).join(""); }
+  return `<svg viewBox="0 0 ${W} ${H}" aria-hidden="true">${s}</svg>`; };
+return {mount, stop, st, mini, MAIN, count: E => cnt(vals(E)), get last() { return last; }, set last(v) { last = v; }};
 })();
