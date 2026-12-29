@@ -1,0 +1,132 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "td/factor-page/1",
+  "title": "팩터 조합 페이지 데이터(factors.json)",
+  "description": "extract-factors 스킬의 결과를 화면이 읽는 모양으로 옮긴 것. 개수, 조합, 기준값, 멈춘 곳은 td.factor_page가 계산하므로 넣는 자리가 없다. SUT 이름, 커밋, 저장소 주소도 스크립트가 붙인다.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "probe", "skipped", "endpoints"],
+  "properties": {
+    "schema": {"const": 1},
+    "probe": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["ran", "note"],
+      "properties": {
+        "ran": {"type": "boolean", "description": "서비스를 띄워 후보의 요청을 하나라도 보냈으면 true"},
+        "note": {"$ref": "#/$defs/sentence", "description": "ran이면 띄운 환경(바꾼 설정 포함), 아니면 보내지 않은 이유"}
+      }
+    },
+    "skipped": {
+      "type": "array",
+      "description": "범위의 테스트 메서드 가운데 endpoints에 넣지 않은 것과 이유. 없으면 []",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["name", "at", "why"],
+        "properties": {"name": {"$ref": "#/$defs/testName"}, "at": {"$ref": "#/$defs/at"}, "why": {"$ref": "#/$defs/sentence"}}
+      }
+    },
+    "endpoints": {"type": "array", "minItems": 1, "maxItems": 40, "items": {"$ref": "#/$defs/endpoint"}}
+  },
+  "$defs": {
+    "id": {"type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,39}$"},
+    "at": {"type": "string", "maxLength": 260, "pattern": "^[^\\s:/][^\\s:]*:[1-9][0-9]*(-[1-9][0-9]*)?$", "description": "저장소 기준 경로:줄 또는 경로:줄-줄. 예: src/main/java/a/B.java:22"},
+    "tab": {"type": "string", "minLength": 1, "maxLength": 14, "pattern": "^[^\\r\\n\\t]*$"},
+    "label": {"type": "string", "minLength": 1, "maxLength": 40, "pattern": "^[^\\r\\n\\t]*$"},
+    "result": {"type": "string", "minLength": 1, "maxLength": 24, "pattern": "^[^\\r\\n\\t]*$"},
+    "sentence": {"type": "string", "minLength": 1, "maxLength": 300, "pattern": "^[^\\r\\n\\t]*$"},
+    "testName": {"type": "string", "minLength": 1, "maxLength": 160, "pattern": "^[^\\r\\n\\t]*$"},
+    "verdict": {"enum": ["결함 의심", "보강 추천", "규칙 확인 필요", "에러 코드 노출 필요", "같은 경로", "확인 못 함"]},
+    "endpoint": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "name", "title", "at", "factors", "tests"],
+      "properties": {
+        "id": {"$ref": "#/$defs/id"},
+        "name": {"$ref": "#/$defs/tab", "description": "탭에 쓰는 짧은 이름. 예: 주문 생성"},
+        "title": {"$ref": "#/$defs/testName", "description": "메서드와 경로. 예: POST /order/create"},
+        "at": {"$ref": "#/$defs/at", "description": "요청을 받는 컨트롤러 메서드"},
+        "factors": {"type": "array", "minItems": 1, "maxItems": 30, "items": {"$ref": "#/$defs/factor"}, "description": "서버가 보는 순서대로"},
+        "tests": {"type": "array", "minItems": 1, "maxItems": 1000, "items": {"$ref": "#/$defs/test"}},
+        "offPage": {
+          "type": "array",
+          "maxItems": 40,
+          "description": "이 엔드포인트의 후보 가운데 값 하나로 나타낼 수 없는 것(두 값이 함께 있어야 드러남, 동시 요청)",
+          "items": {"type": "object", "additionalProperties": false, "required": ["title", "verdict"],
+                    "properties": {"title": {"$ref": "#/$defs/sentence"}, "verdict": {"$ref": "#/$defs/verdict"}}}
+        }
+      }
+    },
+    "factor": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "label", "short", "values"],
+      "properties": {
+        "id": {"$ref": "#/$defs/id"},
+        "label": {"$ref": "#/$defs/label"},
+        "short": {"$ref": "#/$defs/tab", "description": "좁은 자리에 쓰는 이름. 예: phone 암호"},
+        "unknownDomain": {"const": true, "description": "가능한 값을 정할 근거가 코드에 없을 때만 넣는다. 빠진 값과 조합에서 뺀다."},
+        "requires": {
+          "type": "object",
+          "minProperties": 1,
+          "description": "다른 팩터가 이 값들일 때만 의미가 있으면 {팩터 id: [값 id]}",
+          "additionalProperties": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/id"}}
+        },
+        "values": {"type": "array", "minItems": 1, "maxItems": 40, "items": {"$ref": "#/$defs/value"}, "description": "테스트가 쓴 값과 안 쓴 값 전부. 정상 값을 맨 앞에 둔다."}
+      }
+    },
+    "value": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "label", "continues", "at"],
+      "properties": {
+        "id": {"$ref": "#/$defs/id"},
+        "label": {"$ref": "#/$defs/label"},
+        "continues": {"type": "boolean", "description": "이 값을 넣어도 요청이 다음 팩터로 가면 true, 여기서 끝나면(거절, 오류) false"},
+        "at": {"$ref": "#/$defs/at", "description": "이 값을 가능한 값으로 본 코드나 스키마. 검사가 없어서 넣은 값이면 그 값이 그대로 지나가는 줄"},
+        "outcome": {"$ref": "#/$defs/result", "description": "테스트가 쓴 값이 어떻게 처리되는지. 예: 400, 0으로 저장"},
+        "missing": {"$ref": "#/$defs/missing", "description": "어떤 테스트도 쓰지 않은 값에만 넣는다."}
+      }
+    },
+    "missing": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["why", "expect"],
+      "properties": {
+        "why": {"$ref": "#/$defs/sentence", "description": "빠진 이유"},
+        "expect": {"$ref": "#/$defs/sentence", "description": "기대. 응답을 보기 전에 정한 것과 그 근거"},
+        "verdict": {"$ref": "#/$defs/verdict", "description": "후보로 고른 값의 판정. 후보로 고르지 않은 값이면 뺀다."},
+        "request": {"$ref": "#/$defs/sentence", "description": "보낸 요청(보내지 않았으면 보낼 요청). 비밀값은 뺀다."},
+        "predicted": {"$ref": "#/$defs/sentence", "description": "코드로 읽은 예상 결과. 요청을 보내지 않았을 때 적는다."},
+        "actual": {"$ref": "#/$defs/sentence", "description": "보내 보고 받은 응답과 저장된 값. 보내지 않았으면 뺀다."}
+      }
+    },
+    "test": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "at", "outcome", "values"],
+      "properties": {
+        "name": {"$ref": "#/$defs/testName", "description": "메서드 이름. 한 메서드가 요청을 여러 번 확인하면 ' #2', 매개변수 테스트의 행이면 ' [이름]'을 뒤에 붙인다."},
+        "at": {"$ref": "#/$defs/at", "description": "메서드 이름이 있는 줄"},
+        "doc": {"$ref": "#/$defs/sentence", "description": "테스트에 붙은 설명(@DisplayName, 주석)"},
+        "outcome": {"$ref": "#/$defs/result", "description": "테스트가 확인하는 응답. 예: 201, 401 또는 403"},
+        "values": {
+          "type": "object",
+          "minProperties": 1,
+          "description": "{팩터 id: 이 요청이 쓴 값}. 기본값으로 채워진 것도 넣는다.",
+          "additionalProperties": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["value", "at", "how"],
+            "properties": {
+              "value": {"$ref": "#/$defs/id"},
+              "at": {"$ref": "#/$defs/at", "description": "값을 정한 줄. 도우미가 채웠으면 도우미의 줄"},
+              "how": {"enum": ["정적", "해석", "추정"]}
+            }
+          }
+        }
+      }
+    }
+  }
+}

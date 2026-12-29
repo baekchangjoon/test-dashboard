@@ -1,0 +1,79 @@
+/* 팩터 조합 페이지. 색과 크기는 목업(mockup/factor-views)의 값이다. 어두운 화면은 OS 설정을 따른다. */
+:root{color-scheme:light dark;
+--bg:light-dark(#f4f6f9,#14181d);--ink:light-dark(#17202b,#e9eef3);--mute:light-dark(#566372,#a3b0bd);--line:light-dark(#d9dfe5,#333c46);
+--card:light-dark(#ffffff,#1d232a);--used:light-dark(#2878bd,#4a9ade);--usedT:light-dark(#dbe9f5,#1f3a52);--miss:light-dark(#e0691a,#e67a2e);--missT:light-dark(#fdebdf,#432a19);
+--off:light-dark(#c9d1d9,#46515c);--on:light-dark(#ffffff,#0f1419);--link:light-dark(#1b5e9b,#7cbcf0)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.55 "Pretendard Variable",Pretendard,"Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif}
+[hidden]{display:none!important}
+h1,h2,p{margin:0}h1,h2{line-height:1.25;text-wrap:balance;word-break:keep-all}p{word-break:keep-all}
+h1{font-size:clamp(27px,4.2vw,42px);font-weight:800;letter-spacing:-.02em}h2{font-size:21px;font-weight:700}
+button,select{font:inherit;color:inherit}button{cursor:pointer}
+a.go{color:inherit;text-decoration:underline;text-decoration-color:var(--off);text-underline-offset:3px}a.go:hover{color:var(--link);text-decoration-color:currentColor}
+:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+.fv{position:relative;max-width:1212px;margin:0 auto;padding:18px 16px 0}
+.top{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;margin-bottom:10px;color:var(--mute);font-size:16px}
+.top .back{display:inline-grid;align-content:center;min-height:42px;padding:0 17px;border:1px solid var(--line);border-radius:999px;background:var(--card);color:var(--link);font-weight:700;text-decoration:none}
+.top .back:hover{border-color:var(--ink)}
+nav{position:sticky;top:0;z-index:20;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));background:var(--bg);border-bottom:1px solid var(--line)}
+nav a{display:grid;place-items:center;height:54px;font-size:19px;font-weight:700;color:var(--mute);text-decoration:none;border-bottom:3px solid transparent}
+nav a[aria-current]{color:var(--ink);border-color:var(--ink)}nav a:hover{color:var(--ink)}
+main{padding:22px 0 40px}
+.lead{color:var(--mute);margin-top:10px;max-width:46em}
+.head{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;margin-bottom:20px}
+.tools{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:6px}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:12px;padding:3px}
+.seg button,.seg a{border:0;background:none;border-radius:9px;min-height:42px;padding:0 15px;font-weight:600;color:var(--mute)}
+.seg a{display:inline-grid;align-content:center;text-decoration:none}
+.seg button[aria-pressed=true],.seg a[aria-current]{background:var(--ink);color:var(--bg)}
+.pick{height:50px;max-width:100%;border-radius:12px;border:1px solid var(--line);background:var(--card);padding:0 12px;font-weight:600}
+.btn{min-height:46px;padding:0 16px;border-radius:12px;border:1px solid var(--line);background:var(--bg);font-weight:600}
+.btn:hover{border-color:var(--ink)}.btn.main{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.key{display:flex;flex-wrap:wrap;gap:6px 18px;margin:0 0 16px;font-size:16px;color:var(--mute)}
+.key i{display:inline-block;width:17px;height:17px;border-radius:5px;vertical-align:-3px;margin-right:7px}
+.key .u{background:var(--used)}.key .w{background:var(--missT);border:2.5px solid var(--miss)}.key .m{border:2px dashed var(--miss)}
+.sum{margin-top:26px;padding-top:14px;border-top:1px solid var(--line);color:var(--mute);font-size:16px}.sum p+p{margin-top:6px}
+#stage svg{display:block;max-width:100%}
+.split{display:grid;grid-template-columns:minmax(0,1fr);gap:28px;align-items:start}.split.two{grid-template-columns:minmax(0,1fr) 340px}
+.side{background:var(--card);border-radius:14px;padding:18px}
+.vals{list-style:none;margin:12px 0 0;padding:0}
+.vals button{display:grid;grid-template-columns:20px minmax(0,1fr) auto;gap:10px;align-items:center;width:100%;min-height:46px;border:0;border-top:1px solid var(--line);background:none;text-align:left;padding:8px 0}
+.vals button:hover{background:var(--bg)}.vals span{color:var(--mute);font-size:15px}
+.dot{width:18px;height:18px;border-radius:50%}.dot.u{background:var(--used)}.dot.w{background:var(--missT);border:3px solid var(--miss)}.dot.m{border:2px dashed var(--miss)}.dot.x{background:var(--off)}
+.cap{background:var(--card);border-radius:14px;padding:14px 16px;margin-bottom:14px}
+.cap b{overflow-wrap:anywhere}.cap p{color:var(--mute);font-size:16px;margin-top:4px}
+.cap .plain{border:0;background:none;padding:6px 0;text-align:left;text-decoration:underline;font-weight:600;overflow-wrap:anywhere}
+.mix{display:grid;gap:10px;grid-template-columns:repeat(auto-fill,minmax(min(100%,250px),1fr))}
+.mix label{display:grid;gap:4px;font-size:15px;font-weight:600;color:var(--mute);transition:opacity .3s}.mix label.cut{opacity:.45}
+.mix select{height:50px;border-radius:12px;border:2px solid var(--line);background:var(--card);padding:0 12px;font-size:17px;font-weight:600;color:var(--ink);width:100%}
+.mix .chg select{border-color:var(--used)}.mix .gap select{border-color:var(--miss);background:var(--missT)}
+.mix .roll select{animation:in .35s ease-out}
+#sheet{position:sticky;z-index:40;bottom:0;margin-top:20px;background:var(--card);border:1px solid var(--line);box-shadow:0 8px 40px rgb(0 0 0/.22);overflow:auto;max-height:66vh;border-radius:18px 18px 0 0;padding:18px 18px 28px;animation:up .28s ease-out}
+.wide #sheet{width:400px;margin-left:auto;bottom:20px;border-radius:18px;max-height:calc(100vh - 100px)}
+#sheet .x{float:right;width:44px;height:44px;border-radius:50%;border:1px solid var(--line);background:var(--bg);font-size:20px;line-height:1}
+#sheet dl{margin:14px 0 0;display:grid;gap:12px}#sheet dt{font-size:15px;font-weight:600;color:var(--mute)}#sheet dd{margin:2px 0 0;overflow-wrap:anywhere}
+#sheet ul{list-style:none;padding:0;margin:4px 0 0}#sheet li button{width:100%;text-align:left;border:0;border-top:1px solid var(--line);background:none;min-height:46px;padding:9px 0;overflow-wrap:anywhere;font-size:16px}
+#sheet li button:hover{background:var(--bg)}
+.tag{display:inline-block;border-radius:8px;padding:3px 10px;font-size:15px;font-weight:600;margin-top:8px}
+.tag.u{background:var(--usedT)}.tag.w{background:var(--missT);border:2px solid var(--miss)}.tag.m{border:2px dashed var(--miss)}.tag.x{background:var(--off)}
+#tip{position:absolute;left:0;top:0;z-index:50;pointer-events:none;background:var(--ink);color:var(--bg);border-radius:10px;padding:8px 12px;font-size:16px;line-height:1.4;max-width:300px;opacity:0;transition:opacity .15s}
+#tip small{display:block;opacity:.8;font-size:15px}
+/* svg */
+svg text{font-size:15px;fill:var(--ink)}
+.t2{fill:var(--mute)}.b{font-weight:700}.mid{text-anchor:middle}svg .s14{font-size:14px}svg .s16{font-size:16px}svg .s17{font-size:17px}
+.fu{fill:var(--used)}.fw{fill:var(--missT);stroke:var(--miss);stroke-width:2.5px}.fm{fill:var(--bg);stroke:var(--miss);stroke-width:1.8px;stroke-dasharray:4 3}.fx,.fg{fill:var(--off)}
+.ln{stroke:var(--line);fill:none;stroke-width:1px}.card{fill:var(--card)}.tint{fill:var(--usedT)}.bgf{fill:var(--bg)}
+.uL{stroke:var(--used);fill:none}.mL{stroke:var(--miss);fill:none;stroke-dasharray:5 4;stroke-width:2px}.wL{stroke:var(--miss);fill:none;stroke-width:2.5px}.xL{stroke:var(--off);fill:none;stroke-width:2px}
+.kL{stroke:var(--ink);fill:none;stroke-width:4px;stroke-linecap:round;stroke-linejoin:round}
+.hit{fill:var(--bg);fill-opacity:0}
+/* 움직임: 약하게. 움직임 줄이기 설정이면 없다 */
+svg [data-v],svg [data-do]{cursor:pointer;outline-offset:1px}
+svg [data-v]:hover .fu,svg [data-v].fu:hover{stroke:var(--ink);stroke-width:3px}
+svg [data-v]:hover .fw,svg [data-v].fw:hover,svg [data-v]:hover .fm,svg [data-v].fm:hover{stroke-width:4px}
+.a{animation:in .5s ease-out both;animation-delay:calc(var(--i,0)*14ms)}
+.fw{animation:breathe 4.5s ease-in-out infinite}
+.route{stroke-dasharray:1;animation:draw 1s ease-out both}.flow{animation:flow 7s linear infinite}
+.still *{animation:none!important;transition:none!important}
+@keyframes in{from{opacity:0}to{opacity:1}}@keyframes up{from{transform:translateY(24px);opacity:0}to{transform:none;opacity:1}}
+@keyframes breathe{0%,100%{fill-opacity:1}50%{fill-opacity:.35}}@keyframes draw{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}@keyframes flow{to{stroke-dashoffset:-60}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
